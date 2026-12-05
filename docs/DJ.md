@@ -49,6 +49,12 @@ the host sounds like a person rather than a device:
   `localStorage` and is sent only to `tts.us.assemblyai.com`,
 - the picker lists AssemblyAI's built-in English voices (`aai-kyla` and friends) above the
   device voices; the chosen one is stored as `aa:<voice_id>`,
+- a voice cloned from the listener's own recording can be named in Settings → **DJ voice**
+  by its slug and is offered first in the picker, still spoken as `aa:<slug>`. Clones are
+  made in AssemblyAI's [voice catalog](https://www.assemblyai.com/dashboard/text-to-speech/voices)
+  — their API creates none — from ten to thirty seconds of one person speaking, need the
+  account's biometric data terms accepted, belong to the account that made them and expire
+  60 days after their consent unless renewed,
 - if there is no key, the function is missing, the request fails (401, quota, offline) or
   the device has no speech engine, the same line is spoken by the browser's Web Speech
   voice, or shown as a caption. The music is never left ducked,
@@ -61,6 +67,61 @@ Only the line of text goes to AssemblyAI — no account, library or listening da
 (smoothly) to 18%, speaks the line, then ramps back to the previous volume. Because it
 drives the shared player engine, it works with the same queue, Media Session and Android
 Media3 service as normal playback.
+
+## Cloning the DJ's voice
+
+Settings → **DJ voice → Your own voice** turns a file the listener already has into the
+host's voice:
+
+1. **Upload** an MP4, MP3, M4A, WAV or WebM. `src/lib/voiceSample.ts` reads it on the
+device: the browser's decoder handles MP4/AAC directly, and a container it refuses is
+played into a `MediaRecorder` instead.
+2. **Clean** it — a 90 Hz high-pass removes rumble, a 7.8 kHz low-pass removes hiss, a
+compressor evens out the level, a noise gate pulls the room down between phrases, and the
+peak is set to −1.5 dBFS. The longest stretch of actual speech (up to 45 s) is kept, so
+the video's intro music never becomes the voice.
+3. **Consent.** Cloning is biometric data. Nothing is uploaded until the speaker's
+permission is recorded: a checkbox plus the listener's own words naming who agreed. The
+server refuses a request without both (`400 consent_required`) and writes the attestation
+into the clone's description at ElevenLabs.
+4. **Create** — `api/clone.ts` holds `ELEVENLABS_API_KEY` and calls `POST /v1/voices/add`
+with the cleaned WAV. It returns a voice id; the recording is not stored by Anniefy.
+5. **Speak** — `api/voice.ts` then voices lines with `provider: "elevenlabs"` through
+`POST /v1/text-to-speech/{voice_id}`, in `src/lib/speech.ts`.
+
+Instant Voice Cloning needs an ElevenLabs Starter plan or above; the free tier cannot
+clone. Without the function (GitHub Pages, the Android app) the panel says so and the DJ
+falls back to the device voice. A clone belongs to the ElevenLabs account that made it, so
+the key on the server must be from that account. Removing the voice in Settings deletes it
+at ElevenLabs too (`DELETE /v1/voices/{id}`), and that is how a withdrawn permission is
+honoured.
+
+An AssemblyAI clone, made in its voice catalog, can also be named by slug; that path needs
+no ElevenLabs key but the clone is managed, and expires, in AssemblyAI's dashboard.
+
+## How the host behaves
+
+The personality lives in `src/lib/dj.ts`, still written locally — no language model, no
+per-line request:
+
+- **Welcome** once per session, on the first gesture (browsers refuse speech before one).
+- **Song intro** before each track: the previous song, the artist, the title, the album, the
+year, whether it is one the listener saved.
+- **Recommendations** that name the actual next track and artist.
+- **Music updates** every so often: an artist the listener keeps playing, the time of day, a
+check-in.
+- **Playlist intro** when a set starts.
+
+`composeTrackLine` picks **one** line per song rather than stacking them, and
+`shouldSpeak` gates it: *quiet* introduces one song in three and never adds asides,
+*balanced* introduces every song and adds an aside every other one, *chatty* takes every
+option. The DJ never speaks while the player is paused and never queues a song that cannot
+play.
+
+`src/store/dj.ts` holds the controls — voice on/off, frequency, voice volume (0–100%, the
+music ducks to 18% underneath), announcement toggles for welcome, intros, playlist intros,
+recommendations and updates, plus **Skip this line** and **Replay last line**. All of it is
+stored in `localStorage` under `anniefy.dj.v1`.
 
 ## Limits
 

@@ -6,6 +6,7 @@ import { usePlayer } from '../store/player';
 import { usePwa } from '../store/pwa';
 import { getSpotifyToken, clearSpotifyToken } from '../lib/spotify';
 import { hasVoiceKey, setVoiceKey } from '../lib/speech';
+import { VoiceStudio } from '../components/voiceStudio';
 import { fmtCount } from '../lib/format';
 import { cn } from '../lib/cn';
 import { BACKGROUNDS, applyBackground, savedBackground, type BackgroundId } from '../lib/theme';
@@ -263,7 +264,7 @@ export function SettingsPage() {
 
       <Section
         title="DJ voice"
-        description="AssemblyAI's text-to-speech speaks the DJ's lines in a natural, human-sounding voice."
+        description="The DJ speaks with AssemblyAI's library voices, or with a voice cloned from a recording you are allowed to use."
       >
         <div className="flex flex-wrap items-end gap-2">
           <label className="min-w-0 flex-1">
@@ -315,6 +316,8 @@ export function SettingsPage() {
           hosted with <code className="text-mint">ASSEMBLYAI_API_KEY</code> set on the server, it voices the DJ without
           a key here.
         </p>
+
+        <VoiceStudio />
       </Section>
 
       {user ? (

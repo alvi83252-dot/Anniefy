@@ -245,6 +245,12 @@ export function buildIntro({ track, previous, sourceLabel, lib, rng = Math.rando
   const plays = lib.history.filter((entry) => entry.track.id === track.id).length;
   if (plays >= 3) colour.push(`You've come back to this one ${plays} times, so you know it.`);
   else if (lib.liked.some((entry) => entry.id === track.id)) colour.push('This is one you saved.');
+  // The album is only worth saying when it is a real release, not a filename.
+  if (track.album && track.album !== track.title) {
+    colour.push(
+      pick([`Off the album ${track.album}.`, `That's from ${track.album}.`, `Lifted off ${track.album}.`], rng),
+    );
+  }
   if (track.year) colour.push(`This goes back to ${track.year}.`);
   if (rng() < 0.22) colour.push(`Still inside ${sourceLabel}.`);
 
@@ -255,6 +261,159 @@ export function buildIntro({ track, previous, sourceLabel, lib, rng = Math.rando
   }
 
   return lines.join(' ');
+}
+
+/**
+ * How much the DJ says. Radio is mostly music: a quiet host introduces one song
+ * in three, a balanced one introduces every song and chips in now and then, and
+ * a chatty one is always on the microphone.
+ */
+export type DjFrequency = 'quiet' | 'balanced' | 'chatty';
+
+export type AnnouncementKind = 'welcome' | 'playlist' | 'intro' | 'update' | 'recommendation';
+
+export interface AnnouncementPrefs {
+  welcome: boolean;
+  intros: boolean;
+  updates: boolean;
+  recommendations: boolean;
+  playlists: boolean;
+}
+
+/** Whether a kind of line belongs in this hour at all. */
+export function shouldSpeak(kind: AnnouncementKind, frequency: DjFrequency, spokenCount: number): boolean {
+  if (kind === 'welcome' || kind === 'playlist') return true;
+  if (kind === 'intro') return frequency === 'quiet' ? spokenCount % 3 === 0 : true;
+  // Updates and recommendations are the icing: never without an intro culture.
+  if (frequency === 'quiet') return false;
+  if (frequency === 'balanced') return spokenCount % 2 === 0;
+  return true;
+}
+
+export function buildWelcome({ now = Date.now() }: { now?: number } = {}): string {
+  const hour = new Date(now).getHours();
+  const greeting = hour < 5 ? 'Still up' : hour < 12 ? 'Morning' : hour < 18 ? 'Afternoon' : 'Evening';
+  return `${greeting} — you're on Anniefy. I'm your DJ: pick a set, or press play and I'll take it from here.`;
+}
+
+export function buildPlaylistIntro({
+  sourceLabel,
+  count,
+  rng = Math.random,
+}: {
+  sourceLabel: string;
+  count: number;
+  rng?: Rng;
+}): string {
+  return pick(
+    [
+      `This is ${sourceLabel} — ${count} tracks, and every one of them plays here.`,
+      `${sourceLabel}, ${count} songs, no filler. Let's go.`,
+      `We're running ${sourceLabel} tonight. ${count} tracks deep.`,
+    ],
+    rng,
+  );
+}
+
+/**
+ * The occasional aside between songs: what has been playing, what time it is,
+ * where the set has got to. Never twice in a row for the same track.
+ */
+export function buildUpdate({
+  track,
+  lib,
+  now = Date.now(),
+  songsPlayed = 0,
+  rng = Math.random,
+}: {
+  track: Track;
+  lib: LibraryData;
+  now?: number;
+  songsPlayed?: number;
+  rng?: Rng;
+}): string {
+  const options: string[] = [];
+  const plays = lib.history.filter((entry) => entry.track.artist === track.artist).length;
+  if (plays >= 4) options.push(`${track.artist} keeps turning up in your history — ${plays} plays and counting.`);
+  if (track.year) options.push(`${track.artist}, ${track.year}. Still holds up.`);
+  if (songsPlayed >= 6) options.push(`${songsPlayed} songs in and the set is holding together nicely.`);
+  options.push(
+    `${capitalise(partOfDay(now))} is the right time for ${track.genre ?? 'this one'}.`,
+    `Quick check-in: you're listening to Anniefy, and this is ${track.artist}.`,
+    `No requests needed — I've got the room from here.`,
+  );
+  return pick(options, rng);
+}
+
+/** Points at the next song so the listener knows what is coming, not what is over. */
+export function buildRecommendation({
+  track,
+  next,
+  lib,
+  rng = Math.random,
+}: {
+  track: Track;
+  next: Track;
+  lib: LibraryData;
+  rng?: Rng;
+}): string {
+  const saved = lib.liked.some((entry) => entry.id === next.id);
+  const options = [
+    `Coming up after this: ${next.artist}, with ${next.title}.`,
+    `Stay with me — ${next.artist} is next.`,
+    `If this is your tempo, ${next.title} from ${next.artist} lands right after.`,
+  ];
+  if (saved) options.push(`${next.title} is up next, and it's one you saved.`);
+  if (next.genre && track.genre && next.genre === track.genre) {
+    options.push(`Keeping the ${next.genre.toLowerCase()} run going with ${next.artist}.`);
+  }
+  return pick(options, rng);
+}
+
+export interface TrackLineContext {
+  track: Track;
+  previous: Track | null;
+  next: Track | null;
+  sourceLabel: string;
+  lib: LibraryData;
+  frequency: DjFrequency;
+  /** 1 for the first track of the set. */
+  spokenCount: number;
+  allow: { intros: boolean; updates: boolean; recommendations: boolean };
+  now?: number;
+  rng?: Rng;
+}
+
+/**
+ * One line per song, chosen rather than stacked: an introduction most of the
+ * time, and now and then a recommendation or an update instead. Speaking twice
+ * over the same song is what makes a DJ annoying.
+ */
+export function composeTrackLine(
+  context: TrackLineContext,
+): { text: string; kind: AnnouncementKind } | null {
+  const { track, previous, next, sourceLabel, lib, frequency, spokenCount, allow, now, rng = Math.random } = context;
+
+  const candidates: AnnouncementKind[] = [];
+  if (allow.intros && shouldSpeak('intro', frequency, spokenCount)) candidates.push('intro', 'intro', 'intro');
+  if (allow.recommendations && next && shouldSpeak('recommendation', frequency, spokenCount)) {
+    candidates.push('recommendation');
+  }
+  if (allow.updates && shouldSpeak('update', frequency, spokenCount)) candidates.push('update');
+
+  if (candidates.length === 0) return null;
+  const kind = pick(candidates, rng);
+
+  if (kind === 'recommendation' && next) {
+    return { text: buildRecommendation({ track, next, lib, rng }), kind };
+  }
+  if (kind === 'update') {
+    return { text: buildUpdate({ track, lib, now, songsPlayed: spokenCount, rng }), kind };
+  }
+  return {
+    text: buildIntro({ track, previous, sourceLabel, lib, rng }),
+    kind: 'intro',
+  };
 }
 
 /** Mood words a listener types, mapped onto a catalogue search that works. */

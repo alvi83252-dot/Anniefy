@@ -2,9 +2,10 @@
  * The DJ's voice. AssemblyAI's text-to-speech API speaks the lines in a natural,
  * human-sounding voice; the device's own engine covers everything else.
  *
- * Two ways to reach AssemblyAI:
+ * Three ways to reach a voice:
  *   - `/api/voice` — the Vercel function in `api/voice.ts`, which holds
- *     `ASSEMBLYAI_API_KEY` on the server so no key ever reaches the browser.
+ *     `ASSEMBLYAI_API_KEY` (library voices) and `ELEVENLABS_API_KEY` (the cloned
+ *     voice) on the server so no key ever reaches the browser.
  *   - a key saved in Settings → DJ voice, which belongs to that browser only and
  *     is what the static build (GitHub Pages) and the Android app use.
  *
@@ -16,6 +17,8 @@ export interface SpeakOptions {
   voiceUri?: string | null;
   rate?: number;
   pitch?: number;
+  /** 0–1. The DJ voice's own level, separate from the music's. */
+  volume?: number;
   onEnd?: (completed: boolean) => void;
 }
 
@@ -32,9 +35,13 @@ export interface DjVoice {
 const SILENT: SpeechHandle = { cancel: () => undefined };
 
 const NEURAL_PREFIX = 'aa:';
+/** A cloned voice: `ea:<elevenlabs voice id>`. */
+const ELEVEN_PREFIX = 'ea:';
 const DEFAULT_NEURAL_VOICE = 'aai-kyla';
 const ASSEMBLY_TTS = 'https://tts.us.assemblyai.com/v1/speech';
 const VOICE_STORE = 'anniefy.voice.v1';
+const CLONE_STORE = 'anniefy.voice.clone.v1';
+const SLUG = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 
 /* --------------------------------------------------------------- the key */
 
@@ -66,6 +73,101 @@ export function setVoiceKey(key: string | null): void {
   } catch {
     /* Private mode: the key lasts for this visit only. */
   }
+}
+
+/* ------------------------------------------------------- cloned voice ---- */
+
+/**
+ * The DJ can speak in the listener's own authorised voice. Two providers can
+ * hold a clone, and both are named exactly the way a library voice is — the
+ * difference is only which service the function asks:
+ *
+ *   - `elevenlabs` — created from this app: a recording is cleaned on the
+ *     device and the clone is made by `api/clone.ts`, which holds the key.
+ *     Its id is the voice id ElevenLabs returned.
+ *   - `assemblyai` — created in AssemblyAI's voice catalog, because their API
+ *     creates no clones. Its id is the slug that catalog shows.
+ */
+export type CloneProvider = 'assemblyai' | 'elevenlabs';
+
+export interface ClonedVoice {
+  provider: CloneProvider;
+  id: string;
+  name: string;
+}
+
+const ELEVEN_ID = /^[A-Za-z0-9]{8,40}$/;
+
+function validCloneId(provider: CloneProvider, id: string): boolean {
+  return provider === 'elevenlabs' ? ELEVEN_ID.test(id) : SLUG.test(id);
+}
+
+/** The clone saved on this device, or null when the DJ uses a library voice. */
+export function clonedVoice(): ClonedVoice | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(CLONE_STORE);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    // Builds before the upload flow stored an AssemblyAI slug only.
+    const legacy = typeof parsed.slug === 'string' ? parsed.slug.trim().toLowerCase() : '';
+    const provider: CloneProvider = parsed.provider === 'elevenlabs' ? 'elevenlabs' : 'assemblyai';
+    const id = typeof parsed.id === 'string' ? parsed.id.trim() : legacy;
+    if (!id || !validCloneId(provider, id)) return null;
+    const name =
+      typeof parsed.name === 'string' && parsed.name.trim()
+        ? parsed.name.trim()
+        : typeof parsed.label === 'string' && parsed.label.trim()
+          ? parsed.label.trim()
+          : id;
+    return { provider, id, name };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Saves a clone. Returns a message to show the listener when the value cannot
+ * be a voice id or slug, and null when it was saved.
+ */
+export function setClonedVoice(
+  id: string,
+  name: string,
+  provider: CloneProvider = 'elevenlabs',
+): string | null {
+  const value = id.trim();
+  if (!value) {
+    return provider === 'elevenlabs'
+      ? 'The clone came back without a voice id.'
+      : 'Paste the slug AssemblyAI gave the voice.';
+  }
+  if (!validCloneId(provider, value)) {
+    return provider === 'elevenlabs'
+      ? 'That does not look like an ElevenLabs voice id.'
+      : 'A voice slug is lowercase letters, digits, dashes and underscores, up to 64 characters.';
+  }
+  try {
+    localStorage.setItem(CLONE_STORE, JSON.stringify({ provider, id: value, name: name.trim() || value }));
+  } catch {
+    /* Private mode: the clone lasts for this visit only. */
+  }
+  return null;
+}
+
+export function clearClonedVoice(): void {
+  try {
+    localStorage.removeItem(CLONE_STORE);
+  } catch {
+    /* Nothing stored. */
+  }
+}
+
+/** The saved clone as a picker entry, so the DJ can be pointed at it. */
+export function clonedVoiceOption(): DjVoice | null {
+  const clone = clonedVoice();
+  if (!clone) return null;
+  const prefix = clone.provider === 'elevenlabs' ? ELEVEN_PREFIX : NEURAL_PREFIX;
+  return { id: `${prefix}${clone.id}`, label: clone.name };
 }
 
 /* ------------------------------------------------------- local engine ---- */
@@ -206,12 +308,13 @@ export function localVoices(): DjVoice[] {
     .map((voice) => ({ id: voice.voiceURI, label: `${voice.name} (${voice.lang})` }));
 }
 
-/** Everything the DJ can speak with: device voices, then the neural ones. */
+/** Everything the DJ can speak with: a saved clone, the neural voices, the device. */
 export async function djVoices(): Promise<DjVoice[]> {
   const local = localVoices();
-  if (!hasVoiceKey() && !(await probeVoiceProxy())) return local;
+  const clone = clonedVoiceOption();
+  if (!hasVoiceKey() && !(await probeVoiceProxy())) return clone ? [clone, ...local] : local;
   keyRejected = false;
-  return [...NEURAL_VOICES, ...local];
+  return [...(clone ? [clone] : []), ...NEURAL_VOICES, ...local];
 }
 
 /* ------------------------------------------------------ the local engine - */
@@ -240,6 +343,7 @@ function speakLocal(line: string, options: SpeakOptions): SpeechHandle {
   // person talking, not a device reading a list.
   utterance.rate = options.rate ?? 0.97;
   utterance.pitch = options.pitch ?? 1;
+  utterance.volume = levelOf(options.volume);
 
   let finished = false;
   let watchdog = 0;
@@ -274,12 +378,34 @@ function speakLocal(line: string, options: SpeakOptions): SpeechHandle {
 
 /* ----------------------------------------------------- the remote engine - */
 
-function neuralVoiceId(voiceUri: string | null | undefined): string {
-  if (voiceUri && voiceUri.startsWith(NEURAL_PREFIX)) {
-    const id = voiceUri.slice(NEURAL_PREFIX.length).trim();
-    if (id) return id;
+export interface VoiceChoice {
+  provider: CloneProvider;
+  id: string;
+}
+
+function levelOf(volume: number | undefined): number {
+  if (typeof volume !== 'number' || !Number.isFinite(volume)) return 1;
+  return Math.min(1, Math.max(0, volume));
+}
+
+/**
+ * Which voice a line will be spoken in. An explicit picker choice wins; with
+ * none, a saved clone is the station's voice, then AssemblyAI's default.
+ */
+export function resolveVoice(voiceUri: string | null | undefined): VoiceChoice {
+  if (voiceUri) {
+    if (voiceUri.startsWith(ELEVEN_PREFIX)) {
+      const id = voiceUri.slice(ELEVEN_PREFIX.length).trim();
+      if (id) return { provider: 'elevenlabs', id };
+    }
+    if (voiceUri.startsWith(NEURAL_PREFIX)) {
+      const id = voiceUri.slice(NEURAL_PREFIX.length).trim();
+      if (id) return { provider: 'assemblyai', id };
+    }
   }
-  return DEFAULT_NEURAL_VOICE;
+  const clone = clonedVoice();
+  if (clone) return { provider: clone.provider, id: clone.id };
+  return { provider: 'assemblyai', id: DEFAULT_NEURAL_VOICE };
 }
 
 function speakRemote(
@@ -287,12 +413,14 @@ function speakRemote(
   options: SpeakOptions,
   mode: 'proxy' | 'direct',
   key: string | null,
+  voice: VoiceChoice,
 ): SpeechHandle {
   const controller = new AbortController();
   const audio = new Audio();
   audio.preload = 'auto';
+  // The voice sits above the ducked music without becoming the loudest thing.
+  audio.volume = levelOf(options.volume);
 
-  const voiceId = neuralVoiceId(options.voiceUri);
   let finished = false;
   let objectUrl: string | null = null;
   let watchdog = 0;
@@ -339,20 +467,22 @@ function speakRemote(
           method: 'POST',
           signal: controller.signal,
           headers: { authorization: key ?? '', 'content-type': 'application/json' },
-          body: JSON.stringify({ text: line, voice_id: voiceId, encoding: 'mp3', stream: false }),
+          body: JSON.stringify({ text: line, voice_id: voice.id, encoding: 'mp3', stream: false }),
         }
       : {
           method: 'POST',
           signal: controller.signal,
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ text: line, voiceId }),
+          body: JSON.stringify({ text: line, voiceId: voice.id, provider: voice.provider }),
         };
 
   void (async () => {
     try {
       const response = await fetch(mode === 'direct' ? ASSEMBLY_TTS : proxyUrl(), request);
       if (!response.ok) {
-        if (mode === 'proxy' && (response.status === 404 || response.status === 405 || response.status === 501)) {
+        // 501 means the function exists but has no key for that voice: the
+        // other engine may still work, so it does not switch the proxy off.
+        if (mode === 'proxy' && (response.status === 404 || response.status === 405)) {
           proxyState = 'off';
         }
         if (mode === 'direct' && response.status === 401) keyRejected = true;
@@ -395,12 +525,21 @@ export function speak(text: string, options: SpeakOptions = {}): SpeechHandle {
   const line = spokenForm(text);
   if (!line) return SILENT;
 
+  const choice = resolveVoice(options.voiceUri);
+
+  // A cloned voice is spoken by the function only: an ElevenLabs key belongs on
+  // the server, so there is no direct-from-the-browser path for it.
+  if (choice.provider === 'elevenlabs') {
+    if (proxyState !== 'off') return speakRemote(line, options, 'proxy', null, choice);
+    return speakLocal(line, options);
+  }
+
   const key = voiceKey();
-  if (key && !keyRejected) return speakRemote(line, options, 'direct', key);
+  if (key && !keyRejected) return speakRemote(line, options, 'direct', key, choice);
 
   // The device voice is the cheapest, and the neural one is not known to be
   // reachable yet — try it once, then remember the answer.
-  if (!key && proxyState !== 'off') return speakRemote(line, options, 'proxy', null);
+  if (!key && proxyState !== 'off') return speakRemote(line, options, 'proxy', null, choice);
 
   return speakLocal(line, options);
 }

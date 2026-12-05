@@ -10,6 +10,8 @@ interface ImportMetaEnv {
   readonly VITE_ADMIN_EMAILS?: string;
   /** Where the DJ's voice function lives (default `/api/voice`). */
   readonly VITE_VOICE_PROXY_URL?: string;
+  /** Where the voice-clone function lives (default `/api/clone`). */
+  readonly VITE_CLONE_PROXY_URL?: string;
 }
 
 interface ImportMeta {

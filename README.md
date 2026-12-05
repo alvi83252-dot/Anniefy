@@ -36,8 +36,10 @@ The deployed build is the `dist/` output of `npm run build:pages`; see
 - **Anniefy DJ**: a built-in radio host that picks a set from your playlists and listening
   history, introduces each song out loud with a natural AssemblyAI voice (falling back to
   the device's own engine when no key is set), ducks the music under its voice and tops the
-  set up before it runs out. See
-  [docs/DJ.md](docs/DJ.md).
+  set up before it runs out. Frequency, voice volume and each kind of announcement are
+  settings, and the host can speak in a **voice cloned from a recording** you upload — the
+  audio is cleaned on the device and the clone is made server-side after the speaker's
+  permission is recorded. See [docs/DJ.md](docs/DJ.md).
 - **Jam sessions**: start a jam, show the QR code, and let friends queue songs from their
   phones while your device plays them. See [docs/JAM.md](docs/JAM.md).
 - Queueing that matches the habit: the **•••** menu offers *Add to queue*, *Play next* and
@@ -272,8 +274,10 @@ Everything is optional; the app works with none of them. Copy `.env.example` to
 | `VITE_SPOTIFY_CLIENT_ID` | Enables one-tap Spotify sign-in (PKCE, no secret) |
 | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | Optional cloud sync (schema included, adapter not wired) |
 | `VITE_ADMIN_EMAILS` | Reserved for cloud-mode admin promotion |
-| `ASSEMBLYAI_API_KEY` | Server-side only (Vercel function `api/voice.ts`): voices the DJ |
+| `ASSEMBLYAI_API_KEY` | Server-side only (`api/voice.ts`): voices the DJ with a library voice |
+| `ELEVENLABS_API_KEY` | Server-side only (`api/clone.ts`, `api/voice.ts`): creates and speaks the cloned DJ voice. Instant Voice Cloning needs a Starter plan or above |
 | `VITE_VOICE_PROXY_URL` | Where the voice function lives, if not `/api/voice` |
+| `VITE_CLONE_PROXY_URL` | Where the clone function lives, if not `/api/clone` |
 
 Never put a client secret, service-role key or access token in a `VITE_` variable:
 those values are bundled into public JavaScript. Access tokens belong in session storage,

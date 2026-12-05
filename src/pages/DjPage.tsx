@@ -1,15 +1,49 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Heart, History, ListMusic, Loader2, Mic2, Search, Sparkles, Square, Volume2, VolumeX } from 'lucide-react';
+import {
+  Heart,
+  History,
+  ListMusic,
+  Loader2,
+  Mic2,
+  RotateCcw,
+  Search,
+  Sparkles,
+  Square,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 import { cn } from '../lib/cn';
-import { buildSources, defaultSourceId, djSearch, type DjSource } from '../lib/dj';
-import { djVoices, hasVoiceKey, localVoices, speechAvailable, voiceReady, type DjVoice } from '../lib/speech';
+import { buildSources, defaultSourceId, djSearch, type AnnouncementPrefs, type DjFrequency, type DjSource } from '../lib/dj';
+import {
+  clonedVoice,
+  djVoices,
+  hasVoiceKey,
+  localVoices,
+  speechAvailable,
+  voiceReady,
+  type DjVoice,
+} from '../lib/speech';
 import { topArtist, topGenres } from '../lib/recommend';
 import { fmtTime } from '../lib/format';
 import { useApp } from '../store/app';
 import { useDj } from '../store/dj';
 import { usePlayer } from '../store/player';
 import { Badge, Cover, Empty } from '../components/ui';
+
+const FREQUENCIES: { id: DjFrequency; label: string; hint: string }[] = [
+  { id: 'quiet', label: 'Quiet', hint: 'One intro in three' },
+  { id: 'balanced', label: 'Balanced', hint: 'Every song, plus now and then' },
+  { id: 'chatty', label: 'Chatty', hint: 'Always on the microphone' },
+];
+
+const ANNOUNCEMENTS: { key: keyof AnnouncementPrefs; label: string }[] = [
+  { key: 'welcome', label: 'Welcome' },
+  { key: 'intros', label: 'Song intros' },
+  { key: 'playlists', label: 'Playlist intros' },
+  { key: 'recommendations', label: 'Recommendations' },
+  { key: 'updates', label: 'Music updates' },
+];
 
 function SourceIcon({ source }: { source: DjSource }) {
   if (source.id === 'liked') return <Heart className="h-3.5 w-3.5 text-pink" />;
@@ -37,6 +71,15 @@ export function DjPage() {
   const setVoiceOn = useDj((state) => state.setVoiceOn);
   const setVoiceUri = useDj((state) => state.setVoiceUri);
   const startTracks = useDj((state) => state.startTracks);
+  const frequency = useDj((state) => state.frequency);
+  const speechVolume = useDj((state) => state.speechVolume);
+  const announce = useDj((state) => state.announce);
+  const lastLine = useDj((state) => state.lastLine);
+  const setFrequency = useDj((state) => state.setFrequency);
+  const setSpeechVolume = useDj((state) => state.setSpeechVolume);
+  const setAnnounce = useDj((state) => state.setAnnounce);
+  const replay = useDj((state) => state.replay);
+  const cloned = clonedVoice();
 
   const [query, setQuery] = useState('');
   const [searching, setSearching] = useState(false);
@@ -68,6 +111,13 @@ export function DjPage() {
   const [voices, setVoices] = useState<DjVoice[]>(() => localVoices());
   const [neural, setNeural] = useState(() => hasVoiceKey());
   const canSpeak = voiceReady();
+
+  // A clone saved in Settings is listed by the DJ load below; keep a saved
+  // choice selectable even when this engine cannot offer it right now.
+  const options = useMemo<DjVoice[]>(() => {
+    if (!voiceUri || voices.some((voice) => voice.id === voiceUri)) return voices;
+    return [{ id: voiceUri, label: voiceUri.replace(/^aa:/, '') }, ...voices];
+  }, [voices, voiceUri]);
 
   useEffect(() => {
     let alive = true;
@@ -243,7 +293,7 @@ export function DjPage() {
                 className="h-9 w-full rounded-xl border border-line bg-ink px-2 text-xs outline-none focus:border-violet/50 disabled:opacity-50"
               >
                 <option value="">Automatic</option>
-                {voices.map((voice) => (
+                {options.map((voice) => (
                   <option key={voice.id} value={voice.id}>
                     {voice.label}
                   </option>
@@ -251,7 +301,11 @@ export function DjPage() {
               </select>
             </label>
 
-            {neural ? (
+            {cloned ? (
+              <p className="text-[11px] leading-relaxed text-mint/80">
+                Voice: {cloned.name} — cloned, and spoken by this app’s voice function.
+              </p>
+            ) : neural ? (
               <p className="text-[11px] leading-relaxed text-mint/80">
                 Neural voice on — lines are voiced by AssemblyAI.
               </p>
@@ -268,6 +322,106 @@ export function DjPage() {
                 This device has no speech engine, so the DJ shows its lines as captions and keeps the music going.
               </p>
             )}
+          </div>
+        </div>
+      </section>
+
+      <section className="rounded-3xl border border-line bg-surface/50 p-4 sm:p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold tracking-tight sm:text-xl">How the DJ sounds</h2>
+            <p className="mt-1 max-w-2xl text-sm leading-relaxed text-fog">
+              How often the host talks, how loud it sits over the music, and which announcements you want. Saved on
+              this device.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={!lastLine}
+            onClick={replay}
+            className="inline-flex items-center gap-2 rounded-full border border-line px-4 py-2 text-sm text-fog transition hover:text-chalk disabled:opacity-40"
+          >
+            <RotateCcw className="h-4 w-4" /> Replay last line
+          </button>
+        </div>
+
+        <div className="mt-4 grid gap-5 lg:grid-cols-2">
+          <div>
+            <p className="text-xs font-medium uppercase tracking-wider text-fog">Speaking frequency</p>
+            <div className="mt-2 grid grid-cols-3 gap-2">
+              {FREQUENCIES.map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  onClick={() => setFrequency(option.id)}
+                  aria-pressed={frequency === option.id}
+                  className={cn(
+                    'rounded-xl border px-2 py-2 text-left transition',
+                    frequency === option.id
+                      ? 'border-violet/60 bg-violet/10'
+                      : 'border-line hover:border-violet/30',
+                  )}
+                >
+                  <span className="block text-sm font-medium">{option.label}</span>
+                  <span className="mt-0.5 block text-[10px] leading-tight text-fog">{option.hint}</span>
+                </button>
+              ))}
+            </div>
+
+            <label className="mt-4 block">
+              <span className="flex items-center justify-between text-xs font-medium uppercase tracking-wider text-fog">
+                <span>Voice volume</span>
+                <span className="tabular-nums text-chalk">{Math.round(speechVolume * 100)}%</span>
+              </span>
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.05}
+                value={speechVolume}
+                onChange={(event) => setSpeechVolume(Number(event.target.value))}
+                className="mt-2 w-full accent-violet"
+              />
+            </label>
+            <p className="mt-1 text-[11px] leading-relaxed text-fog/80">
+              The music ducks to 18% under the voice and slides straight back afterwards.
+            </p>
+          </div>
+
+          <div>
+            <p className="text-xs font-medium uppercase tracking-wider text-fog">Announcements</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {ANNOUNCEMENTS.map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => setAnnounce(item.key, !announce[item.key])}
+                  aria-pressed={announce[item.key]}
+                  className={cn(
+                    'rounded-full border px-3 py-1.5 text-xs transition',
+                    announce[item.key]
+                      ? 'border-mint/50 bg-mint/10 text-mint'
+                      : 'border-line text-fog hover:text-chalk',
+                  )}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+            <p className="mt-3 text-[11px] leading-relaxed text-fog/80">
+              Speaking voice:{' '}
+              {cloned
+                ? cloned.name
+                : neural
+                  ? 'AssemblyAI library voice — change it up top'
+                  : canSpeak
+                    ? 'this device’s speech engine'
+                    : 'captions only'}
+              .{' '}
+              <Link to="/settings" className="text-mint hover:underline">
+                Clone a voice
+              </Link>
+            </p>
           </div>
         </div>
       </section>
@@ -410,8 +564,8 @@ export function DjPage() {
 
       <p className="text-[11px] leading-relaxed text-fog/70">
         Every line is written on this device from the playlist, your history and the time of day. Without a voice key
-        your browser or phone speaks it locally; with a key, that line of text alone is sent to AssemblyAI to be
-        voiced.
+        your browser or phone speaks it locally; with a key, that line of text alone is sent to the voice service —
+        AssemblyAI, or your cloned voice — to be voiced.
         Nothing else about you is uploaded, and the DJ never queues a song that cannot play here.
       </p>
     </div>

@@ -21,6 +21,7 @@ import {
 import { cn } from '../lib/cn';
 import { toPathId } from '../lib/ids';
 import { useApp } from '../store/app';
+import { useDj } from '../store/dj';
 import { Player } from './player';
 import { RightRail } from './rightRail';
 import { InstallBanner } from './installPrompt';
@@ -316,6 +317,29 @@ export function AppShell() {
 
   useEffect(() => {
     hideNativeSplash();
+  }, []);
+
+  // A welcome once per session, on the first gesture — browsers refuse to speak
+  // before one, and nobody wants to be greeted on every navigation.
+  useEffect(() => {
+    const key = 'anniefy:welcomed';
+    const greet = () => {
+      window.removeEventListener('pointerdown', greet);
+      window.removeEventListener('keydown', greet);
+      try {
+        if (sessionStorage.getItem(key)) return;
+        sessionStorage.setItem(key, '1');
+      } catch {
+        /* Private mode: greet once per page load. */
+      }
+      useDj.getState().welcome();
+    };
+    window.addEventListener('pointerdown', greet);
+    window.addEventListener('keydown', greet);
+    return () => {
+      window.removeEventListener('pointerdown', greet);
+      window.removeEventListener('keydown', greet);
+    };
   }, []);
 
   return (
