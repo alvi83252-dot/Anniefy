@@ -8,6 +8,8 @@ interface ImportMetaEnv {
   readonly VITE_SUPABASE_URL?: string;
   readonly VITE_SUPABASE_ANON_KEY?: string;
   readonly VITE_ADMIN_EMAILS?: string;
+  /** Where the DJ's voice function lives (default `/api/voice`). */
+  readonly VITE_VOICE_PROXY_URL?: string;
 }
 
 interface ImportMeta {

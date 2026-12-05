@@ -34,7 +34,7 @@ The deployed build is the `dist/` output of `npm run build:pages`; see
 - Graceful failure: a dead stream shows a message, skips to the next track and never
   silently pretends to play.
 - **Anniefy DJ**: a built-in radio host that picks a set from your playlists and listening
-  history, introduces each song out loud with a natural ElevenLabs voice (falling back to
+  history, introduces each song out loud with a natural AssemblyAI voice (falling back to
   the device's own engine when no key is set), ducks the music under its voice and tops the
   set up before it runs out. See
   [docs/DJ.md](docs/DJ.md).
@@ -272,6 +272,8 @@ Everything is optional; the app works with none of them. Copy `.env.example` to
 | `VITE_SPOTIFY_CLIENT_ID` | Enables one-tap Spotify sign-in (PKCE, no secret) |
 | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | Optional cloud sync (schema included, adapter not wired) |
 | `VITE_ADMIN_EMAILS` | Reserved for cloud-mode admin promotion |
+| `ASSEMBLYAI_API_KEY` | Server-side only (Vercel function `api/voice.ts`): voices the DJ |
+| `VITE_VOICE_PROXY_URL` | Where the voice function lives, if not `/api/voice` |
 
 Never put a client secret, service-role key or access token in a `VITE_` variable:
 those values are bundled into public JavaScript. Access tokens belong in session storage,

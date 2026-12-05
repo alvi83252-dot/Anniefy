@@ -1,9 +1,15 @@
 /**
- * The DJ's voice. A natural, human-sounding voice comes from ElevenLabs when a
- * key is present: the key is kept in this browser (Settings → DJ voice) or
- * supplied at build time through VITE_ELEVENLABS_KEY. Without a key, or if a
- * request fails, the same line is spoken by the browser's own engine so the
- * music never sits ducked under silence.
+ * The DJ's voice. AssemblyAI's text-to-speech API speaks the lines in a natural,
+ * human-sounding voice; the device's own engine covers everything else.
+ *
+ * Two ways to reach AssemblyAI:
+ *   - `/api/voice` — the Vercel function in `api/voice.ts`, which holds
+ *     `ASSEMBLYAI_API_KEY` on the server so no key ever reaches the browser.
+ *   - a key saved in Settings → DJ voice, which belongs to that browser only and
+ *     is what the static build (GitHub Pages) and the Android app use.
+ *
+ * If neither answers, or a request fails, the same line is spoken locally, so
+ * the music is never left ducked under silence.
  */
 
 export interface SpeakOptions {
@@ -25,35 +31,28 @@ export interface DjVoice {
 
 const SILENT: SpeechHandle = { cancel: () => undefined };
 
-const NEURAL_PREFIX = 'el:';
-const DEFAULT_NEURAL_VOICE = 'JBFqnCBsd6RMkjVDRZzb';
-const ELEVEN_API = 'https://api.elevenlabs.io/v1';
+const NEURAL_PREFIX = 'aa:';
+const DEFAULT_NEURAL_VOICE = 'aai-kyla';
+const ASSEMBLY_TTS = 'https://tts.us.assemblyai.com/v1/speech';
 const VOICE_STORE = 'anniefy.voice.v1';
 
 /* --------------------------------------------------------------- the key */
 
-const BUILD_KEY: string | null = (() => {
-  const meta = import.meta as unknown as { env?: Record<string, string | undefined> };
-  const value = meta.env?.VITE_ELEVENLABS_KEY;
-  return typeof value === 'string' && value.trim() ? value.trim() : null;
-})();
-
 /**
- * A key typed into Settings belongs to this browser only. Shipping one inside
- * the bundle would publish it to everyone who opens the site, so the stored key
- * always wins and the build-time key is only a development convenience.
+ * Only a key typed into Settings is used: a key bundled into the app would be
+ * public, and the server-side `ASSEMBLYAI_API_KEY` belongs in the function.
  */
 export function voiceKey(): string | null {
-  if (typeof window === 'undefined') return BUILD_KEY;
+  if (typeof window === 'undefined') return null;
   try {
     const raw = localStorage.getItem(VOICE_STORE);
-    if (!raw) return BUILD_KEY;
+    if (!raw) return null;
     const parsed = JSON.parse(raw) as { key?: unknown };
     if (typeof parsed.key === 'string' && parsed.key.trim()) return parsed.key.trim();
   } catch {
-    /* Private mode or bad JSON: fall back to the build key. */
+    /* Private mode or bad JSON: no stored key. */
   }
-  return BUILD_KEY;
+  return null;
 }
 
 export function hasVoiceKey(): boolean {
@@ -61,7 +60,6 @@ export function hasVoiceKey(): boolean {
 }
 
 export function setVoiceKey(key: string | null): void {
-  neuralCache = null;
   try {
     if (!key || !key.trim()) localStorage.removeItem(VOICE_STORE);
     else localStorage.setItem(VOICE_STORE, JSON.stringify({ key: key.trim() }));
@@ -70,7 +68,7 @@ export function setVoiceKey(key: string | null): void {
   }
 }
 
-/* ---------------------------------------------------------- local engine */
+/* ------------------------------------------------------- local engine ---- */
 
 export function speechAvailable(): boolean {
   return (
@@ -80,10 +78,72 @@ export function speechAvailable(): boolean {
   );
 }
 
+/* -------------------------------------------------------- remote engine -- */
+
+/** Where the voice function lives. Static hosts point this at the Vercel app. */
+function proxyUrl(): string {
+  const configured = import.meta.env.VITE_VOICE_PROXY_URL;
+  return typeof configured === 'string' && configured.trim() ? configured.trim() : '/api/voice';
+}
+
+type ProxyState = 'unknown' | 'on' | 'off';
+let proxyState: ProxyState = 'unknown';
+let keyRejected = false;
+
+/** True once a request to the function has succeeded, false once it 404s. */
+export function proxyKnown(): boolean {
+  return proxyState === 'on';
+}
+
 /** True when the DJ can actually say a line, whichever engine will do it. */
 export function voiceReady(): boolean {
-  return hasVoiceKey() || speechAvailable();
+  return hasVoiceKey() || proxyState !== 'off' || speechAvailable();
 }
+
+/**
+ * Asks the function whether it exists and has a key. Cached for the session:
+ * the answer does not change while the page is open.
+ */
+export async function probeVoiceProxy(): Promise<boolean> {
+  if (proxyState !== 'unknown') return proxyState === 'on';
+  try {
+    const response = await fetch(proxyUrl(), { method: 'GET' });
+    if (!response.ok) {
+      proxyState = 'off';
+      return false;
+    }
+    const payload = (await response.json()) as { configured?: boolean };
+    proxyState = payload.configured === false ? 'off' : 'on';
+    return proxyState === 'on';
+  } catch {
+    proxyState = 'off';
+    return false;
+  }
+}
+
+/**
+ * AssemblyAI's built-in English voices. A key is not needed to list them — they
+ * are documented slugs — so the picker can show them before any request is made.
+ */
+export const NEURAL_VOICES: DjVoice[] = [
+  { id: `${NEURAL_PREFIX}aai-kyla`, label: 'Kyla — bright American woman' },
+  { id: `${NEURAL_PREFIX}aai-hailey`, label: 'Hailey — smooth American woman' },
+  { id: `${NEURAL_PREFIX}aai-aaliyah`, label: 'Aaliyah — unhurried American woman' },
+  { id: `${NEURAL_PREFIX}aai-sara`, label: 'Sara — soft-spoken American woman' },
+  { id: `${NEURAL_PREFIX}aai-april`, label: 'April — brisk American woman' },
+  { id: `${NEURAL_PREFIX}aai-yasmin`, label: 'Yasmin — authoritative British woman' },
+  { id: `${NEURAL_PREFIX}aai-carrie`, label: 'Carrie — crisp British woman' },
+  { id: `${NEURAL_PREFIX}aai-nancy`, label: 'Nancy — measured British woman' },
+  { id: `${NEURAL_PREFIX}aai-ewald`, label: 'Ewald — steady American man' },
+  { id: `${NEURAL_PREFIX}aai-gunnar`, label: 'Gunnar — older American man' },
+  { id: `${NEURAL_PREFIX}aai-peter`, label: 'Peter — clear American man' },
+  { id: `${NEURAL_PREFIX}aai-titus`, label: 'Titus — deep American man' },
+  { id: `${NEURAL_PREFIX}aai-steven`, label: 'Steven — deep Australian man' },
+  { id: `${NEURAL_PREFIX}aai-abdiel`, label: 'Abdiel — warm Scottish man' },
+  { id: `${NEURAL_PREFIX}aai-troy`, label: 'Troy — Scottish man' },
+];
+
+/* ---------------------------------------------------- local voice picking - */
 
 /**
  * A browser usually offers a dozen English voices and the default one is often
@@ -112,10 +172,6 @@ function browserVoices(): SpeechSynthesisVoice[] {
   return [...window.speechSynthesis.getVoices()].sort((a, b) => scoreVoice(b) - scoreVoice(a));
 }
 
-function englishVoices(): SpeechSynthesisVoice[] {
-  return browserVoices().filter((voice) => voice.lang.toLowerCase().startsWith('en'));
-}
-
 function chooseVoice(voiceUri: string | null | undefined): SpeechSynthesisVoice | null {
   if (!speechAvailable()) return null;
   const voices = browserVoices();
@@ -136,62 +192,29 @@ function chooseVoice(voiceUri: string | null | undefined): SpeechSynthesisVoice 
 function spokenForm(text: string): string {
   return text
     .replace(/\s*[—–-]\s+/g, ', ')
-    .replace(/\s*\/\s*/g, ' and ')
+    .replace(/\s*\/\s+/g, ' and ')
     .replace(/\s+/g, ' ')
     .trim();
 }
 
-/* --------------------------------------------------------- voice listing */
+/* --------------------------------------------------------- voice listing - */
 
 /** Browser voices, best first, as picker entries. */
 export function localVoices(): DjVoice[] {
-  return englishVoices().map((voice) => ({
-    id: voice.voiceURI,
-    label: `${voice.name} (${voice.lang})`,
-  }));
+  return browserVoices()
+    .filter((voice) => voice.lang.toLowerCase().startsWith('en'))
+    .map((voice) => ({ id: voice.voiceURI, label: `${voice.name} (${voice.lang})` }));
 }
 
-let neuralCache: { key: string; voices: DjVoice[] } | null = null;
-
-interface ElevenVoice {
-  voice_id?: string;
-  name?: string;
-  labels?: Record<string, string>;
-  fine_tuning?: { language?: string };
-}
-
-/** The account's ElevenLabs voices, or an empty list if the call fails. */
-export async function neuralVoices(): Promise<DjVoice[]> {
-  const key = voiceKey();
-  if (!key) return [];
-  if (neuralCache && neuralCache.key === key) return neuralCache.voices;
-
-  try {
-    const response = await fetch(`${ELEVEN_API}/voices`, { headers: { 'xi-api-key': key } });
-    if (!response.ok) return [];
-    const payload = (await response.json()) as { voices?: ElevenVoice[] };
-    const voices = (payload.voices ?? [])
-      .filter((voice) => typeof voice.voice_id === 'string' && voice.voice_id.length > 0)
-      .map((voice) => {
-        const accent = voice.labels?.accent ?? voice.labels?.language ?? voice.fine_tuning?.language;
-        return {
-          id: `${NEURAL_PREFIX}${voice.voice_id as string}`,
-          label: `${voice.name ?? 'Voice'} — neural${accent ? ` · ${accent}` : ''}`,
-        };
-      });
-    neuralCache = { key, voices };
-    return voices;
-  } catch {
-    return [];
-  }
-}
-
-/** Everything the DJ can speak with: local voices first, neural after. */
+/** Everything the DJ can speak with: device voices, then the neural ones. */
 export async function djVoices(): Promise<DjVoice[]> {
-  return [...localVoices(), ...(await neuralVoices())];
+  const local = localVoices();
+  if (!hasVoiceKey() && !(await probeVoiceProxy())) return local;
+  keyRejected = false;
+  return [...NEURAL_VOICES, ...local];
 }
 
-/* ------------------------------------------------------ the local engine */
+/* ------------------------------------------------------ the local engine - */
 
 function speakLocal(line: string, options: SpeakOptions): SpeechHandle {
   if (!speechAvailable()) return SILENT;
@@ -249,7 +272,7 @@ function speakLocal(line: string, options: SpeakOptions): SpeechHandle {
   };
 }
 
-/* ----------------------------------------------------- the neural engine */
+/* ----------------------------------------------------- the remote engine - */
 
 function neuralVoiceId(voiceUri: string | null | undefined): string {
   if (voiceUri && voiceUri.startsWith(NEURAL_PREFIX)) {
@@ -259,11 +282,17 @@ function neuralVoiceId(voiceUri: string | null | undefined): string {
   return DEFAULT_NEURAL_VOICE;
 }
 
-function speakNeural(line: string, options: SpeakOptions, key: string, voiceId: string): SpeechHandle {
+function speakRemote(
+  line: string,
+  options: SpeakOptions,
+  mode: 'proxy' | 'direct',
+  key: string | null,
+): SpeechHandle {
   const controller = new AbortController();
   const audio = new Audio();
   audio.preload = 'auto';
 
+  const voiceId = neuralVoiceId(options.voiceUri);
   let finished = false;
   let objectUrl: string | null = null;
   let watchdog = 0;
@@ -287,7 +316,7 @@ function speakNeural(line: string, options: SpeakOptions, key: string, voiceId: 
   const fallBack = () => {
     if (finished) return;
     release();
-    // The key, the quota or the network let us down: keep the show going.
+    // No key, no quota or no network: keep the show going on the device voice.
     if (!speechAvailable()) {
       finish(false);
       return;
@@ -304,27 +333,35 @@ function speakNeural(line: string, options: SpeakOptions, key: string, voiceId: 
   audio.onended = () => finish(true);
   audio.onerror = () => fallBack();
 
-  void (async () => {
-    try {
-      const response = await fetch(
-        `${ELEVEN_API}/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`,
-        {
+  const request: RequestInit =
+    mode === 'direct'
+      ? {
           method: 'POST',
           signal: controller.signal,
-          headers: { 'xi-api-key': key, 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            text: line,
-            model_id: 'eleven_turbo_v2_5',
-            voice_settings: { stability: 0.45, similarity_boost: 0.8, use_speaker_boost: true },
-          }),
-        },
-      );
+          headers: { authorization: key ?? '', 'content-type': 'application/json' },
+          body: JSON.stringify({ text: line, voice_id: voiceId, encoding: 'mp3', stream: false }),
+        }
+      : {
+          method: 'POST',
+          signal: controller.signal,
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ text: line, voiceId }),
+        };
+
+  void (async () => {
+    try {
+      const response = await fetch(mode === 'direct' ? ASSEMBLY_TTS : proxyUrl(), request);
       if (!response.ok) {
+        if (mode === 'proxy' && (response.status === 404 || response.status === 405 || response.status === 501)) {
+          proxyState = 'off';
+        }
+        if (mode === 'direct' && response.status === 401) keyRejected = true;
         fallBack();
         return;
       }
       const blob = await response.blob();
       if (finished) return;
+      if (mode === 'proxy') proxyState = 'on';
       objectUrl = URL.createObjectURL(blob);
       audio.src = objectUrl;
       // Audio is here: the next deadline is simply the line's own length.
@@ -352,13 +389,18 @@ function speakNeural(line: string, options: SpeakOptions, key: string, voiceId: 
   };
 }
 
-/* ------------------------------------------------------------- speaking */
+/* ------------------------------------------------------------- speaking - */
 
 export function speak(text: string, options: SpeakOptions = {}): SpeechHandle {
   const line = spokenForm(text);
   if (!line) return SILENT;
 
   const key = voiceKey();
-  if (key) return speakNeural(line, options, key, neuralVoiceId(options.voiceUri));
+  if (key && !keyRejected) return speakRemote(line, options, 'direct', key);
+
+  // The device voice is the cheapest, and the neural one is not known to be
+  // reachable yet — try it once, then remember the answer.
+  if (!key && proxyState !== 'off') return speakRemote(line, options, 'proxy', null);
+
   return speakLocal(line, options);
 }

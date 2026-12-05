@@ -35,23 +35,27 @@ produce the same line. Nothing about the listener leaves the device.
 
 ## How it speaks
 
-`src/lib/speech.ts` speaks through ElevenLabs when a key is available, so the host sounds
-like a person rather than a device:
+`src/lib/speech.ts` speaks through AssemblyAI's text-to-speech API when it can, so
+the host sounds like a person rather than a device:
 
-- `POST /v1/text-to-speech/{voice_id}` with `eleven_turbo_v2_5` returns MP3 for the line,
-  which is played through an `Audio` element; the track is revolved when it ends,
-- the key is read from `localStorage` (Settings → **DJ voice**) or, for development only,
-  from `VITE_ELEVENLABS_KEY`. A stored key always wins, so a key never has to be bundled
-  into the published site,
-- the DJ picker lists the account's ElevenLabs voices (fetched from `/v1/voices`) after the
-  device voices; the chosen one is stored in `localStorage` as `el:<voice_id>`,
-- if there is no key, the request fails (bad key, quota, offline) or the device has no
-  speech engine, the same line is spoken by the browser's Web Speech voice, or shown as a
-  caption. The music is never left ducked,
+- `POST /v1/speech` on `tts.us.assemblyai.com` with
+  `{"text", "voice_id", "encoding": "mp3", "stream": false}` answers `audio/mpeg`,
+  which is played through an `Audio` element and revoked when it ends,
+- the key stays on the server: `api/voice.ts` is a Vercel function that holds
+  `ASSEMBLYAI_API_KEY` and answers `/api/voice`. Nothing secret is bundled, so the
+  published JavaScript carries no key,
+- on a static host (GitHub Pages, the Android app) there is no function, so a key
+  pasted into Settings → **DJ voice** is used directly from the browser; it lives in
+  `localStorage` and is sent only to `tts.us.assemblyai.com`,
+- the picker lists AssemblyAI's built-in English voices (`aai-kyla` and friends) above the
+  device voices; the chosen one is stored as `aa:<voice_id>`,
+- if there is no key, the function is missing, the request fails (401, quota, offline) or
+  the device has no speech engine, the same line is spoken by the browser's Web Speech
+  voice, or shown as a caption. The music is never left ducked,
 - the previous line is cancelled so skipping never stacks voices, and a watchdog timer
   covers Android WebViews that never fire `end`.
 
-Only the line of text goes to ElevenLabs — no account, library or listening data.
+Only the line of text goes to AssemblyAI — no account, library or listening data.
 
 `src/store/dj.ts` runs the session. When a new track starts it lowers the player volume
 (smoothly) to 18%, speaks the line, then ramps back to the previous volume. Because it
@@ -65,7 +69,8 @@ Media3 service as normal playback.
   part of a DJ set.
 - Without a key the speech depends on the platform's installed voices: desktop Chrome and
   Edge, Android and iOS all ship one; a bare WebView without a TTS engine shows captions.
-- ElevenLabs' free tier is metered in credits (roughly ten minutes of audio a month), so a
-  long listening session can run out — the DJ then continues on the device voice.
+- ElevenLabs' TTS is billed per character ($15 per 1M characters at the time of writing),
+  so heavy use costs money; the free allowance is metered and the DJ then continues on the
+  device voice.
 - The first line must follow a tap (the **Start the DJ** button), which every browser
   requires before it will play audio or speech.

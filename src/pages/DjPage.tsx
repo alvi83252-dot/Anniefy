@@ -66,14 +66,16 @@ export function DjPage() {
   const playing = usePlayer((state) => state.playing);
 
   const [voices, setVoices] = useState<DjVoice[]>(() => localVoices());
-  const neural = hasVoiceKey();
+  const [neural, setNeural] = useState(() => hasVoiceKey());
   const canSpeak = voiceReady();
 
   useEffect(() => {
     let alive = true;
     const load = () => {
       void djVoices().then((list) => {
-        if (alive) setVoices(list);
+        if (!alive) return;
+        setVoices(list);
+        setNeural(list.length > localVoices().length);
       });
     };
     load();
@@ -251,7 +253,7 @@ export function DjPage() {
 
             {neural ? (
               <p className="text-[11px] leading-relaxed text-mint/80">
-                Neural voice on — lines are spoken through ElevenLabs with the key saved on this device.
+                Neural voice on — lines are voiced by AssemblyAI.
               </p>
             ) : canSpeak ? (
               <p className="text-[11px] leading-relaxed text-fog/80">
@@ -259,7 +261,7 @@ export function DjPage() {
                 <Link to="/settings" className="text-mint hover:underline">
                   Settings
                 </Link>{' '}
-                to hear a human-sounding DJ instead of the browser's built-in voice.
+                — or set ASSEMBLYAI_API_KEY where the app is hosted — for a human-sounding DJ.
               </p>
             ) : (
               <p className="text-[11px] leading-relaxed text-fog/80">
@@ -408,7 +410,8 @@ export function DjPage() {
 
       <p className="text-[11px] leading-relaxed text-fog/70">
         Every line is written on this device from the playlist, your history and the time of day. Without a voice key
-        your browser or phone speaks it locally; with one, that line of text alone is sent to ElevenLabs to be voiced.
+        your browser or phone speaks it locally; with a key, that line of text alone is sent to AssemblyAI to be
+        voiced.
         Nothing else about you is uploaded, and the DJ never queues a song that cannot play here.
       </p>
     </div>
