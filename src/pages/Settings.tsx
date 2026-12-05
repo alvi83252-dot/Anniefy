@@ -312,9 +312,9 @@ export function SettingsPage() {
             : 'The key is stored in this browser, not in the app. Only the DJ’s spoken lines are sent to AssemblyAI; nothing else about you is.'}
         </p>
         <p className="mt-2 text-xs leading-relaxed text-fog/80">
-          Get a key from assemblyai.com → Dashboard → API keys, then pick a voice on the DJ page. When the app is
-          hosted with <code className="text-mint">ASSEMBLYAI_API_KEY</code> set on the server, it voices the DJ without
-          a key here.
+          Get a key from assemblyai.com → Dashboard → API keys. With it, the DJ can pick any of AssemblyAI's voices,
+          and the panel below can clone a friend's voice straight into your account. When the app is hosted with{' '}
+          <code className="text-mint">ASSEMBLYAI_API_KEY</code> set on the server, it voices the DJ without a key here.
         </p>
 
         <VoiceStudio />

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { encodeWav, frameLevels, noiseFloor, pickWindow } from '../src/lib/voiceSample';
+import { encodeWav, frameLevels, mergeVoiceSamples, noiseFloor, pickWindow, wavSamples } from '../src/lib/voiceSample';
 
 describe('WAV encoding', () => {
   it('writes a 44-byte header plus 16-bit mono samples', async () => {
@@ -23,6 +23,41 @@ describe('WAV encoding', () => {
     expect(bytes.getUint32(24, true)).toBe(22050);
     expect(bytes.getUint16(34, true)).toBe(16);
     expect(bytes.getInt16(44 + 3 * 2, true)).toBe(0x7fff);
+  });
+});
+
+describe('joining two takes of one voice', () => {
+  const clip = (value: number) => {
+    const samples = new Float32Array(11_025).fill(value); // half a second at 22050 Hz
+    return { wav: encodeWav(samples, 22050), seconds: 0.5, speechRatio: 0.8, peakDb: -1.5, note: 'clip' };
+  };
+
+  it('reads back what it wrote', async () => {
+    const samples = await wavSamples(encodeWav(new Float32Array([0, 0.5, -0.5]), 22050));
+    // 16-bit PCM quantises, so compare within one step rather than exactly.
+    expect(samples.length).toBe(3);
+    expect(samples[0]).toBe(0);
+    expect(samples[1]).toBeCloseTo(0.5, 4);
+    expect(samples[2]).toBeCloseTo(-0.5, 4);
+  });
+
+  it('adds both clips together and re-levels the join', async () => {
+    const merged = await mergeVoiceSamples([clip(0.2), clip(0.4)]);
+    expect(merged.seconds).toBeCloseTo(1, 2);
+    expect(merged.note).toContain('2 recordings');
+
+    const joined = await wavSamples(merged.wav);
+    expect(joined.length).toBe(22_050);
+    let peak = 0;
+    for (const value of joined) peak = Math.max(peak, Math.abs(value));
+    expect(peak).toBeCloseTo(0.84, 2);
+    // Both halves are present, so each keeps its own level relationship.
+    expect(Math.abs(joined[0])).toBeLessThan(Math.abs(joined[joined.length - 1]));
+  });
+
+  it('leaves a single recording untouched', async () => {
+    const only = clip(0.3);
+    expect(await mergeVoiceSamples([only])).toBe(only);
   });
 });
 

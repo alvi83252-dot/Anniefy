@@ -38,9 +38,9 @@ The deployed build is the `dist/` output of `npm run build:pages`; see
   the device's own engine when no key is set), ducks the music under its voice and tops the
   set up before it runs out. Frequency, voice volume and each kind of announcement are
   settings, and the host can speak in a **voice cloned from a friend's recording** you
-  upload — the clip is cut and cleaned on the device and cloned in AssemblyAI's voice
-  catalog once the speaker's permission is recorded, so it needs no server and no second
-  account. See [docs/DJ.md](docs/DJ.md).
+  upload — the clips are cut, cleaned and joined on the device, then cloned in your own
+  AssemblyAI account once the speaker's permission is recorded, so it needs no server and no
+  second account. See [docs/DJ.md](docs/DJ.md).
 - **Jam sessions**: start a jam, show the QR code, and let friends queue songs from their
   phones while your device plays them. See [docs/JAM.md](docs/JAM.md).
 - Queueing that matches the habit: the **•••** menu offers *Add to queue*, *Play next* and
@@ -275,7 +275,7 @@ Everything is optional; the app works with none of them. Copy `.env.example` to
 | `VITE_SPOTIFY_CLIENT_ID` | Enables one-tap Spotify sign-in (PKCE, no secret) |
 | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | Optional cloud sync (schema included, adapter not wired) |
 | `VITE_ADMIN_EMAILS` | Reserved for cloud-mode admin promotion |
-| `ASSEMBLYAI_API_KEY` | Server-side only (`api/voice.ts`): voices the DJ with a library voice |
+| `ASSEMBLYAI_API_KEY` | Server-side only (`api/voice.ts`): voices the DJ for every visitor. A visitor's own key, pasted in Settings → DJ voice, is what clones and speaks a friend's voice from the browser |
 | `ELEVENLABS_API_KEY` | Optional, server-side only (`api/clone.ts`, `api/voice.ts`): lets the app make a voice clone itself instead of using AssemblyAI's catalog. Instant Voice Cloning needs a Starter plan or above |
 | `VITE_VOICE_PROXY_URL` | Where the voice function lives, if not `/api/voice` |
 | `VITE_CLONE_PROXY_URL` | Where the clone function lives, if not `/api/clone` |

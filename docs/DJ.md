@@ -49,12 +49,12 @@ the host sounds like a person rather than a device:
   `localStorage` and is sent only to `tts.us.assemblyai.com`,
 - the picker lists AssemblyAI's built-in English voices (`aai-kyla` and friends) above the
   device voices; the chosen one is stored as `aa:<voice_id>`,
-- a voice cloned from the listener's own recording can be named in Settings → **DJ voice**
-  by its slug and is offered first in the picker, still spoken as `aa:<slug>`. Clones are
-  made in AssemblyAI's [voice catalog](https://www.assemblyai.com/dashboard/text-to-speech/voices)
-  — their API creates none — from ten to thirty seconds of one person speaking, need the
-  account's biometric data terms accepted, belong to the account that made them and expire
-  60 days after their consent unless renewed,
+- a voice cloned from the listener's own recording is offered first in the picker and stored
+  as `aa:<voice id>`. It is made from ten to thirty seconds of one person speaking, either by
+  `POST /v1/voices` from the app or in AssemblyAI's
+  [voice catalog](https://www.assemblyai.com/dashboard/text-to-speech/voices); it needs the
+  account's biometric data terms accepted, belongs to the account that made it and expires
+  60 days after its consent unless renewed,
 - if there is no key, the function is missing, the request fails (401, quota, offline) or
   the device has no speech engine, the same line is spoken by the browser's Web Speech
   voice, or shown as a caption. The music is never left ducked,
@@ -70,10 +70,9 @@ Media3 service as normal playback.
 
 ## Cloning the DJ's voice
 
-Settings → **DJ voice → Your friend's voice** turns a file the listener already has into the
-host's voice. AssemblyAI creates the clone — their API speaks cloned voices but makes none —
-so the app does the part it can do better: cutting a clean, short, single-speaker clip out of
-whatever file exists, and then naming the voice that AssemblyAI made.
+Settings → **DJ voice → Your friend's voice** turns a recording the listener already has into
+the host's voice. AssemblyAI's dashboard is not needed: its API accepts the clone itself, so
+the whole thing happens from the app with the AssemblyAI key saved in Settings.
 
 1. **Upload** an MP4, MP3, M4A, WAV or WebM. `src/lib/voiceSample.ts` reads it on the
 device: the browser's decoder handles MP4/AAC directly, and a container it refuses is
@@ -82,25 +81,32 @@ played into a `MediaRecorder` instead.
 compressor evens out the level, a noise gate pulls the room down between phrases, and the
 peak is set to −1.5 dBFS. The longest stretch of actual speech (up to 30 s, the most a
 catalog clone uses) is kept, so the video's intro music never becomes the voice.
-3. **Download the clean clip** — a mono 22 kHz WAV named after the voice, ready to upload.
-4. **Create the clone** in AssemblyAI's
-[voice catalog](https://www.assemblyai.com/dashboard/text-to-speech/voices): *Create voice
-clone*, upload the clip, pick the voice's language, confirm the speaker consented. The
-account accepts the biometric-data terms once, in Dashboard → Settings → Data controls.
-5. **Name it** — paste the slug or voice ID the catalog shows (for example `anemari`) plus
-a display name. It is stored on this device as `aa:<slug>` and, with no other picker choice,
+3. **Join takes** — a second or third recording of the same speaker is cleaned the same way and
+joined with the first, sharing the 30-second budget, because more coverage of a voice clones
+better. Any clip can be dropped before the clone is made.
+4. **Record the permission.** Cloning is biometric data. The panel sends nothing until the box
+is ticked and the listener has written who agreed; `createAssemblyVoice` refuses without
+both, and the attestation travels as the voice's description.
+5. **Create it** — `POST https://tts.us.assemblyai.com/v1/voices` (multipart `file`, `name`,
+`language`, `consent_attested`, `description`, plus an `Idempotency-Key` header) answers `201`
+with the voice's id, slug and a 60-day retention. The account accepts AssemblyAI's biometric
+data terms once, in Dashboard → Settings → Data controls; until then the API answers `403`.
+6. **Pair it** — a new voice cannot speak until it is paired with the model:
+`POST /v1/voices/{id}/pairings` with `{"model": "assemblyai-tts-1"}` answers `201` and
+`state: "ready"` about a second later.
+7. **Speak** — the id is stored on this device as `aa:<id>` and, with no other picker choice,
 becomes the voice of every DJ line.
 
-**Consent.** Cloning is biometric data. The panel will not save a voice until the permission
-box is ticked and the listener has written who agreed; the clone itself is made under
-AssemblyAI's consent confirmation, belongs to the account that created it, is usable only in
-that account's data zone, and expires 60 days after its consent unless renewed. Withdrawing
-permission means deleting the voice in the catalog — after that the DJ falls back to a
-library voice, and **Remove voice** in Settings forgets the slug on this device.
+**Consent.** A cloned voice belongs to the account that made it, is usable only in that
+account's data zone, and expires 60 days after its consent unless renewed. Withdrawing
+permission is one press: **Remove voice** sends `DELETE /v1/voices/{id}`, so the voice stops
+existing at AssemblyAI and the DJ falls back to a library voice.
 
-No part of this path touches a server: Anniefy uploads nothing, and the clip only goes from
-the listener's device to AssemblyAI's dashboard. It therefore works on GitHub Pages and in
-the Android app, not only on Vercel.
+No server of ours is involved: the clip goes from the listener's device straight to
+`tts.us.assemblyai.com`, addressed with the key saved in Settings, so this works on GitHub
+Pages and in the Android app, not only on Vercel. For an account without a key the panel
+keeps the dashboard route — download the cleaned clip, clone it in the
+[voice catalog](https://www.assemblyai.com/dashboard/text-to-speech/voices), paste the slug.
 
 **Optional: ElevenLabs.** When the deployment has `ELEVENLABS_API_KEY` and a paid plan, the
 panel offers to make the clone itself: `api/clone.ts` calls `POST /v1/voices/add` with the

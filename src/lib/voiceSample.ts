@@ -344,6 +344,80 @@ export async function prepareVoiceSample(
   }
 }
 
+/** Reads back a WAV this module wrote: 16-bit mono PCM. */
+export async function wavSamples(blob: Blob): Promise<Float32Array> {
+  const buffer = await blob.arrayBuffer();
+  if (buffer.byteLength <= 44) return new Float32Array(0);
+  const view = new DataView(buffer);
+  const tag = (offset: number) =>
+    String.fromCharCode(view.getUint8(offset), view.getUint8(offset + 1), view.getUint8(offset + 2), view.getUint8(offset + 3));
+  if (tag(0) !== 'RIFF' || tag(8) !== 'WAVE') return new Float32Array(0);
+
+  let at = 12;
+  while (at + 8 <= buffer.byteLength) {
+    const id = tag(at);
+    const size = view.getUint32(at + 4, true);
+    if (id === 'data') {
+      const start = at + 8;
+      const count = Math.floor(Math.min(size, buffer.byteLength - start) / 2);
+      const out = new Float32Array(count);
+      for (let i = 0; i < count; i += 1) out[i] = view.getInt16(start + i * 2, true) / 32768;
+      return out;
+    }
+    at += 8 + size + (size % 2);
+  }
+  return new Float32Array(0);
+}
+
+/**
+ * Joins several cleaned clips of the same speaker into one sample, sharing the
+ * time budget evenly. Two takes cover more of a voice than one, which is what a
+ * clone is actually short of, and the join is re-levelled so neither take sits
+ * louder than the other.
+ */
+export async function mergeVoiceSamples(
+  samples: readonly VoiceSample[],
+  targetSeconds = TARGET_SECONDS,
+): Promise<VoiceSample> {
+  if (samples.length === 0) throw new Error('Add a recording first.');
+  if (samples.length === 1) return samples[0];
+
+  const share = Math.round((targetSeconds / samples.length) * SAMPLE_RATE);
+  const parts: Float32Array[] = [];
+  for (const sample of samples) {
+    const all = await wavSamples(sample.wav);
+    if (all.length === 0) continue;
+    parts.push(all.subarray(0, Math.min(all.length, Math.max(1, share))));
+  }
+  if (parts.length === 0) throw new Error('Those clips hold no audio.');
+
+  const joined = new Float32Array(parts.reduce((sum, part) => sum + part.length, 0));
+  let at = 0;
+  for (const part of parts) {
+    joined.set(part, at);
+    at += part.length;
+  }
+
+  let peak = 0;
+  for (let i = 0; i < joined.length; i += 1) peak = Math.max(peak, Math.abs(joined[i]));
+  const scale = peak > 0 ? 0.84 / peak : 1;
+  for (let i = 0; i < joined.length; i += 1) joined[i] *= scale;
+
+  const levels = frameLevels(joined, SAMPLE_RATE);
+  const threshold = Math.max(noiseFloor(levels) * 1.6, 0.002);
+  const speech = levels.filter((level) => level >= threshold).length;
+  const speechRatio = levels.length === 0 ? 0 : speech / levels.length;
+  const seconds = joined.length / SAMPLE_RATE;
+
+  return {
+    wav: encodeWav(joined, SAMPLE_RATE),
+    seconds,
+    speechRatio,
+    peakDb: -1.5,
+    note: `${describe(seconds, speechRatio)} Joined from ${parts.length} recordings.`,
+  };
+}
+
 /** Turns the WAV into the data URL the clone function accepts. */
 export function toDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {

@@ -8,6 +8,7 @@
  */
 
 import { toDataUrl, type VoiceSample } from './voiceSample';
+import { voiceKey } from './speech';
 
 export interface CloneResult {
   voiceId: string;
@@ -97,6 +98,142 @@ export async function createVoiceClone(request: CloneRequest): Promise<CloneResu
     name: payload.name ?? request.name,
     requiresVerification: Boolean(payload.requiresVerification),
   };
+}
+
+/* ------------------------------------------------- AssemblyAI cloning ---- */
+
+/**
+ * AssemblyAI's docs say clones are made in its dashboard, but its API accepts
+ * them: `POST /v1/voices` takes the recording, the name, the language and the
+ * speaker's attested consent, and `POST /v1/voices/{id}/pairings` readies the
+ * voice for `assemblyai-tts-1`. That is the whole reason the DJ can speak in a
+ * friend's voice with nothing but an AssemblyAI key — no second account, no
+ * dashboard step, no server of ours in the middle.
+ *
+ * Verified against the live API: create 201, pair 201 (ready in about a second),
+ * speak 200, delete 204.
+ */
+const ASSEMBLY_VOICES = 'https://tts.us.assemblyai.com/v1/voices';
+export const ASSEMBLY_MODEL = 'assemblyai-tts-1';
+
+export interface AssemblyVoice {
+  id: string;
+  slug: string;
+  name: string;
+}
+
+export interface AssemblyCloneRequest {
+  sample: VoiceSample;
+  name: string;
+  /** english, spanish, german, french, italian or portuguese. */
+  language: string;
+  attestation: string;
+  consent: boolean;
+}
+
+function requestId(): string {
+  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID();
+  return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+async function assemblyFailure(response: Response): Promise<string> {
+  if (response.status === 401) return 'AssemblyAI rejected that key. Paste a working key above and try again.';
+  if (response.status === 403) {
+    return 'AssemblyAI needs the biometric data terms accepted once: Dashboard → Settings → Data controls, then try again.';
+  }
+  if (response.status === 429) return 'AssemblyAI is rate limiting clones. Wait a minute and try again.';
+  try {
+    const payload = (await response.json()) as { message?: string; code?: string };
+    if (payload.message) return `AssemblyAI refused the clone: ${payload.message.slice(0, 200)}`;
+    if (payload.code) return `AssemblyAI refused the clone (${payload.code}).`;
+  } catch {
+    /* Not JSON. */
+  }
+  return `The clone could not be made (${response.status}).`;
+}
+
+/** Pairs a new voice with the speech model, so it can be spoken with at once. */
+async function pairVoice(id: string, key: string): Promise<boolean> {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const response = await fetch(`${ASSEMBLY_VOICES}/${encodeURIComponent(id)}/pairings`, {
+      method: 'POST',
+      headers: { authorization: key, 'content-type': 'application/json' },
+      body: JSON.stringify({ model: ASSEMBLY_MODEL }),
+    }).catch(() => null);
+    if (!response) return false;
+    // Already paired is the outcome wanted.
+    if (response.status === 409) return true;
+    if (response.ok) {
+      const payload = (await response.json().catch(() => null)) as { state?: string } | null;
+      if (!payload || payload.state === 'ready' || payload.state === 'pending' || payload.state === 'processing') {
+        return true;
+      }
+      return false;
+    }
+    if (response.status !== 429) return false;
+    await new Promise((resolve) => setTimeout(resolve, 4000));
+  }
+  return false;
+}
+
+/**
+ * Creates the cloned voice in the listener's own AssemblyAI account and returns
+ * the id the DJ speaks with. The key comes from Settings and never leaves this
+ * browser except to `tts.us.assemblyai.com`.
+ */
+export async function createAssemblyVoice(request: AssemblyCloneRequest): Promise<AssemblyVoice> {
+  const key = voiceKey();
+  if (!key) {
+    throw new Error('Paste your AssemblyAI key above and press Save key — the clone is made from this browser with it.');
+  }
+  if (!request.consent || request.attestation.trim().length < 3) {
+    throw new Error('The clone needs the speaker’s permission: tick the box and name who agreed.');
+  }
+
+  const form = new FormData();
+  form.append('file', new Blob([await request.sample.wav.arrayBuffer()], { type: 'audio/wav' }), 'sample.wav');
+  form.append('name', request.name.trim().slice(0, 60) || 'Anne');
+  form.append('language', request.language);
+  form.append('consent_attested', 'true');
+  form.append('description', `Anniefy DJ voice. Consent: ${request.attestation.trim().slice(0, 180)}`);
+
+  const response = await fetch(ASSEMBLY_VOICES, {
+    method: 'POST',
+    headers: { authorization: key, 'idempotency-key': requestId() },
+    body: form,
+  });
+  if (!response.ok) throw new Error(await assemblyFailure(response));
+
+  const payload = (await response.json()) as { id?: string; slug?: string; name?: string };
+  if (!payload.id) throw new Error('AssemblyAI answered without a voice id.');
+
+  const voice: AssemblyVoice = {
+    id: payload.id,
+    slug: payload.slug ?? payload.id,
+    name: payload.name ?? request.name,
+  };
+  const paired = await pairVoice(voice.id, key);
+  if (!paired) {
+    throw new Error(
+      `${voice.name} was created, but AssemblyAI has not prepared it for speech yet. Try again in a minute.`,
+    );
+  }
+  return voice;
+}
+
+/** Deletes a clone, so a withdrawn permission actually removes the voice. */
+export async function deleteAssemblyVoice(id: string): Promise<boolean> {
+  const key = voiceKey();
+  if (!key) return false;
+  try {
+    const response = await fetch(`${ASSEMBLY_VOICES}/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers: { authorization: key },
+    });
+    return response.ok || response.status === 404;
+  } catch {
+    return false;
+  }
 }
 
 /** Removes a clone from the account, so a permission can actually be withdrawn. */
