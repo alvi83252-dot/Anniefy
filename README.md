@@ -271,8 +271,16 @@ VITE_BASE=/ npm run build:pages
 
 ### Vercel / Cloudflare Pages / Netlify
 
-Build command `npm run build`, output `dist`, and add a SPA rewrite of `/*` to
-`/index.html`. No server or secret is required.
+`vercel.json` is checked in, so Vercel needs no dashboard configuration: it installs
+dev dependencies explicitly (`npm ci --include=dev`), runs `npm run build:web` (Vite
+only), serves `dist`, and rewrites `/*` to `/index.html`. Type checking stays in
+`npm run build` and `npm test`, so it runs locally and for Pages without a deploy
+failing over a machine that only installed production packages. On other hosts, use
+build command `npm run build:web`, output `dist`, and the same SPA rewrite.
+
+Any `VITE_*` value you want on the deployed site (the YouTube key, the Spotify client
+id) has to be added in the host's environment settings — `.env` files are not
+committed, so a Vercel build ships without them.
 
 ## Environment variables
 
