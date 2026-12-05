@@ -55,7 +55,8 @@ function splitId(id: string): { source: Source; sourceId: string } {
   if (at <= 0) return { source: 'local', sourceId: id };
   const source = id.slice(0, at);
   return {
-    source: source === 'audius' || source === 'spotify' ? source : 'local',
+    source:
+      source === 'audius' || source === 'deezer' || source === 'spotify' ? source : 'local',
     sourceId: id.slice(at + 1),
   };
 }

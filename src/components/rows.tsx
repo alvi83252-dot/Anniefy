@@ -25,6 +25,14 @@ import { Badge, Cover, EqBars, LikeButton, Modal, PlayButton } from './ui';
 const SWIPE_TRIGGER = 64;
 const SWIPE_MAX = 112;
 
+/** Where an unstreamable track lives, for the badge and the "open" action. */
+function sourceName(track: Track): string {
+  if (track.source === 'spotify') return 'Spotify';
+  if (track.source === 'deezer') return 'Deezer';
+  if (track.source === 'audius') return 'Audius';
+  return 'Link';
+}
+
 export function TrackRow({
   track,
   position,
@@ -132,8 +140,12 @@ export function TrackRow({
               {!track.playable ? (
                 <span className="hidden shrink-0 sm:inline-flex">
                   <Badge>
-                    <ExternalLink className="h-3 w-3" /> Spotify
+                    <ExternalLink className="h-3 w-3" /> {sourceName(track)}
                   </Badge>
+                </span>
+              ) : track.source === 'deezer' ? (
+                <span className="hidden shrink-0 sm:inline-flex">
+                  <Badge>30s preview</Badge>
                 </span>
               ) : null}
             </div>
@@ -277,7 +289,7 @@ export function TrackOptions({ track, open, onClose }: { track: Track; open: boo
             className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition hover:bg-raised"
           >
             <ExternalLink className="h-4 w-4 text-fog" />
-            {track.source === 'spotify' ? 'Open in Spotify' : 'Open on Audius'}
+            {track.source === 'local' ? 'Open source link' : `Open in ${sourceName(track)}`}
           </a>
         ) : null}
         <button

@@ -256,6 +256,30 @@ class AudioEngine {
     this.start(ordered, this.state.shuffle ? 0 : anchor, context);
   }
 
+  /**
+   * Swaps the current track for a refreshed copy, keeping its place in the
+   * queue. Used when a stream link expired and the provider issued a new one.
+   */
+  replaceCurrent(track: Track): void {
+    const queue = [...this.state.queue];
+    if (this.state.index >= 0 && this.state.index < queue.length) queue[this.state.index] = track;
+    this.baseQueue = this.baseQueue.map((entry) => (entry.id === track.id ? track : entry));
+    this.emit({ queue, current: track, error: null });
+    if (!track.audioUrl) return;
+    if (nativePlayback.available) {
+      this.pushNativeQueue(true, 0);
+      this.persist();
+      return;
+    }
+    this.restorePending = false;
+    this.pendingSeek = null;
+    this.audio.src = track.audioUrl;
+    this.audio.currentTime = 0;
+    void this.audio.play().catch(() => this.emit({ playing: false }));
+    this.syncMediaSession();
+    this.persist();
+  }
+
   playTrack(track: Track, context: string | null): void {
     if (!track.playable || !track.audioUrl) {
       this.emit({ error: 'This track has no streamable audio here. Open it on its source platform.' });

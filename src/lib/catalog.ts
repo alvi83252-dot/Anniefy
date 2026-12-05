@@ -1,6 +1,7 @@
 import type { Artist, Playlist, Track } from '../types';
 import seed from '../data/catalog.json';
 import * as audius from './audius';
+import * as deezer from './deezer';
 
 interface Seed {
   generatedAt: string;
@@ -103,26 +104,97 @@ export async function genreTracks(genre: string): Promise<Track[]> {
   );
 }
 
+function normalise(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+/**
+ * The same recording often arrives with a credit tag attached. Only those tags
+ * are dropped: a remix or live version is a different recording and must keep
+ * its own entry.
+ */
+function trackKey(track: Track): string {
+  return normalise(
+    `${track.title} ${track.artist}`.replace(
+      /[([][^)\]]*\b(feat|ft|featuring|with|prod|remaster(ed)?)\b[^)\]]*[)\]]/gi,
+      ' ',
+    ),
+  );
+}
+
+/**
+ * Deezer's own ranking still puts covers and remixes near the real recording,
+ * so results are re-scored on how well the title and artist match the query
+ * plus how popular the recording is.
+ */
+function relevance(track: Track, needle: string): number {
+  const title = normalise(track.title);
+  const artist = normalise(track.artist);
+  let score = 0;
+  if (title === needle) score += 6;
+  else if (title.startsWith(needle)) score += 4;
+  else if (title.includes(needle)) score += 2;
+  if (artist === needle) score += 5;
+  else if (artist.includes(needle)) score += 3;
+  const words = needle.split(' ').filter(Boolean);
+  if (words.length > 0) {
+    const hay = `${title} ${artist}`;
+    score += (words.filter((word) => hay.includes(word)).length / words.length) * 2;
+  }
+  return score + (track.popularity ?? 0) * 3;
+}
+
+/**
+ * Search hits two catalogues, so the same song can arrive twice. Audius keeps
+ * its full stream and wins the duplicate; Deezer fills in everything the
+ * independent catalogue does not have.
+ */
+export function mergeTracks(primary: readonly Track[], secondary: readonly Track[], query = ''): Track[] {
+  const seen = new Set<string>();
+  const merged: Track[] = [];
+  for (const track of [...primary, ...secondary]) {
+    const key = trackKey(track);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    merged.push(track);
+  }
+
+  const needle = normalise(query);
+  if (!needle) return merged;
+  return merged
+    .map((track, index) => ({ track, index, score: relevance(track, needle) }))
+    .sort((a, b) => b.score - a.score || a.index - b.index)
+    .map((entry) => entry.track);
+}
+
 export async function searchAll(query: string): Promise<{ tracks: Track[]; artists: Artist[]; playlists: Playlist[] }> {
-  // Search must show what Audius actually has. The bundled snapshot is an
-  // offline sample, and quietly returning it here made local demo songs look
+  // Search must show what the catalogues actually have. The bundled snapshot is
+  // an offline sample, and quietly returning it here made local demo songs look
   // like real search results, so an outage now reads as an outage.
-  const [tracks, artists, playlists] = await Promise.all([
-    guarded(() => audius.searchTracks(query), []),
+  const [tracks, catalogue, artists, playlists] = await Promise.all([
+    guarded(() => audius.searchTracks(query, 40), []),
+    guarded(() => deezer.searchTracks(query, 50), []),
     guarded(() => audius.searchArtists(query), []),
     guarded(() => audius.searchPlaylists(query), []),
   ]);
-  return { tracks, artists, playlists };
+  return { tracks: mergeTracks(tracks, catalogue, query), artists, playlists };
 }
 
 /** App ids are namespaced (`audius:…`); provider calls need the raw id. */
 function providerId(id: string): string {
-  return id.replace(/^(audius|spotify|local|shelf):/, '');
+  return id.replace(/^(audius|deezer|spotify|local|shelf):/, '');
 }
 
 export async function albumPage(id: string): Promise<Playlist | null> {
   const local = SEED.playlists.find((playlist) => playlist.id === id);
   if (id.startsWith('spotify:') || id.startsWith('shelf:')) return local ?? null;
+  if (id.startsWith('deezer:')) {
+    try {
+      return (await deezer.getAlbum(providerId(id))) ?? local ?? null;
+    } catch {
+      return local ?? null;
+    }
+  }
   try {
     return (await audius.getPlaylist(providerId(id))) ?? local ?? null;
   } catch {

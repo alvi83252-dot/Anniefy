@@ -1,4 +1,4 @@
-export type Source = 'audius' | 'local' | 'spotify';
+export type Source = 'audius' | 'deezer' | 'local' | 'spotify';
 export type RepeatMode = 'off' | 'all' | 'one';
 export type Role = 'admin' | 'listener';
 
@@ -27,6 +27,8 @@ export interface Track {
   /** Direct, browser-playable audio URL. Null when the track cannot be streamed here. */
   audioUrl: string | null;
   playable: boolean;
+  /** Provider popularity, 0–1. Used only to rank search results. */
+  popularity?: number | null;
 }
 
 export interface Artist {

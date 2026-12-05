@@ -73,6 +73,7 @@ export function SearchPage() {
 
   const playlists = useMemo(() => [...localPlaylists, ...results.playlists], [localPlaylists, results.playlists]);
   const hasResults = results.tracks.length + results.artists.length + playlists.length > 0;
+  const previews = results.tracks.filter((track) => track.source === 'deezer').length;
 
   return (
     <div className="space-y-8">
@@ -85,7 +86,7 @@ export function SearchPage() {
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Songs, artists, albums, playlists"
+              placeholder="Any song, artist, album or playlist"
               autoFocus
               className="h-12 w-full rounded-2xl border border-line bg-surface pl-12 pr-11 text-base outline-none transition placeholder:text-fog/70 focus:border-violet/60"
             />
@@ -141,9 +142,16 @@ export function SearchPage() {
 
           {!loading && results.tracks.length > 0 && tab !== 'artists' && tab !== 'playlists' ? (
             <section>
-              <SectionHeader title="Songs" subtitle={`${results.tracks.length} matches in the catalogue`} />
+              <SectionHeader
+                title="Songs"
+                subtitle={
+                  previews > 0
+                    ? `${results.tracks.length} songs · ${previews} 30-second Deezer previews`
+                    : `${results.tracks.length} matches in the catalogue`
+                }
+              />
               <div className="space-y-0.5">
-                {results.tracks.slice(0, tab === 'all' ? 8 : 40).map((track, index) => (
+                {results.tracks.slice(0, tab === 'all' ? 8 : 50).map((track, index) => (
                   <TrackRow
                     key={track.id}
                     track={track}
