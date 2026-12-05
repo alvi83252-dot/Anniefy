@@ -22,6 +22,7 @@ import { useApp } from '../store/app';
 import { Player } from './player';
 import { RightRail } from './rightRail';
 import { InstallBanner } from './installPrompt';
+import { AmbientGlow } from './ambientGlow';
 import { SpotifyEmbedDock } from './spotifyEmbed';
 import { DjCaption } from './dj';
 import { Cover } from './ui';
@@ -308,6 +309,7 @@ export function AppShell() {
 
   return (
     <div className="min-h-dvh">
+      <AmbientGlow />
       <Sidebar />
       <MobileTop />
       <div className="lg:pl-[248px] xl:pr-[340px]">
