@@ -13,6 +13,8 @@ import {
   createVoiceClone,
   deleteAssemblyVoice,
   deleteVoiceClone,
+  listOwnedVoices,
+  type OwnedVoice,
 } from '../lib/clone';
 import { mergeVoiceSamples, prepareVoiceSample, type VoiceSample } from '../lib/voiceSample';
 import { useApp } from '../store/app';
@@ -21,6 +23,8 @@ const ACCEPT = 'audio/*,video/mp4,video/quicktime,video/webm,.mp4,.m4a,.mp3,.wav
 /** The name the DJ wears unless the listener types another. */
 const DEFAULT_NAME = 'Anne';
 const MAX_CLIPS = 4;
+/** Set once a voice from the account has been adopted or removed here. */
+const ADOPTED = 'anniefy.voice.adopt.v1';
 const CATALOG = 'https://www.assemblyai.com/dashboard/text-to-speech/voices';
 const LANGUAGES = ['english', 'spanish', 'german', 'french', 'italian', 'portuguese'];
 
@@ -57,6 +61,7 @@ export function VoiceStudio() {
   const [slug, setSlug] = useState('');
   const [attestation, setAttestation] = useState('');
   const [consent, setConsent] = useState(false);
+  const [owned, setOwned] = useState<OwnedVoice[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -73,6 +78,54 @@ export function VoiceStudio() {
       alive = false;
     };
   }, []);
+
+  // A clone made in the dashboard is the voice the listener already imported,
+  // so it is listed here and, when the account holds just one and none has been
+  // chosen on this device yet, it becomes the DJ's voice without a further press.
+  useEffect(() => {
+    if (!keyReady) return;
+    let alive = true;
+    void listOwnedVoices().then((voices) => {
+      if (!alive) return;
+      setOwned(voices);
+      if (cloned || voices.length === 0) return;
+      try {
+        if (localStorage.getItem(ADOPTED) === '1') return;
+      } catch {
+        /* Private mode: adopt on every visit. */
+      }
+      const only = voices.length === 1 ? voices[0] : null;
+      if (!only) return;
+      if (setClonedVoice(only.id, only.name, 'assemblyai')) return;
+      try {
+        localStorage.setItem(ADOPTED, '1');
+      } catch {
+        /* Nothing to remember. */
+      }
+      setCloned(clonedVoice());
+      setDone(`${only.name} from your AssemblyAI account is the DJ's voice now.`);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [keyReady, cloned]);
+
+  const adopt = (voice: OwnedVoice) => {
+    const problem = setClonedVoice(voice.id, voice.name, 'assemblyai');
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    try {
+      localStorage.setItem(ADOPTED, '1');
+    } catch {
+      /* Nothing to remember. */
+    }
+    setCloned(clonedVoice());
+    setError(null);
+    setDone(`${voice.name} is the DJ's voice now.`);
+    notify('The DJ has a new voice');
+  };
 
   const onFiles = async (chosen: FileList | null) => {
     const files = Array.from(chosen ?? []);
@@ -141,6 +194,11 @@ export function VoiceStudio() {
     if (cloned.provider === 'assemblyai') deleted = await deleteAssemblyVoice(cloned.id);
     else deleted = await deleteVoiceClone(cloned.id);
     clearClonedVoice();
+    try {
+      localStorage.setItem(ADOPTED, '1');
+    } catch {
+      /* Nothing to remember. */
+    }
     setCloned(null);
     setDone(
       deleted
@@ -185,6 +243,37 @@ export function VoiceStudio() {
             Removing it deletes the voice from your AssemblyAI account too, so a withdrawn permission really takes it
             away. The DJ falls back to a library voice.
           </p>
+        </div>
+      ) : null}
+
+      {owned.length > 0 ? (
+        <div className="mt-3 rounded-xl border border-line bg-ink/60 p-3">
+          <p className="text-xs font-medium text-fog">Cloned voices in your AssemblyAI account</p>
+          <ul className="mt-2 space-y-1.5">
+            {owned.map((voice) => (
+              <li key={voice.id} className="flex flex-wrap items-center gap-2">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[13px]">{voice.name}</span>
+                  <span className="block truncate text-[11px] text-fog">
+                    {voice.language}
+                    {voice.ready ? ' · ready' : ' · still preparing'}
+                    {voice.expiresAt ? ` · consent until ${new Date(voice.expiresAt).toLocaleDateString()}` : ''}
+                  </span>
+                </span>
+                {cloned?.id === voice.id ? (
+                  <span className="text-[11px] text-mint">In use</span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => adopt(voice)}
+                    className="rounded-full border border-line px-3 py-1 text-[11px] text-fog hover:text-chalk"
+                  >
+                    Use this voice
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
         </div>
       ) : null}
 

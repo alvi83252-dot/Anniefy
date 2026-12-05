@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { setVoiceKey } from '../src/lib/speech';
-import { createAssemblyVoice, deleteAssemblyVoice } from '../src/lib/clone';
+import { createAssemblyVoice, deleteAssemblyVoice, listOwnedVoices } from '../src/lib/clone';
 
 const store = new Map<string, string>();
 
@@ -88,6 +88,44 @@ describe('creating the clone at AssemblyAI', () => {
     await expect(
       createAssemblyVoice({ sample, name: 'Anne', language: 'english', attestation: 'Anne', consent: true }),
     ).rejects.toThrow(/Data controls/i);
+  });
+});
+
+describe('listing the account’s voices', () => {
+  it('reports each clone’s name, language, readiness and consent expiry', async () => {
+    setVoiceKey('test-key');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        json(200, {
+          voices: [
+            {
+              id: 'v1',
+              name: 'Anne',
+              language: 'english',
+              ready_models: ['assemblyai-tts-1'],
+              retention: { expires_at: '2027-02-03T22:13:57.619685Z' },
+            },
+            { id: 'v2', name: 'Other', language: 'spanish', pairings: { 'assemblyai-tts-1': { state: 'processing' } } },
+          ],
+        }),
+      ),
+    );
+
+    expect(await listOwnedVoices()).toEqual([
+      {
+        id: 'v1',
+        name: 'Anne',
+        language: 'english',
+        ready: true,
+        expiresAt: '2027-02-03T22:13:57.619685Z',
+      },
+      { id: 'v2', name: 'Other', language: 'spanish', ready: false, expiresAt: null },
+    ]);
+  });
+
+  it('returns nothing, quietly, without a key', async () => {
+    expect(await listOwnedVoices()).toEqual([]);
   });
 });
 

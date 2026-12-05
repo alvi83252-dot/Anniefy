@@ -102,6 +102,12 @@ account's data zone, and expires 60 days after its consent unless renewed. Withd
 permission is one press: **Remove voice** sends `DELETE /v1/voices/{id}`, so the voice stops
 existing at AssemblyAI and the DJ falls back to a library voice.
 
+**Voices already in the account.** The panel also lists the account's own voices —
+`GET /v1/voices?scope=owned` — with their language, readiness and consent expiry, and a
+single one is adopted as the DJ's voice automatically the first time the panel is opened with
+a key saved, so a clone made in the dashboard needs no slug copied anywhere. Renaming one is
+`PATCH /v1/voices/{id}` with `{"name": "Anne"}`.
+
 No server of ours is involved: the clip goes from the listener's device straight to
 `tts.us.assemblyai.com`, addressed with the key saved in Settings, so this works on GitHub
 Pages and in the Android app, not only on Vercel. For an account without a key the panel

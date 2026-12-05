@@ -221,6 +221,55 @@ export async function createAssemblyVoice(request: AssemblyCloneRequest): Promis
   return voice;
 }
 
+/** A voice that already exists in the listener's AssemblyAI account. */
+export interface OwnedVoice {
+  id: string;
+  name: string;
+  language: string;
+  /** Paired with the speech model, so it can speak right away. */
+  ready: boolean;
+  /** When its consent period runs out, ISO date, when the API says. */
+  expiresAt: string | null;
+}
+
+/**
+ * The account's own voices — the clones it already holds, whether they were made
+ * here or in the dashboard — so the DJ can use one without anyone copying a slug.
+ */
+export async function listOwnedVoices(): Promise<OwnedVoice[]> {
+  const key = voiceKey();
+  if (!key) return [];
+  try {
+    const response = await fetch(`${ASSEMBLY_VOICES}?scope=owned&limit=100`, {
+      headers: { authorization: key },
+    });
+    if (!response.ok) return [];
+    const payload = (await response.json()) as {
+      voices?: {
+        id?: string;
+        name?: string;
+        language?: string;
+        ready_models?: string[];
+        pairings?: Record<string, { state?: string } | null>;
+        retention?: { expires_at?: string };
+      }[];
+    };
+    return (payload.voices ?? [])
+      .filter((voice): voice is { id: string } & typeof voice => Boolean(voice.id))
+      .map((voice) => ({
+        id: voice.id,
+        name: voice.name?.trim() || voice.id,
+        language: voice.language ?? 'english',
+        ready:
+          (voice.ready_models?.length ?? 0) > 0 ||
+          Object.values(voice.pairings ?? {}).some((pairing) => pairing?.state === 'ready'),
+        expiresAt: voice.retention?.expires_at ?? null,
+      }));
+  } catch {
+    return [];
+  }
+}
+
 /** Deletes a clone, so a withdrawn permission actually removes the voice. */
 export async function deleteAssemblyVoice(id: string): Promise<boolean> {
   const key = voiceKey();
