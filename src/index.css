@@ -53,6 +53,28 @@
 }
 
 @layer base {
+  :root {
+    /* Ambient fields, replaced by the backdrop preset chosen in Settings. */
+    --blob-a: radial-gradient(
+      ellipse 52% 50% at 50% 50%,
+      rgba(167, 139, 250, 0.42),
+      rgba(122, 88, 232, 0.14) 46%,
+      transparent 72%
+    );
+    --blob-b: radial-gradient(
+      ellipse 50% 50% at 50% 50%,
+      rgba(94, 234, 212, 0.2),
+      rgba(45, 170, 158, 0.08) 48%,
+      transparent 74%
+    );
+    --blob-c: radial-gradient(
+      ellipse 50% 50% at 50% 50%,
+      rgba(255, 111, 165, 0.17),
+      rgba(190, 70, 130, 0.06) 50%,
+      transparent 76%
+    );
+  }
+
   html {
     color-scheme: dark;
     scrollbar-color: #33333f transparent;
@@ -178,12 +200,7 @@
   height: 58vmax;
   top: -24%;
   left: -16%;
-  background: radial-gradient(
-    ellipse 52% 50% at 50% 50%,
-    rgba(167, 139, 250, 0.42),
-    rgba(122, 88, 232, 0.14) 46%,
-    transparent 72%
-  );
+  background: var(--blob-a);
   animation-name: ambient-a;
   animation-duration: 38s;
 }
@@ -193,12 +210,7 @@
   height: 46vmax;
   top: 18%;
   right: -18%;
-  background: radial-gradient(
-    ellipse 50% 50% at 50% 50%,
-    rgba(94, 234, 212, 0.2),
-    rgba(45, 170, 158, 0.08) 48%,
-    transparent 74%
-  );
+  background: var(--blob-b);
   animation-name: ambient-b;
   animation-duration: 47s;
   animation-delay: -9s;
@@ -209,12 +221,7 @@
   height: 44vmax;
   bottom: -26%;
   left: 28%;
-  background: radial-gradient(
-    ellipse 50% 50% at 50% 50%,
-    rgba(255, 111, 165, 0.17),
-    rgba(190, 70, 130, 0.06) 50%,
-    transparent 76%
-  );
+  background: var(--blob-c);
   animation-name: ambient-c;
   animation-duration: 55s;
   animation-delay: -23s;

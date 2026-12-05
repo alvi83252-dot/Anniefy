@@ -6,6 +6,10 @@ import './index.css';
 import { initInstallPrompt } from './store/pwa';
 import { registerServiceWorker } from './lib/pwa';
 import { initNativeShell } from './lib/nativeShell';
+import { applyBackground, savedBackground } from './lib/theme';
+
+// The chosen backdrop is applied before the first render so nothing flashes.
+applyBackground(savedBackground());
 
 // The service worker caches the app shell only, never audio or user data.
 registerServiceWorker();
@@ -27,3 +31,12 @@ createRoot(document.getElementById('root') as HTMLElement).render(
     </BrowserRouter>
   </StrictMode>,
 );
+
+// Let the boot animation play for a beat, then fade it out over the app.
+const boot = document.getElementById('boot');
+if (boot) {
+  window.setTimeout(() => {
+    boot.dataset.out = 'true';
+    window.setTimeout(() => boot.remove(), 600);
+  }, 420);
+}

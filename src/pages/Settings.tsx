@@ -6,6 +6,8 @@ import { usePlayer } from '../store/player';
 import { usePwa } from '../store/pwa';
 import { getSpotifyToken, clearSpotifyToken } from '../lib/spotify';
 import { fmtCount } from '../lib/format';
+import { cn } from '../lib/cn';
+import { BACKGROUNDS, applyBackground, savedBackground, type BackgroundId } from '../lib/theme';
 import { Badge } from '../components/ui';
 
 function Section({
@@ -42,6 +44,7 @@ export function SettingsPage() {
   const [currentPassword, setCurrentPassword] = useState('');
   const [nextPassword, setNextPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [background, setBackground] = useState<BackgroundId>(() => savedBackground());
   const fileInput = useRef<HTMLInputElement>(null);
   const spotify = getSpotifyToken();
   const canInstall = usePwa((state) => state.canInstall);
@@ -215,6 +218,45 @@ export function SettingsPage() {
           </p>
         </Section>
       )}
+
+      <Section
+        title="Background"
+        description="The colour wash behind the player. Saved on this device and remembered after a refresh."
+      >
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {BACKGROUNDS.map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              onClick={() => {
+                setBackground(preset.id);
+                applyBackground(preset.id);
+                notify(`${preset.label} background applied`);
+              }}
+              aria-pressed={background === preset.id}
+              className={cn(
+                'overflow-hidden rounded-2xl border text-left transition',
+                background === preset.id
+                  ? 'border-violet/70 bg-violet/10'
+                  : 'border-line hover:border-violet/40',
+              )}
+            >
+              <span
+                className="block h-16 w-full bg-ink"
+                style={{ backgroundImage: preset.blobs.join(', ') }}
+                aria-hidden
+              />
+              <span className="flex items-center justify-between gap-2 px-3 py-2">
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-medium">{preset.label}</span>
+                  <span className="block truncate text-[11px] text-fog">{preset.hint}</span>
+                </span>
+                {background === preset.id ? <CheckCircle2 className="h-4 w-4 shrink-0 text-mint" /> : null}
+              </span>
+            </button>
+          ))}
+        </div>
+      </Section>
 
       {user ? (
         <Section title="Password" description="Passwords are hashed with PBKDF2-SHA256, never stored in plain text.">

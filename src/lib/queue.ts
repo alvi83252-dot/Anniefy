@@ -18,7 +18,7 @@ export function queueTrack(track: Track): void {
     // Anniefy holds no licence for this recording, but its own platform does,
     // so open that player rather than dropping the request.
     if (useEmbed.getState().open(track)) {
-      useApp.getState().notify(`“${track.title}” plays in ${'its own player'} — that song cannot join the queue.`);
+      useApp.getState().notify(`“${track.title}” plays in its own player — that song cannot join the queue.`);
       return;
     }
     useApp.getState().notify('That track cannot stream here yet.');

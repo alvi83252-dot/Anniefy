@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { Account, Artist, Db, LibraryData, Playlist, Submission, Track } from '../types';
-import { GUEST_ID, activeLibrary, activeUser, emptyLibrary, loadDb, saveDb } from '../lib/db';
+import { GUEST_ID, activeLibrary, activeUser, emptyLibrary, loadDb, saveDb, type SaveStatus } from '../lib/db';
 import { hashPassword, normalizeEmail, randomId, validateSignup, verifyPassword } from '../lib/auth';
 
 interface Toast {
@@ -64,9 +64,8 @@ export interface AppState {
 
 const initial = loadDb();
 
-function persist(db: Db): Db {
-  saveDb(db);
-  return db;
+function persist(db: Db): SaveStatus {
+  return saveDb(db);
 }
 
 function libraryKey(db: Db): string {
@@ -96,8 +95,13 @@ let toastTimer: number | undefined;
 
 export const useApp = create<AppState>((set, get) => {
   const commit = (next: Db) => {
-    persist(next);
+    const status = persist(next);
     set({ db: next, user: activeUser(next), lib: activeLibrary(next) });
+    if (status === 'trimmed') {
+      notify('Device storage is tight — older history was trimmed so your account and playlists stay saved.');
+    } else if (status === 'failed') {
+      notify('This browser is out of storage, so changes may not survive a refresh.');
+    }
   };
 
   const notify = (message: string) => {
