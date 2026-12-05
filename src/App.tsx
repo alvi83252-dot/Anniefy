@@ -13,6 +13,7 @@ import { ArtistPage } from './pages/ArtistPage';
 import { SettingsPage } from './pages/Settings';
 import { AuthPage } from './pages/Auth';
 import { ImportPage } from './pages/ImportPage';
+import { DjPage } from './pages/DjPage';
 import { AdminPage } from './pages/Admin';
 import { SubmitPage } from './pages/Submit';
 import { CallbackPage, NotFoundPage } from './pages/Misc';
@@ -36,6 +37,7 @@ export default function App() {
         <Route path="login" element={<AuthPage />} />
         <Route path="signup" element={<AuthPage />} />
         <Route path="import" element={<ImportPage />} />
+        <Route path="dj" element={<DjPage />} />
         <Route path="callback" element={<CallbackPage />} />
         <Route path="admin" element={<AdminPage />} />
         <Route path="submit" element={<SubmitPage />} />

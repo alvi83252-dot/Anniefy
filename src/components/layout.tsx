@@ -10,6 +10,7 @@ import {
   ListMusic,
   LogIn,
   Plus,
+  Radio,
   Search,
   Settings,
   Users,
@@ -22,12 +23,14 @@ import { Player } from './player';
 import { RightRail } from './rightRail';
 import { InstallBanner } from './installPrompt';
 import { SpotifyEmbedDock } from './spotifyEmbed';
+import { DjCaption } from './dj';
 import { Cover } from './ui';
 import { hideNativeSplash } from '../lib/nativeShell';
 
 const NAV = [
   { to: '/', label: 'Home', icon: Home, end: true },
   { to: '/discover', label: 'Discover', icon: Compass },
+  { to: '/dj', label: 'DJ', icon: Radio },
   { to: '/search', label: 'Search', icon: Search },
   { to: '/library', label: 'Your Library', icon: Library },
 ];
@@ -242,10 +245,10 @@ function MobileTop() {
 }
 
 function MobileNav() {
-  const navigate = useNavigate();
   const items = [
     { to: '/', label: 'Home', icon: Home, end: true },
     { to: '/discover', label: 'Discover', icon: Compass },
+    { to: '/dj', label: 'DJ', icon: Radio },
     { to: '/search', label: 'Search', icon: Search },
     { to: '/library', label: 'Library', icon: Library },
   ];
@@ -269,17 +272,6 @@ function MobileNav() {
             {item.label}
           </NavLink>
         ))}
-        <button
-          type="button"
-          onClick={() => {
-            const id = useApp.getState().createPlaylist();
-            navigate(`/playlist/${toPathId(id)}`);
-          }}
-          className="flex h-16 flex-1 flex-col items-center justify-center gap-1 text-[10px] text-fog"
-        >
-          <Plus className="h-5 w-5" />
-          Create
-        </button>
       </div>
     </nav>
   );
@@ -327,6 +319,7 @@ export function AppShell() {
       </div>
       <RightRail />
       <Player />
+      <DjCaption />
       <InstallBanner />
       <SpotifyEmbedDock />
       <MobileNav />

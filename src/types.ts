@@ -27,8 +27,6 @@ export interface Track {
   /** Direct, browser-playable audio URL. Null when the track cannot be streamed here. */
   audioUrl: string | null;
   playable: boolean;
-  /** True when `audioUrl` is an official 30-second preview rather than the full song. */
-  preview?: boolean;
 }
 
 export interface Artist {

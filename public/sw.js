@@ -4,7 +4,7 @@
  * responses, Spotify/iframes or anything cross-origin, so protected music and
  * user data are not written to disk by the browser cache.
  */
-const VERSION = 'v1';
+const VERSION = 'v2';
 const SCOPE = new URL('./', self.location.href).pathname;
 const SHELL_CACHE = `anniefy-shell-${VERSION}`;
 const KEEP = [SHELL_CACHE];

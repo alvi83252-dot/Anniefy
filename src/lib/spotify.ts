@@ -6,11 +6,11 @@ import { bestMatch } from './match';
  * Spotify integration is metadata-only by design:
  *
  *  - Spotify's Web API does not grant audio streaming rights to third-party
- *    apps, and preview URLs are no longer returned for most catalogue tracks.
+ *    apps.
  *  - So Anniefy imports a playlist's titles, artists, artwork and links, then
  *    matches each track to a *legitimately playable* independent upload on
- *    Audius. Tracks with no honest match stay in the playlist with an "Open in
- *    Spotify" link instead of pretending to stream.
+ *    Audius. Tracks with no honest match stay in the playlist and play through
+ *    Spotify's official embed player.
  */
 
 const TOKEN_KEY = 'anniefy.spotify.token';
@@ -144,7 +144,6 @@ interface SpotifyTrackItem {
     id: string;
     name: string;
     duration_ms: number;
-    preview_url: string | null;
     external_urls?: { spotify?: string };
     artists: { name: string; id: string }[];
     album?: { name: string; release_date?: string; images?: { url: string }[] };
@@ -224,7 +223,7 @@ export async function importPlaylist({ playlistId, token, onProgress, signal }: 
       genre: null,
       mood: null,
       year: (track.album?.release_date ?? '').slice(0, 4) || null,
-      license: 'Metadata from Spotify — audio not licensed here',
+      license: 'Spotify · plays in the Spotify player',
       attribution: track.artists.map((a) => a.name).join(', '),
       permalink: null,
       externalUrl: track.external_urls?.spotify ?? null,
@@ -264,7 +263,7 @@ export async function importPlaylist({ playlistId, token, onProgress, signal }: 
       name: meta.name,
       description:
         meta.description ||
-        `Imported from Spotify${meta.owner?.display_name ? ` · ${meta.owner.display_name}` : ''}. Tracks play where an independent upload exists.`,
+        `Imported from Spotify${meta.owner?.display_name ? ` · ${meta.owner.display_name}` : ''}. Every song plays: full independent uploads where they exist, otherwise through Spotify's official player.`,
       cover: meta.images?.[0]?.url ?? stubs.find((s) => s.art)?.art ?? null,
       tracks: matched,
       isPublic: false,

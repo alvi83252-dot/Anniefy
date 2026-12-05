@@ -132,15 +132,15 @@ Play requires that you have the rights to the content you distribute. In this ap
 
 - Tracks marked “Artist-uploaded · Audius” are streamed from Audius, licensed by
   the uploading artist. Attribution and a link to the original upload are shown.
-- Tracks marked “30-second official preview” play Apple Music preview clips, with
-  the full song linked on Spotify. Spotify's terms do not permit third-party
-  streaming, so the app never re-hosts or proxies that audio.
+- Songs with no independent upload play in full through Spotify's official embed
+  player, with the original linked on Spotify. Spotify's terms do not permit
+  third-party streaming, so the app never re-hosts or proxies that audio.
 - Administrator-published uploads require a licence record before publishing.
 - No Spotify audio is downloaded, cached or re-hosted. The Spotify embed is
   Spotify's own player.
 
 Before submitting, decide whether your catalogue is defensible: an app that
-aggregates other platforms' previews and embeds can be removed if a rights holder
+aggregates other platforms' embeds can be removed if a rights holder
 complains. The safest submission is the Audius-only catalogue with the Spotify
 embed treated as an outbound link.
 

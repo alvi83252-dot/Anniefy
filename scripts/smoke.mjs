@@ -49,10 +49,10 @@ await page.getByRole('heading', { name: /Cafe is on repeat/i }).waitFor({ timeou
 check('home renders', true);
 
 // --- playback -------------------------------------------------------------
-// The import mixes full independent uploads, 30-second previews and Spotify's
-// embed. A blocked preview host must hand the song to Spotify's player rather
-// than going silent, so accept either a progressing stream or that fallback.
-await page.getByRole('button', { name: /Play all \d+ tracks/i }).click();
+// The import mixes full independent uploads and Spotify's embed. A blocked
+// stream must hand the song to Spotify's player rather than going silent, so
+// accept either a progressing stream or that fallback.
+await page.getByRole('button', { name: /Play \d+ full tracks/i }).click();
 const embed = page.locator('iframe[title^="Spotify player"]');
 await Promise.race([
   page.waitForTimeout(9000),

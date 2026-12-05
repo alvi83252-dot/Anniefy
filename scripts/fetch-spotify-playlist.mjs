@@ -6,7 +6,7 @@ const TOKEN = process.env.SPOTIFY_TOKEN;
 const PLAYLIST = process.env.SPOTIFY_PLAYLIST || '3HI23UgK9Vnp085nnHh8jt';
 if (!TOKEN) { console.error('Set SPOTIFY_TOKEN'); process.exit(1); }
 
-const fields = 'next,items(track(id,name,artists(name),album(name,images,release_date),duration_ms,preview_url,external_urls))';
+const fields = 'next,items(track(id,name,artists(name),album(name,images,release_date),duration_ms,external_urls))';
 async function page(offset) {
   const url = `https://api.spotify.com/v1/playlists/${PLAYLIST}/tracks?limit=50&offset=${offset}&fields=${encodeURIComponent(fields)}`;
   const r = await fetch(url, { headers: { Authorization: `Bearer ${TOKEN}` } });
@@ -32,7 +32,6 @@ const tracks = collected.map(x => x && x.track).filter(Boolean).map(t => ({
   art: t.album?.images?.[0]?.url ?? null,
   year: (t.album?.release_date || '').slice(0, 4),
   ms: t.duration_ms,
-  preview: t.preview_url || null,
   spotifyUrl: t.external_urls?.spotify ?? null,
   spotifyId: t.id,
 }));
@@ -46,5 +45,5 @@ fs.writeFileSync('scripts/seed/spotify-cafe.json', JSON.stringify({
 }, null, 1));
 
 console.log('playlist:', meta.name, '| owner:', meta.owner?.display_name, '| tracks:', tracks.length,
-  '| previews:', tracks.filter(t => t.preview).length);
+  '| playable via Spotify embed:', tracks.length);
 console.log(tracks.slice(0, 4).map(t => `${t.title} — ${t.artist}`).join('\n'));

@@ -1,5 +1,8 @@
+import { useState } from 'react';
 import { ExternalLink, X } from 'lucide-react';
 import { useEmbed } from '../store/embed';
+import { spotifyPlaylistEmbedUrl } from '../lib/spotifyEmbed';
+import type { Playlist } from '../types';
 import { Cover } from './ui';
 
 /**
@@ -52,5 +55,49 @@ export function SpotifyEmbedDock() {
         />
       </div>
     </div>
+  );
+}
+
+/**
+ * The whole imported playlist in Spotify's official player, so every song is
+ * playable in full — including the ones with no independent upload to stream.
+ */
+export function SpotifyPlaylistEmbed({ playlist }: { playlist: Playlist }) {
+  const url = spotifyPlaylistEmbedUrl(playlist);
+  const [open, setOpen] = useState(true);
+  if (!url) return null;
+
+  return (
+    <section id="playlist-player" className="scroll-mt-20 rounded-2xl border border-line bg-surface/60 p-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-1 pb-3">
+        <div>
+          <p className="text-sm font-medium">
+            {playlist.tracks.length > 0 ? `Play all ${playlist.tracks.length} songs` : 'Play this playlist'}
+          </p>
+          <p className="text-[11px] leading-relaxed text-fog">
+            Full songs, streamed by Spotify inside Anniefy — no sign-in, no new tab.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setOpen((value) => !value)}
+          className="rounded-full border border-line px-4 py-1.5 text-xs text-fog transition hover:text-chalk"
+        >
+          {open ? 'Hide player' : 'Show player'}
+        </button>
+      </div>
+      {open ? (
+        <iframe
+          key={url}
+          title={`Spotify playlist — ${playlist.name}`}
+          src={url}
+          width="100%"
+          height={380}
+          loading="lazy"
+          allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+          className="block w-full rounded-xl border-0"
+        />
+      ) : null}
+    </section>
   );
 }

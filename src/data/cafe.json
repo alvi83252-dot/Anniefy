@@ -3,7 +3,7 @@
  "playlist": {
   "id": "spotify:3HI23UgK9Vnp085nnHh8jt",
   "name": "Cafe",
-  "description": "Imported from Spotify · Annemari.06. Every track is audible here: full independent uploads where they exist, otherwise an official 30-second preview.",
+  "description": "Imported from Spotify · Annemari.06. Every song is here: full independent uploads where they exist, otherwise playback through Spotify's official player.",
   "cover": "https://mosaic.scdn.co/640/ab67616d00001e0211b78d26863f111044c4060fab67616d00001e02511b07369101734098b14b0dab67616d00001e027b1b6f41c1645af9757d5616ab67616d00001e029b6ac98a52f62d5cb473da40",
   "tracks": [
    {
@@ -19,13 +19,12 @@
     "durationMs": 252305,
     "genre": null,
     "year": "2017",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "Declan McKenna",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/4sNG6zQBmtq7M8aeeKJRMQ",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/0f/19/9d/0f199df4-57d5-97b5-facc-9064e6601a9b/mzaf_5830393163950780484.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "spotify:7MlDNspYwfqnHxORufupwq",
@@ -40,13 +39,12 @@
     "durationMs": 196784,
     "genre": null,
     "year": "2023",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "Beach Weather",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/7MlDNspYwfqnHxORufupwq",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/87/52/44/87524482-e1b0-159a-a254-50d540feaa2a/mzaf_1605272030647816641.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "audius:3GJQYwB",
@@ -81,13 +79,12 @@
     "durationMs": 97960,
     "genre": null,
     "year": "2018",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "Dominic Fike",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/7yNf9YjeO5JXUE3JEBgnYc",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/1e/bb/88/1ebb8866-ba1f-1a8b-8e82-90bc9ba0c1ed/mzaf_10828213515596552720.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "spotify:7uDUb37h7Xdhza1eWMkoJv",
@@ -102,13 +99,12 @@
     "durationMs": 230010,
     "genre": null,
     "year": "2015",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "Chase Atlantic",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/7uDUb37h7Xdhza1eWMkoJv",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/3a/9a/36/3a9a360d-7f06-86b6-7336-794e5167141d/mzaf_13584895285351627525.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "audius:r400ZaN",
@@ -163,13 +159,12 @@
     "durationMs": 182088,
     "genre": null,
     "year": "2025",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "sombr",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/0TFTAtCYhp2tQ9KcJIZb55",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/48/c4/dd/48c4dd2b-8335-be3c-81f3-f13b84e0cf0a/mzaf_4574789671002849650.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "audius:0K6mkOj",
@@ -204,13 +199,12 @@
     "durationMs": 213920,
     "genre": null,
     "year": "2014",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "TV Girl",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/6dBUzqjtbnIa1TwYbyw5CM",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/42/a1/c3/42a1c316-f002-3b36-7b5f-855fc3bcce7d/mzaf_14970673755229581510.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "spotify:5fVl28RgREvxVtGSf9OsbK",
@@ -225,13 +219,12 @@
     "durationMs": 203886,
     "genre": null,
     "year": "2014",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "Chase Atlantic",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/5fVl28RgREvxVtGSf9OsbK",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/af/a0/e8/afa0e8d3-05bf-100a-af38-7635da1612d8/mzaf_14152224927090767490.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "spotify:04a44cx2PJthIbN2aLMXhl",
@@ -246,13 +239,12 @@
     "durationMs": 177208,
     "genre": null,
     "year": "2025",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "Tate McRae",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/04a44cx2PJthIbN2aLMXhl",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/a6/57/d9/a657d97d-af7b-9b18-9502-e18c244871a1/mzaf_11759566074437930615.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "spotify:4Q9ExJGFgL9Jd9kmYH3nXs",
@@ -267,13 +259,12 @@
     "durationMs": 139098,
     "genre": null,
     "year": "2025",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "Tate McRae",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/4Q9ExJGFgL9Jd9kmYH3nXs",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/4e/c8/70/4ec8700f-d94d-5d57-1567-56d064b0c8e4/mzaf_6734385579345636309.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "spotify:4xvEn1vhrF9JbPFWqTXsH4",
@@ -288,13 +279,12 @@
     "durationMs": 156222,
     "genre": null,
     "year": "2025",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "Tate McRae",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/4xvEn1vhrF9JbPFWqTXsH4",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/e1/84/b5/e184b5d8-551e-999f-9070-d115548bbca1/mzaf_16669086818173771600.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "audius:Ym9Md9J",
@@ -329,13 +319,12 @@
     "durationMs": 170937,
     "genre": null,
     "year": "2022",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "Tate McRae",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/5XLgE4yoU9MyR5vkjNxpdF",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/a6/6c/19/a66c1902-5180-51f9-33eb-9c09e219659f/mzaf_8843755783505589638.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "spotify:7l9IqDtVWJurTvkQHq1BGh",
@@ -350,13 +339,12 @@
     "durationMs": 207123,
     "genre": null,
     "year": "2022",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "Tate McRae",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/7l9IqDtVWJurTvkQHq1BGh",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/4c/bb/35/4cbb35f6-38db-7548-4ab1-5fe4d3f12659/mzaf_11701790417244229973.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "audius:WQQB3PB",
@@ -411,13 +399,12 @@
     "durationMs": 143940,
     "genre": null,
     "year": "2023",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "Tate McRae",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/51hyZpbJlIgZIaX3TtMxmu",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/67/d1/ba/67d1ba59-1a7c-8885-6785-cc19c238ec1e/mzaf_1252603675185257404.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "spotify:0tFRxPQHvAUMTbWYRJUo8R",
@@ -432,13 +419,12 @@
     "durationMs": 180392,
     "genre": null,
     "year": "2023",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "Tate McRae",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/0tFRxPQHvAUMTbWYRJUo8R",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/04/5a/b2/045ab26d-e3c4-cef4-7465-24f776cb7e34/mzaf_11959019501595183901.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "spotify:40yVW4Ywyxz8xkNcuLbP1N",
@@ -453,13 +439,12 @@
     "durationMs": 213616,
     "genre": null,
     "year": "2022",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "Tate McRae",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/40yVW4Ywyxz8xkNcuLbP1N",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/3f/bd/8f/3fbd8f17-31c4-ef77-e1f4-56649441e882/mzaf_721411777925742127.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "spotify:3OfqwyE7RrZrtuxCRixfII",
@@ -474,13 +459,12 @@
     "durationMs": 156642,
     "genre": null,
     "year": "2025",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "Tate McRae",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/3OfqwyE7RrZrtuxCRixfII",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/57/b4/7d/57b47dbc-d6ec-12d5-6f77-572437135be9/mzaf_832244393433722450.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "spotify:3yoIliXhnorEdfTZ93W2YL",
@@ -495,13 +479,12 @@
     "durationMs": 167366,
     "genre": null,
     "year": "2022",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "Tate McRae",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/3yoIliXhnorEdfTZ93W2YL",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/cc/8e/21/cc8e21c6-f24e-0114-aeaa-b5e4b0c92b1e/mzaf_15238297118909738737.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "spotify:6qmvAJSUfVGMubvI2awW7p",
@@ -516,13 +499,12 @@
     "durationMs": 169721,
     "genre": null,
     "year": "2022",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "Tate McRae",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/6qmvAJSUfVGMubvI2awW7p",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/cd/e3/26/cde326e2-95f0-9247-f8a0-f4526a499e28/mzaf_13324994757155181274.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "spotify:3YUHxgPuHedoZGt9KfGlqB",
@@ -537,13 +519,12 @@
     "durationMs": 175665,
     "genre": null,
     "year": "2023",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "Tate McRae",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/3YUHxgPuHedoZGt9KfGlqB",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/60/f1/af/60f1af2a-f313-ac4a-03fb-9f06d9b47a8d/mzaf_8299246139580340076.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "spotify:3RhyHYnYxuGnP8njFlNxHq",
@@ -558,13 +539,12 @@
     "durationMs": 152784,
     "genre": null,
     "year": "2022",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "Tate McRae",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/3RhyHYnYxuGnP8njFlNxHq",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/86/af/43/86af43e4-a34a-7f03-d49c-fa86be3a1ad5/mzaf_4728827937362699302.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "spotify:2wkIdVB8HsWyMur3Q4shlZ",
@@ -579,13 +559,12 @@
     "durationMs": 176834,
     "genre": null,
     "year": "2021",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "Tate McRae",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/2wkIdVB8HsWyMur3Q4shlZ",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview124/v4/63/cf/c4/63cfc4c2-e81e-e686-5b89-155cb0fbb67e/mzaf_277859001696697789.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "spotify:0X5yoiAdFeKl8lBxXL6GSD",
@@ -600,13 +579,12 @@
     "durationMs": 170097,
     "genre": null,
     "year": "2025",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "Tate McRae",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/0X5yoiAdFeKl8lBxXL6GSD",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/15/d2/5c/15d25c06-7c96-d87f-fa64-a2ed0dc10238/mzaf_896195770830018940.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "spotify:66tlRqExpkn4kRyuxelzs5",
@@ -621,13 +599,12 @@
     "durationMs": 147293,
     "genre": null,
     "year": "2025",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "Tate McRae",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/66tlRqExpkn4kRyuxelzs5",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/5d/81/7b/5d817bf8-59f0-712e-7588-e3f5bcc8d3c2/mzaf_17776271011420175449.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "spotify:2oPCpj9ezVq5D6IJNAGkL2",
@@ -642,13 +619,12 @@
     "durationMs": 168134,
     "genre": null,
     "year": "2025",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "Tate McRae",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/2oPCpj9ezVq5D6IJNAGkL2",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/53/b1/16/53b11653-898c-85f9-1c57-c1453f8b8164/mzaf_8793044786444379236.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "spotify:0widrZ6KVNuIPhbM1rWPDR",
@@ -663,13 +639,12 @@
     "durationMs": 184222,
     "genre": null,
     "year": "2022",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "Coco & Clair Clair",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/0widrZ6KVNuIPhbM1rWPDR",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/95/b5/f1/95b5f15b-2f6b-1173-27b8-36a4e59f662f/mzaf_5665357719611809954.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "audius:y4NgAo4",
@@ -704,13 +679,12 @@
     "durationMs": 175479,
     "genre": null,
     "year": "2023",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "Kenia Os",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/4ZPbxT1hVCdUBG4Tjmfs5B",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/a4/d6/20/a4d62011-35c4-f841-f14c-02151bcd46e0/mzaf_7853623105297790478.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "spotify:6ouhsRJ7gExB7LCYjITk4Y",
@@ -725,13 +699,12 @@
     "durationMs": 169697,
     "genre": null,
     "year": "2025",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "Addison Rae",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/6ouhsRJ7gExB7LCYjITk4Y",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/17/f1/2e/17f12ec5-3d97-517c-852d-0eaaa774f4b3/mzaf_3534918760930778525.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "spotify:6yEvk0WiDL8MEhsAjqzcuL",
@@ -746,13 +719,12 @@
     "durationMs": 200169,
     "genre": null,
     "year": "2019",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "Like la leyenda",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/6yEvk0WiDL8MEhsAjqzcuL",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview125/v4/75/bc/f0/75bcf058-8028-fc4f-0bb3-5ed9009c5c65/mzaf_13910455550398756408.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "audius:RNvaJ0X",
@@ -807,13 +779,12 @@
     "durationMs": 215680,
     "genre": null,
     "year": "2007",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "Belanova",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/0GB4zJkbXdXBbdJPgudwDx",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/ff/ca/65/ffca652b-a101-be11-8e30-8935d527f035/mzaf_13920304181591619114.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "spotify:42VUCXerQ5qTr4Qp6PhKo4",
@@ -828,13 +799,12 @@
     "durationMs": 160183,
     "genre": null,
     "year": "2025",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "Sabrina Carpenter",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/42VUCXerQ5qTr4Qp6PhKo4",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/8e/39/c2/8e39c256-a452-8928-5f45-9a82d6873f5e/mzaf_11132789052180673913.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "spotify:6RbbysHL9wr8gTRhBlYBbq",
@@ -849,13 +819,12 @@
     "durationMs": 227735,
     "genre": null,
     "year": "2025",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "Addison Rae",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/6RbbysHL9wr8gTRhBlYBbq",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/6f/78/f2/6f78f2ee-bec7-de85-08b6-7ad65c8f5e1e/mzaf_12038396029828873605.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "spotify:05HpBFLrHBjWpgV0DSPUAv",
@@ -870,13 +839,12 @@
     "durationMs": 266290,
     "genre": null,
     "year": "2021",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "Marc Segui & Pol Granch",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/05HpBFLrHBjWpgV0DSPUAv",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/b8/3f/4b/b83f4b4a-4b8c-bb5d-5901-7e2370f8f5d5/mzaf_12650915586277960846.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "audius:G0BE06l",
@@ -931,13 +899,12 @@
     "durationMs": 168680,
     "genre": null,
     "year": "2024",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "Chiara Parravicini",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/4dZgsqjtt7jLqU8zdzowe2",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/e1/f5/6c/e1f56c19-f31d-f8f4-a787-466d54e5cbb8/mzaf_5205758200626968443.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "audius:gzwaVK2",
@@ -972,13 +939,12 @@
     "durationMs": 174546,
     "genre": null,
     "year": "2025",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "Ela Taubert",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/3bMu8pSm3EFVcWQk3n5HAN",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/bb/1b/0c/bb1b0c32-1fe7-82cc-2467-04b4d20f1ef9/mzaf_4507931282167754465.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "spotify:42wdz3j7gstgUuhoFLCXqd",
@@ -993,13 +959,12 @@
     "durationMs": 134930,
     "genre": null,
     "year": "2024",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "FloyyMenor",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/42wdz3j7gstgUuhoFLCXqd",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/21/60/ba/2160ba8e-6039-61c0-5de1-b0333b54c3be/mzaf_9425912472817677771.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "spotify:1OhT39hHs7Hi6sFNaIpcjJ",
@@ -1034,13 +999,12 @@
     "durationMs": 257091,
     "genre": null,
     "year": "2010",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "Carla Morrison",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/29Ro9cW0qbFdXGmrJ3aNKs",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/76/25/7e/76257e09-b368-1315-042a-10f330f4473d/mzaf_10332988885059739348.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "spotify:6wVU5qPXg1YoaEa5p1QHCU",
@@ -1055,13 +1019,12 @@
     "durationMs": 171636,
     "genre": null,
     "year": "2025",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "Alex Ponce & TIMØ",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/6wVU5qPXg1YoaEa5p1QHCU",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/a5/2c/1e/a52c1eb2-b582-0816-3a5b-2fb2f33cf81f/mzaf_14423808610664764590.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "spotify:2GQclWZHwE4fMdqShvOPWU",
@@ -1096,13 +1059,12 @@
     "durationMs": 189320,
     "genre": null,
     "year": "2021",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "Sebastián Yatra",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/0Be7sopyKMv8Y8npsUkax2",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/3c/a6/66/3ca66678-4874-7cea-4def-87661730de9d/mzaf_3664229575971672102.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "audius:V5y3ow9",
@@ -1157,13 +1119,12 @@
     "durationMs": 194543,
     "genre": null,
     "year": "2023",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "ROSALÍA & Rauw Alejandro",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/609E1JCInJncactoMmkDon",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/74/ff/6a/74ff6a85-d80c-a6c8-9564-3b899cf29810/mzaf_15260083401754887244.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "spotify:3gOI5aQD4mOMLsP3aWrkon",
@@ -1178,13 +1139,12 @@
     "durationMs": 167786,
     "genre": null,
     "year": "2023",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "KAROL G",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/3gOI5aQD4mOMLsP3aWrkon",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/c6/77/70/c6777056-6315-de86-eb3b-9e28619d1ce6/mzaf_14231789460196199368.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "spotify:22cB3FJq4vAb2gnUUbux2i",
@@ -1199,13 +1159,12 @@
     "durationMs": 223640,
     "genre": null,
     "year": "2007",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "Belanova",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/22cB3FJq4vAb2gnUUbux2i",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/fa/56/ea/fa56eaab-2eb0-db8b-47d9-367f9dd73716/mzaf_11086947281550339070.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "audius:3mypqVE",
@@ -1260,13 +1219,12 @@
     "durationMs": 224186,
     "genre": null,
     "year": "2007",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "Girls Aloud",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/4ttSATztwO7y9ibHrTqOBG",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/27/24/a3/2724a38b-40a5-cd6f-bd42-73d3a8a80a6a/mzaf_10278884677825106076.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "audius:EY8G4",
@@ -1301,13 +1259,12 @@
     "durationMs": 195191,
     "genre": null,
     "year": "2021",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "Nessa Barrett",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/3RLshk3cDQOqWhSIRCVaXL",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/f4/5a/db/f45adb74-34cc-0efa-31c4-2d53ba598099/mzaf_9250486071590030061.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "audius:X67zqxy",
@@ -1342,13 +1299,12 @@
     "durationMs": 211853,
     "genre": null,
     "year": "2017",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "Taylor Swift",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/1P17dC1amhFzptugyAO7Il",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/3b/26/64/3b26645a-2c49-f0c7-fa6d-be6ad83b0ae9/mzaf_4194244291813253017.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "spotify:2Q3uUxPpTKY4MjY5SRFSHK",
@@ -1363,13 +1319,12 @@
     "durationMs": 185119,
     "genre": null,
     "year": "2019",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "Lost Kings",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/2Q3uUxPpTKY4MjY5SRFSHK",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview125/v4/46/67/ed/4667ed2d-fe9c-e2dc-2ed6-cf59a7419823/mzaf_13360716249976307729.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "spotify:0VF7YLIxSQKyNiFL3X6MmN",
@@ -1384,13 +1339,12 @@
     "durationMs": 217026,
     "genre": null,
     "year": "2020",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "The Neighbourhood",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/0VF7YLIxSQKyNiFL3X6MmN",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/65/9c/30/659c300f-2950-ada0-9c5d-77ca7c929881/mzaf_15602975561677190105.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "spotify:0EfsDEYaSjGYd66Pr881nq",
@@ -1405,13 +1359,12 @@
     "durationMs": 235160,
     "genre": null,
     "year": "2015",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "The Neighbourhood",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/0EfsDEYaSjGYd66Pr881nq",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/9f/63/dd/9f63dd58-32ef-aa19-f921-9c40d0472191/mzaf_17413532542777153322.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "audius:a5kOr",
@@ -1446,13 +1399,12 @@
     "durationMs": 171655,
     "genre": null,
     "year": "2023",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "Selena Gomez",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/6iF4RgIjDvDqyW13PezSj3",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/ac/1a/fb/ac1afb99-65e4-c17c-c104-dd1e3b74751c/mzaf_12834660421071390040.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "spotify:2xql0pid3EUwW38AsywxhV",
@@ -1467,13 +1419,12 @@
     "durationMs": 244013,
     "genre": null,
     "year": "2018",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "The Neighbourhood",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/2xql0pid3EUwW38AsywxhV",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/a2/ef/23/a2ef23f1-c1c9-beea-405c-c7090446f869/mzaf_13397780695955177862.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "spotify:5YnxnTS89l3FElIwfIAeSs",
@@ -1488,13 +1439,12 @@
     "durationMs": 126521,
     "genre": null,
     "year": "2021",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "The Kid LAROI",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/5YnxnTS89l3FElIwfIAeSs",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/70/98/9c/70989c6d-6752-3ea3-cc2b-3d92a6ff74a7/mzaf_10016296921764189828.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "audius:ygOj4md",
@@ -1549,13 +1499,12 @@
     "durationMs": 237626,
     "genre": null,
     "year": "2013",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "Echosmith",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/13P5rwmk2EsoFRIz9UCeh9",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/87/5b/64/875b6413-bceb-2f70-5bb9-677919dddb49/mzaf_5709194346240747500.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "spotify:6aDsgHPZsMztSbZernzlF8",
@@ -1610,13 +1559,12 @@
     "durationMs": 190002,
     "genre": null,
     "year": "2019",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "Alex Sampson",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/2uw5EziE6OeWdMKy6all1F",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/e8/87/3e/e8873e1d-5b95-b1b7-ce0d-3762c4758b57/mzaf_11722250147334328175.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "spotify:6KL88T4Ma4ABXqzgUoEwkd",
@@ -1631,13 +1579,12 @@
     "durationMs": 168259,
     "genre": null,
     "year": "2021",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "OneRepublic",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/6KL88T4Ma4ABXqzgUoEwkd",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/db/74/3b/db743b18-6e31-e893-2f90-23835e20f7ac/mzaf_17757235395137982269.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "audius:Og10X",
@@ -1692,13 +1639,12 @@
     "durationMs": 164571,
     "genre": null,
     "year": "2019",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "JRL, Kid Spirit & Mike Archangelo",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/6eChGwpNnaPg0KfQM8BSTb",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview125/v4/fc/68/91/fc689107-44c5-0749-02ef-89c00d3cae9d/mzaf_9496194659584543072.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "audius:ZZrNJ",
@@ -1733,13 +1679,12 @@
     "durationMs": 170826,
     "genre": null,
     "year": "2017",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "Ed Sheeran",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/0afhq8XCExXpqazXczTSve",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/26/98/fc/2698fc53-3774-bd3c-8b22-f1f845eacdaf/mzaf_11930414004759637913.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "spotify:5icOoE6VgqFKohjWWNp0Ac",
@@ -1754,13 +1699,12 @@
     "durationMs": 156346,
     "genre": null,
     "year": "2019",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "Marshmello",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/5icOoE6VgqFKohjWWNp0Ac",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/b3/af/19/b3af191d-e300-00ac-5283-4c6db2b3c977/mzaf_2957856479963987572.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "audius:vYyQMg6",
@@ -1835,13 +1779,12 @@
     "durationMs": 187450,
     "genre": null,
     "year": "2018",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "JRL",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/2T6NIHrMFloCaF8mSHUt0V",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/a2/0d/bd/a20dbde5-3faa-1f3d-43da-f5efc4aa2fa3/mzaf_5071414943878191850.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "audius:R0xPlyj",
@@ -1896,13 +1839,12 @@
     "durationMs": 186612,
     "genre": null,
     "year": "2025",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "Sabrina Carpenter",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/0b0Dz0Gi86SVdBxYeiQcCP",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/fd/e5/14/fde514b9-db86-e88a-a56f-4bfada6fb110/mzaf_12361292430057670571.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "audius:7ArOggv",
@@ -1978,13 +1920,12 @@
     "durationMs": 231000,
     "genre": null,
     "mood": null,
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "Taylor Swift",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/4D7kxLhSz7siCOw7KA5rQn",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/c7/79/81/c7798117-a0f6-0695-275f-95fd3ef4fdf4/mzaf_9965434137419857797.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "spotify:5G2f63n7IPVPPjfNIGih7Q",
@@ -1999,13 +1940,12 @@
     "durationMs": 157279,
     "genre": null,
     "year": "2024",
-    "license": "30-second official preview via Apple Music — full song on Spotify",
+    "license": "Spotify · plays in the Spotify player",
     "attribution": "Sabrina Carpenter",
     "permalink": null,
     "externalUrl": "https://open.spotify.com/track/5G2f63n7IPVPPjfNIGih7Q",
-    "audioUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/26/57/a6/2657a620-c596-e0e4-efa2-e814f3572d1c/mzaf_5475540510703120797.plus.aac.p.m4a",
-    "playable": true,
-    "preview": true
+    "audioUrl": null,
+    "playable": false
    },
    {
     "id": "audius:la7xNw6",
@@ -2039,6 +1979,5 @@
  "total": 98,
  "matched": 94,
  "rematchedAt": "2026-12-05T11:51:57.923Z",
- "previewed": 60,
- "updatedAt": "2026-12-05T12:00:03.518Z"
+ "updatedAt": "2026-12-05T14:20:49.622Z"
 }

@@ -24,8 +24,8 @@ export const useEmbed = create<EmbedStore>((set) => ({
   close: () => set({ track: null, url: null }),
 }));
 
-// Spotify previews expire and some networks block Apple's audio host. Rather
-// than skipping a track, hand it to Spotify's player, which still has the song.
+// Streams can expire or be blocked by the network. Rather than skipping a
+// track, hand it to Spotify's player, which still has the song.
 player.onUnplayable((track) => {
   if (!spotifyEmbedUrl(track)) return false;
   useEmbed.getState().open(track);

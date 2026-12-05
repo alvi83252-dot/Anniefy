@@ -264,7 +264,7 @@ export const useApp = create<AppState>((set, get) => {
         name: name?.trim() || `My playlist #${get().lib.playlists.length + 1}`,
         description: '',
         cover: tracks?.find((track) => track.art)?.art ?? null,
-        tracks: tracks ? tracks.filter((track) => track.audioUrl) : [],
+        tracks: tracks ? [...tracks] : [],
         isPublic: false,
         ownerId: get().user?.id ?? GUEST_ID,
         kind: 'user',

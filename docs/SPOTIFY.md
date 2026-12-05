@@ -2,10 +2,10 @@
 
 Anniefy can bring a Spotify playlist into your library. This is an **import**, not a
 streaming bridge: Spotify's Web API does not license third-party apps to stream its
-catalogue, and `preview_url` is no longer returned for most tracks. So Anniefy imports
-metadata and matches each song to a playable, artist-uploaded version on Audius. Songs
-with no full upload get an official 30-second preview from Apple's iTunes Search API, and
-anything left plays through Spotify's official embed player — nothing is left locked.
+catalogue. So Anniefy imports metadata and matches each song to a playable,
+artist-uploaded version on Audius. Songs with no full upload play in full through
+Spotify's official embed player, and imported playlist pages embed the whole playlist —
+nothing is left locked.
 
 ```
 Spotify playlist ──▶ titles, artists, artwork, links
@@ -13,14 +13,33 @@ Spotify playlist ──▶ titles, artists, artwork, links
                      match (title + artist)
                               ▼
         playable independent upload ──▶ in-app full playback
-        no full upload, preview      ──▶ in-app 30-second playback
-        no preview                   ──▶ Spotify embed player
+        no independent upload        ──▶ Spotify embed player
 ```
 
 The matcher lives in `src/lib/match.ts`. It requires **both** a strong title overlap and
 the artist name to appear, so it never silently substitutes a different song. When a match
 is found the Spotify link is kept on the track for attribution and one-tap access to the
 original.
+
+## The easiest path — paste a shared link (no token)
+
+Open **Import**, paste any public playlist link and press **Add playlist**. Nothing is
+signed in: Anniefy reads only the playlist's public name and cover from Spotify's
+CORS-enabled oEmbed endpoint, saves it to your library, and the playlist page plays the
+whole thing through Spotify's official player. Every song is audible inside Anniefy and
+no new tab opens.
+
+A link alone cannot read the track list — Spotify's Web API requires a token for that, and
+its embed HTML is not readable cross-origin. That is what the advanced option below is for:
+with a token each song is matched to an independent upload and streams in full from
+Anniefy itself.
+
+```
+shared link ──▶ oEmbed (name + cover only)
+                      │
+                      ▼
+        playlist page ──▶ Spotify's official player, in-app
+```
 
 ## Option A — paste an access token (works immediately)
 
@@ -88,17 +107,14 @@ The flow is implemented in `src/lib/spotify.ts` (`beginSpotifyLogin` /
 
 The bundled **Cafe** playlist (`src/data/cafe.json`, built with
 `npm run seed:cafe`) is an example of the import output: 98 tracks imported with the
-listener's permission, 34 of them matched to independent uploads that stream in full. 60 more
-carry an official 30-second preview from Apple's public iTunes Search API, and the remaining
-4 play in-app through Spotify's official embed player.
+listener's permission, 34 of them matched to independent uploads that stream in full. The
+other 64 play in full in-app through Spotify's official player, so every song is audible.
 
 ## Rebuilding the bundled import
 
 ```bash
 SPOTIFY_TOKEN=... node scripts/fetch-spotify-playlist.mjs   # export all tracks to JSON
 npm run seed:cafe                                          # match to playable uploads
-node scripts/add-previews.mjs --write                        # 30-second previews for the rest
-node scripts/add-previews.mjs --write                      # add official 30s previews
 ```
 
 `scripts/seed/` is git-ignored because it contains a personal listening export; only the

@@ -76,11 +76,7 @@ export function TrackRow({
             <p className={cn('truncate text-sm font-medium', isCurrent ? 'text-mint' : 'text-chalk')}>
               {track.title}
             </p>
-            {track.preview ? (
-              <span className="shrink-0">
-                <Badge tone="mint">Preview</Badge>
-              </span>
-            ) : !track.playable ? (
+            {!track.playable ? (
               <span className="hidden shrink-0 sm:inline-flex">
                 <Badge>
                   <ExternalLink className="h-3 w-3" /> Spotify

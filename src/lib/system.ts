@@ -6,8 +6,7 @@ import { SEED } from './catalog';
 export const CAFE = cafeRaw.playlist as unknown as Playlist;
 export const CAFE_TOTAL = cafeRaw.total;
 export const CAFE_PLAYABLE = CAFE.tracks.filter((track) => track.playable).length;
-export const CAFE_FULL = CAFE.tracks.filter((track) => track.playable && !track.preview).length;
-export const CAFE_PREVIEWS = CAFE.tracks.filter((track) => track.preview).length;
+export const CAFE_FULL = CAFE_PLAYABLE;
 
 export const CURATED: Playlist[] = [CAFE, ...SEED.playlists];
 

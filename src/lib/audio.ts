@@ -180,7 +180,7 @@ class AudioEngine {
   }
 
   /**
-   * A stream that dies (expired preview, dead host) can still be heard if a
+   * A stream that dies (expired URL, dead host) can still be heard if a
    * handler takes it over. Handlers return true when they did.
    */
   onUnplayable(handler: UnplayableHandler): () => void {
