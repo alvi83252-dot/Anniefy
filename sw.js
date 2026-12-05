@@ -4,7 +4,7 @@
  * responses, Spotify/iframes or anything cross-origin, so protected music and
  * user data are not written to disk by the browser cache.
  */
-const VERSION = 'v1';
+const VERSION = 'v2';
 const SCOPE = new URL('./', self.location.href).pathname;
 const SHELL_CACHE = `anniefy-shell-${VERSION}`;
 const KEEP = [SHELL_CACHE];
@@ -41,6 +41,39 @@ self.addEventListener('install', (event) => {
   );
 });
 
+/**
+ * Caches the hashed JS/CSS referenced by the built index.html. Those files are
+ * fetched before the service worker controls the page, so without this the very
+ * first offline launch would have a shell but no bundle.
+ */
+async function primeShell() {
+  const cache = await caches.open(SHELL_CACHE);
+  try {
+    const response = await fetch(`${SCOPE}index.html`, { cache: 'no-store' });
+    if (!response.ok) return;
+    await cache.put(`${SCOPE}index.html`, response.clone());
+    const html = await response.text();
+    const urls = [...html.matchAll(/(?:src|href)="([^"]+)"/g)]
+      .map((match) => match[1])
+      .filter((url) => url.startsWith('/') || url.startsWith('./'))
+      .map((url) => new URL(url, self.location.href).href)
+      .filter((url) => new URL(url).origin === self.location.origin);
+
+    await Promise.all(
+      urls.map(async (url) => {
+        try {
+          const asset = await fetch(url, { cache: 'no-store' });
+          if (asset.ok) await cache.put(url, asset);
+        } catch {
+          /* A single asset must not break activation. */
+        }
+      }),
+    );
+  } catch {
+    /* Offline install: the shell list above is still cached. */
+  }
+}
+
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
@@ -51,6 +84,7 @@ self.addEventListener('activate', (event) => {
           .map((name) => caches.delete(name)),
       );
       await self.clients.claim();
+      await primeShell();
     })(),
   );
 });
