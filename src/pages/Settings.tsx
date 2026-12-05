@@ -264,7 +264,7 @@ export function SettingsPage() {
 
       <Section
         title="DJ voice"
-        description="The DJ speaks with AssemblyAI's library voices, or with a voice cloned from a recording you are allowed to use."
+        description="The DJ speaks with AssemblyAI's library voices, or with a voice cloned from a friend's recording you have permission to use."
       >
         <div className="flex flex-wrap items-end gap-2">
           <label className="min-w-0 flex-1">

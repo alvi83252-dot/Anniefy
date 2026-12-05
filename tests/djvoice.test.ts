@@ -6,6 +6,7 @@ import {
   composeTrackLine,
   shouldSpeak,
 } from '../src/lib/dj';
+import { setClonedVoice } from '../src/lib/speech';
 import type { LibraryData, Track } from '../src/types';
 
 function track(id: string, artist: string, title: string, extra: Partial<Track> = {}): Track {
@@ -129,6 +130,20 @@ describe('one line per song', () => {
     });
     expect(line?.kind).toBe('recommendation');
     expect(line?.text).toContain('Sable');
+  });
+});
+
+describe('naming a cloned AssemblyAI voice', () => {
+  it('accepts the catalog slug and a voice ID, and shows the given name', () => {
+    // A saved value only lives in localStorage, which a test run may not have;
+    // what matters here is that these are accepted rather than refused.
+    expect(setClonedVoice('anemari', 'Anemari', 'assemblyai')).toBeNull();
+    expect(setClonedVoice('3F2504E0-4F89-11D3-9A0C-0305E82C3301', 'Anemari')).toBeNull();
+  });
+
+  it('refuses something that cannot name a voice', () => {
+    expect(setClonedVoice('', 'Anemari')).toBeTruthy();
+    expect(setClonedVoice('has spaces / and slashes', 'Anemari')).toBeTruthy();
   });
 });
 

@@ -70,34 +70,44 @@ Media3 service as normal playback.
 
 ## Cloning the DJ's voice
 
-Settings → **DJ voice → Your own voice** turns a file the listener already has into the
-host's voice:
+Settings → **DJ voice → Your friend's voice** turns a file the listener already has into the
+host's voice. AssemblyAI creates the clone — their API speaks cloned voices but makes none —
+so the app does the part it can do better: cutting a clean, short, single-speaker clip out of
+whatever file exists, and then naming the voice that AssemblyAI made.
 
 1. **Upload** an MP4, MP3, M4A, WAV or WebM. `src/lib/voiceSample.ts` reads it on the
 device: the browser's decoder handles MP4/AAC directly, and a container it refuses is
 played into a `MediaRecorder` instead.
 2. **Clean** it — a 90 Hz high-pass removes rumble, a 7.8 kHz low-pass removes hiss, a
 compressor evens out the level, a noise gate pulls the room down between phrases, and the
-peak is set to −1.5 dBFS. The longest stretch of actual speech (up to 45 s) is kept, so
-the video's intro music never becomes the voice.
-3. **Consent.** Cloning is biometric data. Nothing is uploaded until the speaker's
-permission is recorded: a checkbox plus the listener's own words naming who agreed. The
-server refuses a request without both (`400 consent_required`) and writes the attestation
-into the clone's description at ElevenLabs.
-4. **Create** — `api/clone.ts` holds `ELEVENLABS_API_KEY` and calls `POST /v1/voices/add`
-with the cleaned WAV. It returns a voice id; the recording is not stored by Anniefy.
-5. **Speak** — `api/voice.ts` then voices lines with `provider: "elevenlabs"` through
-`POST /v1/text-to-speech/{voice_id}`, in `src/lib/speech.ts`.
+peak is set to −1.5 dBFS. The longest stretch of actual speech (up to 30 s, the most a
+catalog clone uses) is kept, so the video's intro music never becomes the voice.
+3. **Download the clean clip** — a mono 22 kHz WAV named after the voice, ready to upload.
+4. **Create the clone** in AssemblyAI's
+[voice catalog](https://www.assemblyai.com/dashboard/text-to-speech/voices): *Create voice
+clone*, upload the clip, pick the voice's language, confirm the speaker consented. The
+account accepts the biometric-data terms once, in Dashboard → Settings → Data controls.
+5. **Name it** — paste the slug or voice ID the catalog shows (for example `anemari`) plus
+a display name. It is stored on this device as `aa:<slug>` and, with no other picker choice,
+becomes the voice of every DJ line.
 
-Instant Voice Cloning needs an ElevenLabs Starter plan or above; the free tier cannot
-clone. Without the function (GitHub Pages, the Android app) the panel says so and the DJ
-falls back to the device voice. A clone belongs to the ElevenLabs account that made it, so
-the key on the server must be from that account. Removing the voice in Settings deletes it
-at ElevenLabs too (`DELETE /v1/voices/{id}`), and that is how a withdrawn permission is
-honoured.
+**Consent.** Cloning is biometric data. The panel will not save a voice until the permission
+box is ticked and the listener has written who agreed; the clone itself is made under
+AssemblyAI's consent confirmation, belongs to the account that created it, is usable only in
+that account's data zone, and expires 60 days after its consent unless renewed. Withdrawing
+permission means deleting the voice in the catalog — after that the DJ falls back to a
+library voice, and **Remove voice** in Settings forgets the slug on this device.
 
-An AssemblyAI clone, made in its voice catalog, can also be named by slug; that path needs
-no ElevenLabs key but the clone is managed, and expires, in AssemblyAI's dashboard.
+No part of this path touches a server: Anniefy uploads nothing, and the clip only goes from
+the listener's device to AssemblyAI's dashboard. It therefore works on GitHub Pages and in
+the Android app, not only on Vercel.
+
+**Optional: ElevenLabs.** When the deployment has `ELEVENLABS_API_KEY` and a paid plan, the
+panel offers to make the clone itself: `api/clone.ts` calls `POST /v1/voices/add` with the
+cleaned WAV (after refusing a request without the consent flag and the attestation,
+`400 consent_required`) and `api/voice.ts` voices lines with `provider: "elevenlabs"`
+through `POST /v1/text-to-speech/{voice_id}`. Removing that voice deletes it at ElevenLabs
+too (`DELETE /v1/voices/{id}`). Instant Voice Cloning needs a Starter plan or above.
 
 ## How the host behaves
 

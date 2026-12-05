@@ -22,8 +22,11 @@
 
 /** What the cloning services take happily and keep enough detail in. */
 const SAMPLE_RATE = 22050;
-/** Long enough for a good clone, short enough to stay well inside upload limits. */
-const TARGET_SECONDS = 45;
+/**
+ * AssemblyAI's catalog clones from ten to thirty seconds of one person and uses
+ * at most thirty seconds of a longer file, so the clip kept is thirty.
+ */
+const TARGET_SECONDS = 30;
 /** Below this there is not enough speech to clone from. */
 const MIN_SECONDS = 8;
 const MAX_UPLOAD = 160 * 1024 * 1024;

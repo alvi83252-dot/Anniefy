@@ -303,7 +303,7 @@ export function DjPage() {
 
             {cloned ? (
               <p className="text-[11px] leading-relaxed text-mint/80">
-                Voice: {cloned.name} — cloned, and spoken by this app’s voice function.
+                Voice: {cloned.name} — cloned from your recording and spoken by AssemblyAI.
               </p>
             ) : neural ? (
               <p className="text-[11px] leading-relaxed text-mint/80">
@@ -419,7 +419,7 @@ export function DjPage() {
                     : 'captions only'}
               .{' '}
               <Link to="/settings" className="text-mint hover:underline">
-                Clone a voice
+                Set up a cloned voice
               </Link>
             </p>
           </div>

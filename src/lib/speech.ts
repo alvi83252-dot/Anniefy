@@ -41,7 +41,8 @@ const DEFAULT_NEURAL_VOICE = 'aai-kyla';
 const ASSEMBLY_TTS = 'https://tts.us.assemblyai.com/v1/speech';
 const VOICE_STORE = 'anniefy.voice.v1';
 const CLONE_STORE = 'anniefy.voice.clone.v1';
-const SLUG = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+/** An AssemblyAI voice slug, or its ID — a UUID, which may carry capitals. */
+const SLUG = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 
 /* --------------------------------------------------------------- the key */
 
@@ -133,7 +134,7 @@ export function clonedVoice(): ClonedVoice | null {
 export function setClonedVoice(
   id: string,
   name: string,
-  provider: CloneProvider = 'elevenlabs',
+  provider: CloneProvider = 'assemblyai',
 ): string | null {
   const value = id.trim();
   if (!value) {
@@ -144,7 +145,7 @@ export function setClonedVoice(
   if (!validCloneId(provider, value)) {
     return provider === 'elevenlabs'
       ? 'That does not look like an ElevenLabs voice id.'
-      : 'A voice slug is lowercase letters, digits, dashes and underscores, up to 64 characters.';
+      : 'That is not a voice slug or ID — letters, digits, dashes and underscores, up to 64 characters.';
   }
   try {
     localStorage.setItem(CLONE_STORE, JSON.stringify({ provider, id: value, name: name.trim() || value }));
