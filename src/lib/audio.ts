@@ -438,24 +438,33 @@ class AudioEngine {
     this.persist();
   }
 
+  /** Plays a track straight after the current one. */
   enqueue(track: Track): void {
+    this.insert(track, this.state.index + 1);
+  }
+
+  /** Puts a track at the end of the queue, the way "Add to queue" works. */
+  enqueueLast(track: Track): void {
+    this.insert(track, this.state.queue.length);
+  }
+
+  playNext(track: Track): void {
+    this.enqueue(track);
+  }
+
+  private insert(track: Track, at: number): void {
     if (!track.playable) {
       this.emit({ error: 'That track is not streamable here.' });
       return;
     }
     const queue = [...this.state.queue];
     const exists = queue.findIndex((entry) => entry.id === track.id);
-    if (exists >= 0) {
-      queue.splice(exists, 1);
-    }
-    queue.splice(this.state.index + 1, 0, track);
+    if (exists >= 0) queue.splice(exists, 1);
+    const position = Math.min(Math.max(0, at), queue.length);
+    queue.splice(position, 0, track);
     this.emit({ queue, error: null });
     if (nativePlayback.available) this.pushNativeQueue(this.state.playing, this.state.progressMs);
     this.persist();
-  }
-
-  playNext(track: Track): void {
-    this.enqueue(track);
   }
 
   removeAt(index: number): void {

@@ -104,8 +104,11 @@ export async function genreTracks(genre: string): Promise<Track[]> {
 }
 
 export async function searchAll(query: string): Promise<{ tracks: Track[]; artists: Artist[]; playlists: Playlist[] }> {
+  // Search must show what Audius actually has. The bundled snapshot is an
+  // offline sample, and quietly returning it here made local demo songs look
+  // like real search results, so an outage now reads as an outage.
   const [tracks, artists, playlists] = await Promise.all([
-    guarded(() => audius.searchTracks(query), offlineTracks((t) => t.title.toLowerCase().includes(query.toLowerCase()))),
+    guarded(() => audius.searchTracks(query), []),
     guarded(() => audius.searchArtists(query), []),
     guarded(() => audius.searchPlaylists(query), []),
   ]);

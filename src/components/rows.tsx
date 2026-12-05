@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowDown,
   ArrowUp,
-  Check,
+  Copy,
   ExternalLink,
+  Heart,
   ListPlus,
   MoreHorizontal,
   Pause,
@@ -15,10 +16,14 @@ import {
 import { cn } from '../lib/cn';
 import { fmtCount, fmtTime } from '../lib/format';
 import { toPathId } from '../lib/ids';
+import { playNext, queueTrack } from '../lib/queue';
 import type { Artist, Playlist, Track } from '../types';
 import { useApp } from '../store/app';
 import { usePlayer } from '../store/player';
 import { Badge, Cover, EqBars, LikeButton, Modal, PlayButton } from './ui';
+
+const SWIPE_TRIGGER = 64;
+const SWIPE_MAX = 112;
 
 export function TrackRow({
   track,
@@ -40,120 +45,169 @@ export function TrackRow({
   const isCurrent = usePlayer((state) => state.current?.id === track.id);
   const playing = usePlayer((state) => state.playing);
   const [options, setOptions] = useState(false);
+  const [dragX, setDragX] = useState(0);
+  const gesture = useRef<{ x: number; y: number; horizontal: boolean } | null>(null);
+
+  const resetSwipe = () => {
+    gesture.current = null;
+    setDragX(0);
+  };
+
+  // Swipe a row to the right to queue it — the phone gesture Spotify teaches.
+  const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === 'mouse') return;
+    gesture.current = { x: event.clientX, y: event.clientY, horizontal: false };
+  };
+
+  const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const origin = gesture.current;
+    if (!origin) return;
+    const deltaX = event.clientX - origin.x;
+    const deltaY = event.clientY - origin.y;
+    if (!origin.horizontal) {
+      if (Math.abs(deltaX) < 14 || Math.abs(deltaX) < Math.abs(deltaY)) return;
+      origin.horizontal = true;
+    }
+    setDragX(Math.max(0, Math.min(SWIPE_MAX, deltaX)));
+  };
+
+  const onPointerUp = () => {
+    if (dragX >= SWIPE_TRIGGER) queueTrack(track);
+    resetSwipe();
+  };
 
   return (
     <>
-      <div
-        className={cn(
-          'group flex items-center gap-2 rounded-xl px-1.5 py-2 transition hover:bg-raised/70 sm:gap-3 sm:px-2',
-          isCurrent && 'bg-raised/50',
-        )}
-      >
-        <button
-          type="button"
-          onClick={onPlay}
-          aria-label={`Play ${track.title} by ${track.artist}`}
-          className="relative grid h-8 w-8 shrink-0 place-items-center rounded-full text-fog"
+      <div className="relative overflow-hidden rounded-xl">
+        <div
+          className="pointer-events-none absolute inset-y-0 left-0 flex items-center gap-2 pl-3 text-xs font-medium text-mint"
+          style={{ opacity: Math.min(1, dragX / 48) }}
+          aria-hidden
         >
-          <span className={cn('text-xs tabular-nums transition group-hover:opacity-0', isCurrent && 'opacity-0')}>
-            {position + 1}
-          </span>
-          {isCurrent ? (
-            playing ? (
-              <EqBars className="absolute" />
-            ) : (
-              <Pause className="absolute h-3.5 w-3.5 fill-chalk text-chalk" />
-            )
-          ) : (
-            <Play className="absolute h-4 w-4 fill-chalk text-chalk opacity-0 transition group-hover:opacity-100" />
-          )}
-        </button>
-
-        <Cover src={track.art} alt={track.title} className="h-10 w-10 sm:h-11 sm:w-11" rounded="rounded-lg" />
-
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <p className={cn('truncate text-sm font-medium', isCurrent ? 'text-mint' : 'text-chalk')}>
-              {track.title}
-            </p>
-            {!track.playable ? (
-              <span className="hidden shrink-0 sm:inline-flex">
-                <Badge>
-                  <ExternalLink className="h-3 w-3" /> Spotify
-                </Badge>
-              </span>
-            ) : null}
-          </div>
-          <p className="truncate text-xs text-fog">
-            {track.artistId ? (
-              <Link to={`/artist/${encodeURIComponent(track.artistId)}`} className="hover:text-chalk hover:underline">
-                {track.artist}
-              </Link>
-            ) : (
-              track.artist
-            )}
-          </p>
+          <ListPlus className="h-4 w-4" /> Add to queue
         </div>
-
-        {showAlbum && track.album ? (
-          <p className="hidden w-40 shrink-0 truncate text-xs text-fog xl:block">
-            {track.albumId ? (
-              <Link to={`/album/${toPathId(track.albumId)}`} className="hover:text-chalk hover:underline">
-                {track.album}
-              </Link>
-            ) : (
-              track.album
-            )}
-          </p>
-        ) : null}
-
-        {onMoveUp || onMoveDown || onRemove ? (
-          <div className="flex shrink-0 items-center gap-0.5">
-            {onMoveDown ? (
-              <button
-                type="button"
-                onClick={onMoveDown}
-                aria-label="Move down"
-                className="grid h-8 w-8 place-items-center rounded-full text-fog hover:text-chalk"
-              >
-                <ArrowDown className="h-3.5 w-3.5" />
-              </button>
-            ) : null}
-            {onMoveUp ? (
-              <button
-                type="button"
-                onClick={onMoveUp}
-                aria-label="Move up"
-                className="grid h-8 w-8 place-items-center rounded-full text-fog hover:text-chalk"
-              >
-                <ArrowUp className="h-3.5 w-3.5" />
-              </button>
-            ) : null}
-            {onRemove ? (
-              <button
-                type="button"
-                onClick={onRemove}
-                aria-label="Remove from playlist"
-                className="grid h-8 w-8 place-items-center rounded-full text-fog hover:text-pink"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
-            ) : null}
-          </div>
-        ) : null}
-
-        <LikeButton track={track} />
-        <span className="hidden w-12 shrink-0 text-right text-xs tabular-nums text-fog sm:block">
-          {track.durationMs ? fmtTime(track.durationMs) : '—'}
-        </span>
-        <button
-          type="button"
-          onClick={() => setOptions(true)}
-          aria-label={`More options for ${track.title}`}
-          className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-fog transition hover:text-chalk"
+        <div
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={resetSwipe}
+          style={{
+            transform: dragX ? `translate3d(${dragX}px, 0, 0)` : undefined,
+            transition: dragX ? 'none' : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+            touchAction: 'pan-y',
+          }}
+          className={cn(
+            'group relative flex items-center gap-2 rounded-xl px-1.5 py-2 transition-colors hover:bg-raised/70 sm:gap-3 sm:px-2',
+            isCurrent && 'bg-raised/50',
+            dragX > 0 && 'bg-ink-2',
+          )}
         >
-          <MoreHorizontal className="h-4 w-4" />
-        </button>
+          <button
+            type="button"
+            onClick={onPlay}
+            aria-label={`Play ${track.title} by ${track.artist}`}
+            className="relative grid h-8 w-8 shrink-0 place-items-center rounded-full text-fog"
+          >
+            <span className={cn('text-xs tabular-nums transition group-hover:opacity-0', isCurrent && 'opacity-0')}>
+              {position + 1}
+            </span>
+            {isCurrent ? (
+              playing ? (
+                <EqBars className="absolute" />
+              ) : (
+                <Pause className="absolute h-3.5 w-3.5 fill-chalk text-chalk" />
+              )
+            ) : (
+              <Play className="absolute h-4 w-4 fill-chalk text-chalk opacity-0 transition group-hover:opacity-100" />
+            )}
+          </button>
+
+          <Cover src={track.art} alt={track.title} className="h-10 w-10 sm:h-11 sm:w-11" rounded="rounded-lg" />
+
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              <p className={cn('truncate text-sm font-medium', isCurrent ? 'text-mint' : 'text-chalk')}>
+                {track.title}
+              </p>
+              {!track.playable ? (
+                <span className="hidden shrink-0 sm:inline-flex">
+                  <Badge>
+                    <ExternalLink className="h-3 w-3" /> Spotify
+                  </Badge>
+                </span>
+              ) : null}
+            </div>
+            <p className="truncate text-xs text-fog">
+              {track.artistId ? (
+                <Link to={`/artist/${encodeURIComponent(track.artistId)}`} className="hover:text-chalk hover:underline">
+                  {track.artist}
+                </Link>
+              ) : (
+                track.artist
+              )}
+            </p>
+          </div>
+
+          {showAlbum && track.album ? (
+            <p className="hidden w-40 shrink-0 truncate text-xs text-fog xl:block">
+              {track.albumId ? (
+                <Link to={`/album/${toPathId(track.albumId)}`} className="hover:text-chalk hover:underline">
+                  {track.album}
+                </Link>
+              ) : (
+                track.album
+              )}
+            </p>
+          ) : null}
+
+          {onMoveUp || onMoveDown || onRemove ? (
+            <div className="flex shrink-0 items-center gap-0.5">
+              {onMoveDown ? (
+                <button
+                  type="button"
+                  onClick={onMoveDown}
+                  aria-label="Move down"
+                  className="grid h-8 w-8 place-items-center rounded-full text-fog hover:text-chalk"
+                >
+                  <ArrowDown className="h-3.5 w-3.5" />
+                </button>
+              ) : null}
+              {onMoveUp ? (
+                <button
+                  type="button"
+                  onClick={onMoveUp}
+                  aria-label="Move up"
+                  className="grid h-8 w-8 place-items-center rounded-full text-fog hover:text-chalk"
+                >
+                  <ArrowUp className="h-3.5 w-3.5" />
+                </button>
+              ) : null}
+              {onRemove ? (
+                <button
+                  type="button"
+                  onClick={onRemove}
+                  aria-label="Remove from playlist"
+                  className="grid h-8 w-8 place-items-center rounded-full text-fog hover:text-pink"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+
+          <LikeButton track={track} />
+          <span className="hidden w-12 shrink-0 text-right text-xs tabular-nums text-fog sm:block">
+            {track.durationMs ? fmtTime(track.durationMs) : '—'}
+          </span>
+          <button
+            type="button"
+            onClick={() => setOptions(true)}
+            aria-label={`More options for ${track.title}`}
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-fog transition hover:text-chalk"
+          >
+            <MoreHorizontal className="h-4 w-4" />
+          </button>
+        </div>
       </div>
       <TrackOptions track={track} open={options} onClose={() => setOptions(false)} />
     </>
@@ -166,7 +220,6 @@ export function TrackOptions({ track, open, onClose }: { track: Track; open: boo
   const toggleLike = useApp((state) => state.toggleLike);
   const addTracks = useApp((state) => state.addTracksToPlaylist);
   const createPlaylist = useApp((state) => state.createPlaylist);
-  const enqueue = usePlayer((state) => state.enqueue);
   const notify = useApp((state) => state.notify);
 
   const external = track.permalink ?? track.externalUrl;
@@ -187,15 +240,23 @@ export function TrackOptions({ track, open, onClose }: { track: Track; open: boo
       <div className="mt-5 space-y-1">
         <button
           type="button"
-          disabled={!track.playable}
           onClick={() => {
-            enqueue(track);
-            notify('Added to the queue');
+            queueTrack(track);
             onClose();
           }}
-          className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition hover:bg-raised disabled:opacity-40"
+          className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition hover:bg-raised"
         >
-          <ListPlus className="h-4 w-4 text-fog" /> Play next
+          <ListPlus className="h-4 w-4 text-mint" /> Add to queue
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            playNext(track);
+            onClose();
+          }}
+          className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition hover:bg-raised"
+        >
+          <Play className="h-4 w-4 text-fog" /> Play next
         </button>
         <button
           type="button"
@@ -205,7 +266,7 @@ export function TrackOptions({ track, open, onClose }: { track: Track; open: boo
           }}
           className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition hover:bg-raised"
         >
-          <Check className={cn('h-4 w-4', liked ? 'text-pink' : 'text-fog')} />
+          <Heart className={cn('h-4 w-4', liked ? 'fill-pink text-pink' : 'text-fog')} />
           {liked ? 'Remove from Liked Songs' : 'Save to Liked Songs'}
         </button>
         {external ? (
@@ -228,12 +289,15 @@ export function TrackOptions({ track, open, onClose }: { track: Track; open: boo
           }}
           className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition hover:bg-raised"
         >
-          <Check className="h-4 w-4 text-fog" /> Copy link
+          <Copy className="h-4 w-4 text-fog" /> Copy link
         </button>
       </div>
 
       <div className="mt-6">
-        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-fog">Add to playlist</p>
+        <div className="mb-2 flex items-center justify-between">
+          <p className="text-xs font-semibold uppercase tracking-wide text-fog">Add to playlist</p>
+          <span className="text-[11px] text-fog">{playlists.length}</span>
+        </div>
         <div className="max-h-56 space-y-1 overflow-y-auto pr-1">
           {playlists.map((playlist) => (
             <button
@@ -253,6 +317,9 @@ export function TrackOptions({ track, open, onClose }: { track: Track; open: boo
               <Plus className="h-4 w-4 text-fog" />
             </button>
           ))}
+          {playlists.length === 0 ? (
+            <p className="px-2 py-2 text-xs text-fog">No playlists yet — make one below.</p>
+          ) : null}
         </div>
         <button
           type="button"

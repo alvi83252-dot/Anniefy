@@ -14,6 +14,7 @@ interface PlayerActions {
   toggleShuffle: () => void;
   cycleRepeat: () => void;
   enqueue: (track: Track) => void;
+  enqueueLast: (track: Track) => void;
   removeAt: (index: number) => void;
   clearQueue: () => void;
   dismissError: () => void;
@@ -36,6 +37,7 @@ export const usePlayer = create<PlayerStore>(() => ({
   toggleShuffle: () => player.toggleShuffle(),
   cycleRepeat: () => player.cycleRepeat(),
   enqueue: (track) => player.enqueue(track),
+  enqueueLast: (track) => player.enqueueLast(track),
   removeAt: (index) => player.removeAt(index),
   clearQueue: () => player.clearQueue(),
   dismissError: () => player.dismissError(),

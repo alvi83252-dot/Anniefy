@@ -10,6 +10,7 @@ import {
   ListMusic,
   LogIn,
   Plus,
+  QrCode,
   Radio,
   Search,
   Settings,
@@ -37,6 +38,7 @@ const NAV = [
 ];
 
 const SECONDARY = [
+  { to: '/jam', label: 'Jam', icon: QrCode },
   { to: '/liked', label: 'Liked Songs', icon: Heart },
   { to: '/recent', label: 'Recently Played', icon: History },
   { to: '/albums', label: 'Albums', icon: Disc3 },
@@ -222,6 +224,13 @@ function MobileTop() {
     <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line/60 bg-ink/85 px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] backdrop-blur lg:hidden">
       <Logo compact />
       <div className="flex items-center gap-2">
+        <Link
+          to="/jam"
+          aria-label="Jam"
+          className="grid h-9 w-9 place-items-center rounded-full border border-line text-fog"
+        >
+          <QrCode className="h-4 w-4" />
+        </Link>
         <Link
           to="/search"
           aria-label="Search"

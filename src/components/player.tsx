@@ -6,6 +6,7 @@ import {
   ListMusic,
   Pause,
   Play,
+  QrCode,
   Repeat,
   Repeat1,
   Shuffle,
@@ -374,6 +375,14 @@ export function Player() {
 
           <div className="flex items-center justify-end gap-3">
             {context ? <p className="hidden max-w-[160px] truncate text-xs text-fog xl:block">From {context}</p> : null}
+            <Link
+              to="/jam"
+              aria-label="Start or join a jam"
+              title="Jam — listen together"
+              className="grid h-9 w-9 place-items-center rounded-full text-fog transition hover:text-mint"
+            >
+              <QrCode className="h-4 w-4" />
+            </Link>
             <button
               type="button"
               onClick={() => setQueueOpen(true)}

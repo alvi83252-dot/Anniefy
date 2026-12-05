@@ -31,3 +31,13 @@ player.onUnplayable((track) => {
   useEmbed.getState().open(track);
   return true;
 });
+
+// One song at a time: an embedded Spotify player keeps its own audio running
+// even when the app's player is used, so resuming local playback closes it.
+let localWasPlaying = false;
+player.subscribe((snapshot) => {
+  if (snapshot.playing && !localWasPlaying && useEmbed.getState().track) {
+    useEmbed.getState().close();
+  }
+  localWasPlaying = snapshot.playing;
+});

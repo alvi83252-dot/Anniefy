@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Heart, History, ListMusic, Mic2, Sparkles, Square, Volume2, VolumeX } from 'lucide-react';
+import { Heart, History, ListMusic, Loader2, Mic2, Search, Sparkles, Square, Volume2, VolumeX } from 'lucide-react';
+import { searchAll } from '../lib/catalog';
 import { cn } from '../lib/cn';
 import { buildSources, defaultSourceId, type DjSource } from '../lib/dj';
 import { speechAvailable, speechVoices } from '../lib/speech';
@@ -20,6 +21,7 @@ function SourceIcon({ source }: { source: DjSource }) {
 
 export function DjPage() {
   const lib = useApp((state) => state.lib);
+  const notify = useApp((state) => state.notify);
   const sources = useMemo(() => buildSources(lib), [lib]);
   const [choice, setChoice] = useState(() => defaultSourceId(sources));
 
@@ -35,6 +37,30 @@ export function DjPage() {
   const skipLine = useDj((state) => state.skipLine);
   const setVoiceOn = useDj((state) => state.setVoiceOn);
   const setVoiceUri = useDj((state) => state.setVoiceUri);
+  const startTracks = useDj((state) => state.startTracks);
+
+  const [query, setQuery] = useState('');
+  const [searching, setSearching] = useState(false);
+
+  const playAnything = async (event: FormEvent) => {
+    event.preventDefault();
+    const value = query.trim();
+    if (!value || searching) return;
+    setSearching(true);
+    try {
+      const result = await searchAll(value);
+      const playable = result.tracks.filter((track) => track.playable && track.audioUrl);
+      if (playable.length === 0) {
+        notify(`No playable songs matched “${value}”.`);
+        return;
+      }
+      startTracks(playable, `“${value}”`);
+    } catch {
+      notify('Could not reach the catalogue — try again in a moment.');
+    } finally {
+      setSearching(false);
+    }
+  };
 
   const queue = usePlayer((state) => state.queue);
   const index = usePlayer((state) => state.index);
@@ -89,8 +115,9 @@ export function DjPage() {
           Radio that knows your queue.
         </h1>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-fog">
-          The DJ builds a set from what you play and save, then talks you through it: who is up next, what year it is
-          from, whether it is one you saved. Music ducks under the voice and comes straight back.
+          The DJ builds a set from what you play and save — or from anything you name below — then talks you through it:
+          who is up next, what year it is from, whether it is one you saved. Music ducks under the voice and comes
+          straight back.
         </p>
       </header>
 
@@ -218,6 +245,34 @@ export function DjPage() {
             ) : null}
           </div>
         </div>
+      </section>
+
+      <section className="rounded-3xl border border-line bg-surface/50 p-4 sm:p-5">
+        <h2 className="text-lg font-semibold tracking-tight sm:text-xl">Play anything</h2>
+        <p className="mt-1 max-w-2xl text-sm leading-relaxed text-fog">
+          Not only your lists: name an artist, a song or a mood and the DJ digs through the catalogue for what can play
+          here.
+        </p>
+        <form onSubmit={playAnything} className="mt-3 flex flex-col gap-2 sm:flex-row">
+          <label className="relative flex-1">
+            <span className="sr-only">Search the catalogue for the DJ</span>
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fog" />
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="lo-fi, Burna Boy, late night jazz…"
+              className="h-10 w-full rounded-xl border border-line bg-ink pl-9 pr-3 text-sm outline-none focus:border-violet/50"
+            />
+          </label>
+          <button
+            type="submit"
+            disabled={searching || !query.trim()}
+            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-chalk px-4 py-2 text-sm font-semibold text-ink transition hover:scale-[1.02] disabled:opacity-40"
+          >
+            {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mic2 className="h-4 w-4" />}
+            Start set
+          </button>
+        </form>
       </section>
 
       <section>

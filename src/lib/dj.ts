@@ -56,6 +56,8 @@ export function buildSources(lib: LibraryData): DjSource[] {
   const liked = dedupe(lib.liked.filter(canStream));
   const recent = dedupe(lib.history.map((entry) => entry.track).filter(canStream));
   const mix = dedupe([...liked, ...cafe, ...recent, ...SEED.tracks.filter(canStream)]);
+  const fromPlaylists = dedupe(lib.playlists.flatMap((playlist) => playlist.tracks).filter(canStream));
+  const everything = dedupe([...mix, ...fromPlaylists]);
 
   if (mix.length > 0) {
     sources.push({
@@ -64,6 +66,18 @@ export function buildSources(lib: LibraryData): DjSource[] {
       detail: `${mix.length} songs from your taste, Cafe and the catalogue`,
       cover: liked[0]?.art ?? CAFE.cover,
       tracks: mix,
+    });
+  }
+
+  // One set that is not a playlist at all: every song the app can actually
+  // stream, whatever shelf it came from.
+  if (everything.length > mix.length) {
+    sources.push({
+      id: 'everything',
+      label: 'Every song here',
+      detail: `${everything.length} songs, all shelves and your playlists`,
+      cover: everything.find((track) => track.art)?.art ?? null,
+      tracks: everything,
     });
   }
 

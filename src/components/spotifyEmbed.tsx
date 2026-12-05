@@ -65,6 +65,9 @@ export function SpotifyEmbedDock() {
 export function SpotifyPlaylistEmbed({ playlist }: { playlist: Playlist }) {
   const url = spotifyPlaylistEmbedUrl(playlist);
   const [open, setOpen] = useState(true);
+  // Two Spotify players would play over each other, so this one steps aside
+  // whenever the floating dock has a track.
+  const docked = useEmbed((state) => state.track !== null);
   if (!url) return null;
 
   return (
@@ -86,7 +89,11 @@ export function SpotifyPlaylistEmbed({ playlist }: { playlist: Playlist }) {
           {open ? 'Hide player' : 'Show player'}
         </button>
       </div>
-      {open ? (
+      {docked ? (
+        <p className="rounded-xl border border-line bg-ink/40 px-3 py-4 text-xs text-fog">
+          Spotify is playing a single song in the mini player — close it to go back to the whole playlist.
+        </p>
+      ) : open ? (
         <iframe
           key={url}
           title={`Spotify playlist — ${playlist.name}`}

@@ -26,6 +26,8 @@ interface DjStore extends Prefs {
   sourceId: string;
   sourceLabel: string;
   start: (sourceId: string) => void;
+  /** Starts a set from any tracks — search results, an artist, a queue. */
+  startTracks: (tracks: Track[], label: string) => void;
   stop: () => void;
   toggle: (sourceId: string) => void;
   skipLine: () => void;
@@ -104,6 +106,28 @@ function unduck(): void {
   setVolumeSmooth(baseVolume);
 }
 
+function begin(source: DjSource): void {
+  const lib = useApp.getState().lib;
+  const queue = planDjQueue(source.tracks, lib);
+  if (queue.length === 0) {
+    useApp.getState().notify('Nothing in there can stream here yet.');
+    return;
+  }
+
+  useDj.getState().skipLine();
+  session = source;
+  previousTrack = null;
+  lastTrackId = null;
+  introduced = new Set([queue[0].id]);
+  useDj.setState({ enabled: true, sourceId: source.id, sourceLabel: source.label, history: [] });
+
+  // Speak before the audio starts: the tap that starts the DJ also unlocks
+  // speech on browsers that only allow voices after a gesture.
+  useDj.getState().say(buildOpening({ sourceLabel: source.label, first: queue[0] }), queue[0]);
+  useApp.getState().recordPlay(queue[0]);
+  player.playQueue(queue, 0, `DJ · ${source.label}`);
+}
+
 export const useDj = create<DjStore>((set, get) => ({
   ...loadPrefs(),
   enabled: false,
@@ -122,25 +146,17 @@ export const useDj = create<DjStore>((set, get) => ({
       useApp.getState().notify('The DJ needs music first — play a track or add a playlist.');
       return;
     }
+    begin(source);
+  },
 
-    const queue = planDjQueue(source.tracks, lib);
-    if (queue.length === 0) {
-      useApp.getState().notify('Nothing in there can stream here yet.');
-      return;
-    }
-
-    get().skipLine();
-    session = source;
-    previousTrack = null;
-    lastTrackId = null;
-    introduced = new Set([queue[0].id]);
-    set({ enabled: true, sourceId: source.id, sourceLabel: source.label, history: [] });
-
-    // Speak before the audio starts: the tap that starts the DJ also unlocks
-    // speech on browsers that only allow voices after a gesture.
-    get().say(buildOpening({ sourceLabel: source.label, first: queue[0] }), queue[0]);
-    useApp.getState().recordPlay(queue[0]);
-    player.playQueue(queue, 0, `DJ · ${source.label}`);
+  startTracks: (tracks, label) => {
+    begin({
+      id: `dj:${Date.now()}`,
+      label,
+      detail: `${tracks.length} songs`,
+      cover: tracks.find((track) => track.art)?.art ?? null,
+      tracks,
+    });
   },
 
   stop: () => {

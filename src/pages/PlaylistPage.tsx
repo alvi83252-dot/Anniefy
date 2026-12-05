@@ -1,7 +1,11 @@
-import { useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ExternalLink, Pencil, Share2, Shuffle, Trash2 } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { ExternalLink, Pencil, Plus, Share2, Shuffle, Trash2 } from 'lucide-react';
+import type { Playlist } from '../types';
+import { randomId } from '../lib/auth';
+import { GUEST_ID } from '../lib/db';
 import { fmtLong } from '../lib/format';
+import { decodePlaylistShare, encodePlaylistShare, playlistShareUrl } from '../lib/share';
 import { fromPathId, toPathId } from '../lib/ids';
 import { findPlaylist } from '../lib/system';
 import { useApp } from '../store/app';
@@ -13,12 +17,18 @@ import { Badge, Cover, Empty, Modal, PlayButton } from '../components/ui';
 
 export function PlaylistPage() {
   const { id = '' } = useParams();
+  const [search] = useSearchParams();
   const navigate = useNavigate();
   const lib = useApp((state) => state.lib);
   const playlistId = fromPathId(id);
-  const playlist = useMemo(() => findPlaylist(playlistId, lib), [playlistId, lib]);
+  const owned = useMemo(() => findPlaylist(playlistId, lib), [playlistId, lib]);
+  const [shared, setShared] = useState<Playlist | null>(null);
+  const [decoding, setDecoding] = useState(false);
+  const shareValue = search.get('d');
   const updatePlaylist = useApp((state) => state.updatePlaylist);
   const deletePlaylist = useApp((state) => state.deletePlaylist);
+  const saveImportedPlaylist = useApp((state) => state.saveImportedPlaylist);
+  const user = useApp((state) => state.user);
   const removeTrack = useApp((state) => state.removeTrackFromPlaylist);
   const reorder = useApp((state) => state.reorderPlaylist);
   const notify = useApp((state) => state.notify);
@@ -32,11 +42,41 @@ export function PlaylistPage() {
   const [cover, setCover] = useState('');
   const [isPublic, setIsPublic] = useState(false);
 
+  // A shared link carries the playlist itself, so it opens on any device.
+  useEffect(() => {
+    if (!shareValue) {
+      setShared(null);
+      return;
+    }
+    let alive = true;
+    setDecoding(true);
+    decodePlaylistShare(shareValue)
+      .then((result) => {
+        if (!alive) return;
+        setShared(result);
+        setDecoding(false);
+      })
+      .catch(() => {
+        if (!alive) return;
+        setShared(null);
+        setDecoding(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [shareValue]);
+
+  const playlist = owned ?? shared;
+
   if (!playlist) {
     return (
       <Empty
-        title="Playlist not found"
-        message="It may have been deleted, or it lives on another device. Your own playlists are stored in this browser."
+        title={decoding ? 'Opening the shared playlist…' : 'Playlist not found'}
+        message={
+          decoding
+            ? 'Unpacking the link you opened.'
+            : 'This link carried no playlist, or the playlist was deleted. Share it again from the playlist page.'
+        }
         action={
           <Link to="/library" className="rounded-full border border-line px-4 py-2 text-sm">
             Back to your library
@@ -49,7 +89,8 @@ export function PlaylistPage() {
   const playable = playlist.tracks.filter((track) => track.playable);
   const linkedOnly = playlist.tracks.length === 0;
   const totalMs = playlist.tracks.reduce((sum, track) => sum + track.durationMs, 0);
-  const editable = playlist.kind === 'user';
+  const editable = Boolean(owned) && playlist.kind === 'user';
+  const sharedOnly = Boolean(shared) && !owned;
 
   const openEditor = () => {
     setName(playlist.name);
@@ -59,10 +100,38 @@ export function PlaylistPage() {
     setEditing(true);
   };
 
-  const share = () => {
-    const url = `${window.location.origin}${import.meta.env.BASE_URL}playlist/${toPathId(playlist.id)}`;
-    void navigator.clipboard?.writeText(url);
-    notify('Playlist link copied');
+  const share = async () => {
+    const value = await encodePlaylistShare(playlist);
+    const url = playlistShareUrl(playlist, value);
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title: playlist.name, text: `Listen to ${playlist.name} on Anniefy`, url });
+        return;
+      } catch {
+        // The sheet was dismissed; fall back to the clipboard below.
+      }
+    }
+    try {
+      await navigator.clipboard?.writeText(url);
+      notify('Playlist link copied');
+    } catch {
+      notify('Could not copy the link — try again from the share sheet.');
+    }
+  };
+
+  const saveShared = () => {
+    if (!playlist) return;
+    const copy: Playlist = {
+      ...playlist,
+      id: randomId('pl_'),
+      ownerId: user?.id ?? GUEST_ID,
+      kind: 'user',
+      provider: 'Shared with you',
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    };
+    saveImportedPlaylist(copy);
+    navigate(`/playlist/${toPathId(copy.id)}`, { replace: true });
   };
 
   return (
@@ -80,6 +149,7 @@ export function PlaylistPage() {
               {playlist.kind === 'user' ? 'Your playlist' : playlist.kind === 'imported' ? 'Spotify import' : 'Catalogue'}
             </Badge>
             <Badge>{playlist.isPublic ? 'Public' : 'Private'}</Badge>
+            {sharedOnly ? <Badge tone="violet">Shared with you</Badge> : null}
             {playlist.kind === 'imported' && playlist.tracks.length > 0 ? (
               <Badge tone="mint">All {playlist.tracks.length} play here</Badge>
             ) : null}
@@ -125,11 +195,20 @@ export function PlaylistPage() {
             )}
             <button
               type="button"
-              onClick={share}
+              onClick={() => void share()}
               className="inline-flex items-center gap-2 rounded-full border border-line px-4 py-2 text-sm text-fog transition hover:text-chalk"
             >
               <Share2 className="h-4 w-4" /> Share
             </button>
+            {sharedOnly ? (
+              <button
+                type="button"
+                onClick={saveShared}
+                className="inline-flex items-center gap-2 rounded-full bg-chalk px-4 py-2 text-sm font-semibold text-ink transition hover:scale-[1.02]"
+              >
+                <Plus className="h-4 w-4" /> Save to my library
+              </button>
+            ) : null}
             {editable ? (
               <>
                 <button

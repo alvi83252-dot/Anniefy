@@ -37,6 +37,12 @@ The deployed build is the `dist/` output of `npm run build:pages`; see
   history, introduces each song out loud with the browser's free speech engine, ducks the
   music under its voice and tops the set up before it runs out. See
   [docs/DJ.md](docs/DJ.md).
+- **Jam sessions**: start a jam, show the QR code, and let friends queue songs from their
+  phones while your device plays them. See [docs/JAM.md](docs/JAM.md).
+- Queueing that matches the habit: the **•••** menu offers *Add to queue*, *Play next* and
+  every playlist, and on a phone a row swiped to the right joins the queue.
+- Playlist links carry the playlist itself, so a shared link opens on a device that never
+  had it — no account, no server.
 
 **Catalogue**
 
