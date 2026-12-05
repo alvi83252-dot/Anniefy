@@ -101,8 +101,11 @@ function Sidebar() {
   const playlists = useApp((state) => state.lib.playlists);
   const createPlaylist = useApp((state) => state.createPlaylist);
 
+  // The whole column scrolls: on a short laptop the nav, the playlists and the
+  // footer together are taller than the viewport, and clipping them here is what
+  // used to make the bottom of the sidebar unreachable.
   return (
-    <aside className="fixed inset-y-0 left-0 z-30 hidden w-[248px] flex-col overflow-hidden border-r border-line/60 bg-ink-2/50 px-4 pb-[112px] pt-5 backdrop-blur lg:flex">
+    <aside className="scrollbar-none fixed inset-y-0 left-0 z-30 hidden w-[248px] flex-col overflow-y-auto overscroll-contain border-r border-line/60 bg-ink-2/50 px-4 pb-[calc(112px+env(safe-area-inset-bottom))] pt-5 backdrop-blur lg:flex">
       <Logo />
       <SidebarSearch />
 
@@ -127,7 +130,7 @@ function Sidebar() {
         </button>
       </div>
 
-      <div className="scrollbar-none mt-2 min-h-0 flex-1 space-y-0.5 overflow-y-auto pb-2">
+      <div className="mt-2 space-y-0.5 pb-2">
         {playlists.length === 0 ? (
           <p className="px-3 py-2 text-xs leading-relaxed text-fog">
             Playlists you create live here. They stay on this device.
@@ -151,7 +154,7 @@ function Sidebar() {
         )}
       </div>
 
-      <div className="space-y-1 border-t border-line/60 pt-3">
+      <div className="mt-auto space-y-1 border-t border-line/60 pt-3">
         {SECONDARY.map((item) => (
           <NavItem key={item.to} {...item} />
         ))}
