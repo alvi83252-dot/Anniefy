@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#07070a" />
+    <title>Privacy policy — Anniefy</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --ink: #07070a;
+        --surface: #111117;
+        --line: #262632;
+        --chalk: #f4f4f7;
+        --fog: #9d9daa;
+        --violet: #a78bfa;
+        --mint: #5eead4;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background:
+          radial-gradient(900px 420px at 10% -10%, rgba(167, 139, 250, 0.16), transparent 60%),
+          var(--ink);
+        color: var(--chalk);
+        font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+        line-height: 1.65;
+      }
+      main { max-width: 760px; margin: 0 auto; padding: 48px 20px 80px; }
+      header { display: flex; align-items: center; gap: 14px; margin-bottom: 28px; }
+      header img { width: 56px; height: 56px; border-radius: 16px; }
+      header a { color: var(--chalk); text-decoration: none; }
+      header strong { display: block; font-size: 20px; letter-spacing: -0.02em; }
+      header span { color: var(--fog); font-size: 12px; }
+      h1 { font-size: 30px; letter-spacing: -0.02em; margin: 0 0 6px; }
+      h2 { font-size: 18px; margin: 34px 0 8px; }
+      p, li { color: #d3d3dc; font-size: 15px; }
+      .muted { color: var(--fog); font-size: 13px; }
+      a { color: var(--violet); }
+      table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 14px; }
+      th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+      th { color: var(--fog); font-weight: 600; }
+      code { background: var(--surface); padding: 2px 6px; border-radius: 6px; font-size: 13px; }
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 16px 18px;
+        margin: 18px 0;
+      }
+      .pill {
+        display: inline-block;
+        margin-bottom: 16px;
+        padding: 4px 12px;
+        border-radius: 999px;
+        border: 1px solid rgba(94, 234, 212, 0.35);
+        color: var(--mint);
+        font-size: 12px;
+      }
+      footer { margin-top: 48px; border-top: 1px solid var(--line); padding-top: 16px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <img src="./icons/icon-192.png" alt="Anniefy" width="56" height="56" />
+        <a href="./">
+          <strong>anniefy</strong>
+          <span>music, unfenced</span>
+        </a>
+      </header>
+
+      <span class="pill">Privacy policy</span>
+      <h1>Your library stays on your device</h1>
+      <p class="muted">Last updated: 5 December 2026</p>
+
+      <p>
+        Anniefy is a music player, not an account service. It runs no analytics, no
+        advertising and no tracking SDK, and it does not upload your library anywhere.
+        This page explains exactly what is stored and what leaves your device.
+      </p>
+
+      <h2>What stays on your device</h2>
+      <ul>
+        <li>
+          Account name, email address, password <strong>hash</strong>
+          (<code>PBKDF2-SHA256</code>, 150,000 iterations, random salt — the password itself is
+          never stored), avatar and role.
+        </li>
+        <li>Playlists, liked songs, followed artists, listening history and recent searches.</li>
+        <li>Player queue, position, volume, shuffle and repeat preferences.</li>
+        <li>
+          A Spotify access token, if you import a playlist. It lives in session storage for the
+          current tab and is cleared when the tab closes.
+        </li>
+      </ul>
+      <p>
+        This data is stored in the browser or WebView on your device. No Anniefy server receives
+        it. Uninstalling the app or clearing its storage removes it.
+      </p>
+
+      <h2>What is sent over the network</h2>
+      <p>
+        Requests go directly from your device to the services that provide music and artwork:
+      </p>
+      <table>
+        <thead>
+          <tr><th>Service</th><th>Purpose</th><th>What it receives</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>api.audius.co</code> and Audius content nodes</td>
+            <td>Catalogue search and audio streaming</td>
+            <td>Your IP address, search terms and requested track ids</td>
+          </tr>
+          <tr>
+            <td>Artist and artwork CDNs</td>
+            <td>Album art and audio files</td>
+            <td>Your IP address</td>
+          </tr>
+          <tr>
+            <td><code>open.spotify.com</code></td>
+            <td>Official Spotify embed for imported tracks without an independent upload</td>
+            <td>Your IP address; Spotify's player may set its own cookies in that frame</td>
+          </tr>
+          <tr>
+            <td><code>api.spotify.com</code> (optional)</td>
+            <td>Reads playlist metadata with the token you provide</td>
+            <td>Your token and the playlist id</td>
+          </tr>
+          <tr>
+            <td>Google Fonts</td>
+            <td>Typography</td>
+            <td>Your IP address</td>
+          </tr>
+        </tbody>
+      </table>
+      <p>
+        All of these requests use HTTPS. There is no Anniefy analytics, advertising or tracking
+        service.
+      </p>
+
+      <h2>Android permissions</h2>
+      <p>
+        The Android app requests network access, a foreground-service permission (background
+        playback), wake lock and notification permission (the media notification). It does not
+        request storage, contacts, location, camera or microphone access.
+      </p>
+
+      <h2>Children</h2>
+      <p>
+        Anniefy is not directed at children under 13 and does not knowingly store data from them.
+      </p>
+
+      <h2>Your choices</h2>
+      <ul>
+        <li><strong>Export:</strong> Settings → Export library downloads your library as JSON.</li>
+        <li><strong>Delete:</strong> Settings → Delete account removes the account and its library.</li>
+        <li><strong>Clear:</strong> Settings → Your data clears history, searches and the queue.</li>
+      </ul>
+
+      <div class="card" id="delete">
+        <h2 style="margin-top: 0">Deleting your data</h2>
+        <p>
+          Open Anniefy → <strong>Settings → Delete account</strong>. Deletion is immediate and
+          complete: there is no server-side copy to remove. If you cannot open the app, clearing
+          Anniefy's storage in Android Settings (Apps → Anniefy → Storage → Clear data) has the
+          same effect.
+        </p>
+      </div>
+
+      <h2>Changes</h2>
+      <p>
+        If a future version adds a backend (for example cross-device sync), this policy will be
+        updated before that feature ships and the store's data-safety form will be revised.
+      </p>
+
+      <h2>Contact</h2>
+      <p>Use the support address on the store listing or the in-app Submit page.</p>
+
+      <footer>
+        <p class="muted">
+          Anniefy is an independent project, not affiliated with Spotify, Audius or any rights
+          holder. Music rights remain with the artists.
+        </p>
+      </footer>
+    </main>
+  </body>
+</html>
