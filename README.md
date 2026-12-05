@@ -303,7 +303,7 @@ See [docs/SPOTIFY.md](docs/SPOTIFY.md). Short version:
    sign-in, no token, no new tab.
 2. **Advanced:** paste an access token with `playlist-read-private`, or connect with PKCE
    when `VITE_SPOTIFY_CLIENT_ID` and a matching redirect URI are configured. All tracks
-   (up to 2,000) are read and matched to playable independent uploads with a conservative
+   (every song, up to Spotify's 10,000-item limit) are read and matched to playable independent uploads with a conservative
    title + artist matcher.
 3. Matched tracks play in full; every other song plays in-app through Spotify's official
    embed player, and the playlist page embeds the whole Spotify playlist.

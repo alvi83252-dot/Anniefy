@@ -139,15 +139,22 @@ async function spotifyFetch<T>(path: string, token: string): Promise<T> {
   return (await res.json()) as T;
 }
 
+interface SpotifyEntry {
+  id: string;
+  name: string;
+  duration_ms: number;
+  external_urls?: { spotify?: string };
+  artists: { name: string; id: string }[];
+  album?: { name: string; release_date?: string; images?: { url: string }[] };
+}
+
+/**
+ * An item of a playlist. The entry was called `track` until the 2026 rename and
+ * is `item` after it, so both are read.
+ */
 interface SpotifyTrackItem {
-  track: null | {
-    id: string;
-    name: string;
-    duration_ms: number;
-    external_urls?: { spotify?: string };
-    artists: { name: string; id: string }[];
-    album?: { name: string; release_date?: string; images?: { url: string }[] };
-  };
+  track?: SpotifyEntry | null;
+  item?: SpotifyEntry | null;
 }
 
 interface SpotifyPlaylistMeta {
@@ -160,14 +167,25 @@ interface SpotifyPlaylistMeta {
 }
 
 interface SpotifyTracksPage {
-  items: (SpotifyTrackItem | null)[];
-  next: string | null;
+  items?: (SpotifyTrackItem | null)[];
+  /** How many items the playlist holds; the paging loop is driven by this. */
+  total?: number;
+  next?: string | null;
 }
+
+/** Spotify answers at most 100 items per request. */
+const PAGE_SIZE = 100;
+/** A playlist holds at most 10,000 items: read all of them, not the first page. */
+const MAX_ITEMS = 10_000;
 
 export interface ImportResult {
   playlist: Playlist;
+  /** Songs read from the playlist and stored. */
   total: number;
+  /** Of those, how many stream in full from an independent upload. */
   matched: number;
+  /** What Spotify says the playlist holds, so a short read can be reported. */
+  reported: number;
 }
 
 export interface ImportOptions {
@@ -191,24 +209,65 @@ async function mapLimit<T, R>(items: readonly T[], limit: number, run: (item: T)
   return results;
 }
 
+/**
+ * One page of a playlist's items. `GET /playlists/{id}/tracks` was renamed to
+ * `/items` in 2026 and the new name is tried first; a 404 or 403 falls back to
+ * the old one, so playlists work on either API generation.
+ */
+async function playlistPage(
+  playlistId: string,
+  token: string,
+  offset: number,
+  signal?: AbortSignal,
+): Promise<SpotifyTracksPage> {
+  const query = `?limit=${PAGE_SIZE}&offset=${offset}`;
+  const paths = [`/playlists/${playlistId}/items`, `/playlists/${playlistId}/tracks`];
+  let lastError: unknown = null;
+  for (const path of paths) {
+    if (signal?.aborted) throw new Error('Import cancelled.');
+    try {
+      return await spotifyFetch<SpotifyTracksPage>(`${path}${query}`, token);
+    } catch (problem) {
+      lastError = problem;
+      // A dead token will not be answered better by the other endpoint name.
+      if (problem instanceof Error && /expired/i.test(problem.message)) throw problem;
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error('Spotify request failed.');
+}
+
 export async function importPlaylist({ playlistId, token, onProgress, signal }: ImportOptions): Promise<ImportResult> {
   const meta = await spotifyFetch<SpotifyPlaylistMeta>(`/playlists/${playlistId}`, token);
+  const reported = meta.tracks?.total ?? 0;
 
-  const raw: (SpotifyTrackItem | null)[] = [];
-  let page = await spotifyFetch<SpotifyTracksPage>(`/playlists/${playlistId}/tracks?limit=100&offset=0`, token);
-  raw.push(...page.items);
-  let offset = 100;
-  while (page.next && offset < 2000) {
+  // Read every page. The loop is driven by the playlist's own count and by the
+  // length of each answer, never by `next`: Spotify has answered a whole
+  // playlist in one page with `next: null`, and a plain "follow next" loop then
+  // stops at the first 100 songs. Offsets advance by what arrived, so a smaller
+  // page than asked for can never skip the songs in between.
+  const raw: SpotifyEntry[] = [];
+  let offset = 0;
+  while (offset < MAX_ITEMS) {
     if (signal?.aborted) throw new Error('Import cancelled.');
-    page = await spotifyFetch<SpotifyTracksPage>(`/playlists/${playlistId}/tracks?limit=100&offset=${offset}`, token);
-    raw.push(...page.items);
-    offset += 100;
+    const page = await playlistPage(playlistId, token, offset, signal);
+    const items = page.items ?? [];
+    if (items.length === 0) break;
+    for (const item of items) {
+      const entry = item?.track ?? item?.item;
+      if (entry?.id) raw.push(entry);
+    }
+    offset += items.length;
+    const total = typeof page.total === 'number' && page.total > 0 ? page.total : reported;
+    if (total > 0 && offset >= total) break;
+    if (total <= 0 && items.length < PAGE_SIZE) break;
+  }
+
+  if (raw.length === 0) {
+    throw new Error('Spotify returned no songs for that playlist. Check that it is public, or that you own it.');
   }
 
   const stubs: Track[] = [];
-  for (const item of raw) {
-    const track = item?.track;
-    if (!track) continue;
+  for (const track of raw) {
     stubs.push({
       id: `spotify:${track.id}`,
       source: 'spotify',
@@ -276,5 +335,6 @@ export async function importPlaylist({ playlistId, token, onProgress, signal }: 
     },
     total: stubs.length,
     matched: matched.filter((track) => track.playable).length,
+    reported: Math.max(reported, stubs.length),
   };
 }

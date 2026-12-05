@@ -91,7 +91,13 @@ The flow is implemented in `src/lib/spotify.ts` (`beginSpotifyLogin` /
 
 ## Limits and behaviour
 
-- Up to 2,000 tracks per playlist are read, 100 at a time.
+- The whole playlist is read — every song up to Spotify's 10,000-item limit, 100 per
+  request. Paging is driven by the playlist's own `total` and by the length of each answer,
+  never by `next`, because Spotify has answered a complete playlist in one page with
+  `next: null`; offsets advance by what arrived, so a short page cannot skip songs. Both
+  the 2026 `/items` endpoint (with its `item` field) and the older `/tracks` one are read.
+- The import reports what Spotify says the playlist holds, so a short read is shown instead
+  of passing silently.
 - Matching runs four lookups at a time with progress shown in the UI.
 - Re-importing the same playlist replaces the previous copy (the playlist id is stable).
 - A failed match is **not** an error: the track keeps its Spotify link and a "Spotify"

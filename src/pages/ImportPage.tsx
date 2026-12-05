@@ -122,6 +122,12 @@ export function ImportPage() {
               ? `“${matched.playlist.name}” is in your library with ${matched.total} tracks. ${matched.matched} of them stream in full from independent uploads; the rest play here in full through Spotify's official player.`
               : `“${added.name}” is ready. Every song plays inside Anniefy through Spotify's official player — press play on the playlist page.`}
           </p>
+          {matched && matched.reported > matched.total ? (
+            <p className="mt-2 text-xs leading-relaxed text-pink">
+              Spotify lists {matched.reported} songs but only {matched.total} could be read. Import again to fetch the
+              rest — nothing already added is lost.
+            </p>
+          ) : null}
           <div className="mt-4 flex flex-wrap gap-2">
             <Link
               to={`/playlist/${toPathId(added.id)}`}
