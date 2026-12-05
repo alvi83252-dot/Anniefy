@@ -137,6 +137,24 @@ npm run seed:catalog   # rebuild src/data/catalog.json from Audius
 npm run seed:cafe      # re-import + match the Spotify "Cafe" playlist
 ```
 
+### End-to-end checks
+
+The smoke test drives real Chromium against a build and verifies playback,
+navigation persistence, pause, likes across a reload, signup, playlist creation,
+admin access, mobile layout and a shared deep link:
+
+```bash
+npx playwright install chromium   # once
+npm run preview                   # http://localhost:4173 in another terminal
+npm run smoke
+
+# or against the deployed site
+BASE_URL=https://alvi83252-dot.github.io/Anniefy/ npm run smoke
+```
+
+Last verified against production: 19/19 checks passed, including real audio
+progress (`206`/`302` media responses) and the 98-track Cafe playlist.
+
 ## Deployment
 
 ### GitHub Pages (used for this build)
