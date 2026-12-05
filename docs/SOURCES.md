@@ -134,9 +134,17 @@ runs a strict lookup for the same recording as a full independent upload across
 Audius, the Internet Archive, Wikimedia Commons and Jamendo. A match must share
 the title, the artist and a running time within a few seconds, and a
 remix/cover/live variant is rejected, so a different recording is never played
-in place of the requested one. Matches play in full inside Anniefy with the
+in place of the requested one, and an archive.org item without an explicit free
+licence is refused (many archive items are unlicensed copies of commercial
+releases). Matches play in full inside Anniefy with the
 original song's artwork and links; everything else falls back to the platform
 player. `src/lib/fullAudio.ts`, `src/lib/usePlay.ts`.
+
+The same lookup runs across a whole album or imported playlist. Pressing play
+on a Deezer release or an imported Spotify playlist starts with the songs that
+already stream, then appends each newly matched song to the queue as it is
+found, in track order, up to 30 lookups per press. A release with no open
+uploads at all still falls back to Deezer's player.
 
 ## Investigated, not streaming
 

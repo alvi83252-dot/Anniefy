@@ -5,6 +5,7 @@ import { albumPage } from '../lib/catalog';
 import { fmtLong } from '../lib/format';
 import { fromPathId } from '../lib/ids';
 import { usePlayTracks } from '../lib/usePlay';
+import { useFullStream } from '../store/fullStream';
 import { usePlayer } from '../store/player';
 import { TrackRow } from '../components/rows';
 import { Badge, Cover, Empty, RowsSkeleton, PlayButton } from '../components/ui';
@@ -16,6 +17,7 @@ export function AlbumPage() {
   const [album, setAlbum] = useState<Playlist | null>(null);
   const [loading, setLoading] = useState(true);
   const playTracks = usePlayTracks();
+  const playRelease = useFullStream((state) => state.playRelease);
   const shuffle = usePlayer((state) => state.shuffle);
   const toggleShuffle = usePlayer((state) => state.toggleShuffle);
 
@@ -80,7 +82,7 @@ export function AlbumPage() {
             {album.tracks.length} tracks · {fmtLong(totalMs)}
           </p>
           <div className="mt-5 flex items-center gap-3">
-            <PlayButton size="lg" onClick={() => playTracks(album.tracks, 0, album.name)} label={`Play ${album.name}`} />
+            <PlayButton size="lg" onClick={() => void playRelease(album.tracks, album.name)} label={`Play ${album.name}`} />
             <button
               type="button"
               onClick={() => {

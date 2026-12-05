@@ -13,7 +13,7 @@ vi.mock('../src/lib/providers/archive', () => ({ search: heard.archive }));
 vi.mock('../src/lib/providers/wikimedia', () => ({ search: heard.commons }));
 vi.mock('../src/lib/providers/jamendo', () => ({ search: heard.jamendo }));
 
-import { clearFullAudioCache, fullAudioFor, needsFullAudio } from '../src/lib/fullAudio';
+import { clearFullAudioCache, fullAudioFor, needsFullAudio, resolveRelease } from '../src/lib/fullAudio';
 
 function song(overrides: Partial<Track> = {}): Track {
   return {
@@ -100,6 +100,21 @@ describe('finding the whole recording for a platform-only song', () => {
     expect(upgraded?.license).toBe('Internet Archive · CC BY');
   });
 
+  it('refuses an archive.org copy with no real licence', async () => {
+    heard.archive.mockResolvedValue({
+      tracks: [
+        upload({
+          id: 'archive:ripped',
+          source: 'archive',
+          audioUrl: 'https://archive.org/download/ripped/01.%20Blinding%20Lights.mp3',
+          license: 'Internet Archive · Open licence · see the item page',
+        }),
+      ],
+      total: 1,
+    });
+    await expect(fullAudioFor(song())).resolves.toBeNull();
+  });
+
   it('never swaps in a different artist’s version', async () => {
     heard.audius.mockResolvedValue([upload({ artist: 'Zaza' })]);
     await expect(fullAudioFor(song())).resolves.toBeNull();
@@ -133,6 +148,48 @@ describe('finding the whole recording for a platform-only song', () => {
     heard.audius.mockResolvedValue([upload()]);
     await fullAudioFor(song());
     await fullAudioFor(song());
+    expect(heard.audius).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('filling a whole release', () => {
+  const slide = () => song({ id: 'deezer:200', title: 'Slide', artist: 'Connor Price', durationMs: 127_000 });
+  const stay = () => song({ id: 'deezer:201', title: 'Stay', artist: 'The Kid LAROI', durationMs: 141_000 });
+
+  it('looks up only the platform-only songs, in track order, and reports each match', async () => {
+    heard.audius.mockImplementation(async (query: string) =>
+      query.startsWith('Slide')
+        ? [
+            upload({
+              id: 'audius:slide',
+              sourceId: 'slide',
+              title: 'Slide',
+              artist: 'Connor Price',
+              durationMs: 127_000,
+              audioUrl: 'https://api.audius.co/v1/tracks/slide/stream',
+            }),
+          ]
+        : [],
+    );
+
+    const reported: string[] = [];
+    const found = await resolveRelease([upload(), slide(), stay()], {
+      onMatch: (track) => reported.push(track.title),
+    });
+
+    expect(found.map((track) => track.title)).toEqual(['Slide']);
+    expect(reported).toEqual(['Slide']);
+    expect(heard.audius.mock.calls.map((call) => call[0])).toEqual(['Slide Connor Price', 'Stay The Kid LAROI']);
+  });
+
+  it('stops filling as soon as the listener moved on', async () => {
+    const found = await resolveRelease([slide()], { stillWanted: () => false });
+    expect(found).toEqual([]);
+    expect(heard.audius).not.toHaveBeenCalled();
+  });
+
+  it('caps how many songs one press looks up', async () => {
+    await resolveRelease([slide(), stay()], { limit: 1 });
     expect(heard.audius).toHaveBeenCalledTimes(1);
   });
 });

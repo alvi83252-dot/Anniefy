@@ -92,7 +92,9 @@ export function PlaylistEmbed({ playlist }: { playlist: Playlist }) {
             {playlist.tracks.length > 0 ? `Play all ${playlist.tracks.length} songs` : 'Play this release'}
           </p>
           <p className="text-[11px] leading-relaxed text-fog">
-            Full songs, streamed by {target.provider} inside Anniefy — no new tab.
+            {target.provider === 'Deezer'
+              ? 'Deezer plays 30 seconds to signed-out listeners; sign in inside this player for whole songs. Songs that exist as an open upload play in full here instead.'
+              : `Full songs, streamed by ${target.provider} inside Anniefy — no new tab.`}
           </p>
         </div>
         <button

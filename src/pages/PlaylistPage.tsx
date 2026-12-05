@@ -9,6 +9,7 @@ import { decodePlaylistShare, encodePlaylistShare, playlistShareUrl } from '../l
 import { fromPathId, toPathId } from '../lib/ids';
 import { findPlaylist } from '../lib/system';
 import { useApp } from '../store/app';
+import { useFullStream } from '../store/fullStream';
 import { usePlayer } from '../store/player';
 import { usePlayTracks } from '../lib/usePlay';
 import { TrackRow } from '../components/rows';
@@ -33,6 +34,7 @@ export function PlaylistPage() {
   const reorder = useApp((state) => state.reorderPlaylist);
   const notify = useApp((state) => state.notify);
   const playTracks = usePlayTracks();
+  const playRelease = useFullStream((state) => state.playRelease);
   const toggleShuffle = usePlayer((state) => state.toggleShuffle);
   const shuffle = usePlayer((state) => state.shuffle);
 
@@ -151,7 +153,11 @@ export function PlaylistPage() {
             <Badge>{playlist.isPublic ? 'Public' : 'Private'}</Badge>
             {sharedOnly ? <Badge tone="violet">Shared with you</Badge> : null}
             {playlist.kind === 'imported' && playlist.tracks.length > 0 ? (
-              <Badge tone="mint">All {playlist.tracks.length} play here</Badge>
+              <Badge tone="mint">
+                {playable.length === playlist.tracks.length
+                  ? `All ${playlist.tracks.length} play here`
+                  : `${playable.length} of ${playlist.tracks.length} play here`}
+              </Badge>
             ) : null}
           </div>
           <h1 className="mt-3 font-display text-3xl font-extrabold leading-tight tracking-tight sm:text-5xl">
@@ -175,7 +181,7 @@ export function PlaylistPage() {
             ) : (
               <PlayButton
                 size="lg"
-                onClick={() => playTracks(playable.length > 0 ? playable : playlist.tracks, 0, playlist.name)}
+                onClick={() => void playRelease(playlist.tracks, playlist.name)}
                 label={`Play ${playlist.name}`}
               />
             )}
@@ -247,8 +253,8 @@ export function PlaylistPage() {
           {playlist.kind === 'imported' && playlist.tracks.length > 0 ? (
             <p className="mt-4 max-w-2xl rounded-xl border border-line bg-surface/70 px-3 py-2 text-[11px] leading-relaxed text-fog">
               {playlist.id.startsWith('deezer:')
-                ? `${playlist.tracks.length} songs from Deezer's catalogue. Every one plays in full inside Deezer's own player — Anniefy never streams or re-hosts their audio itself.`
-                : `Imported metadata from Spotify. ${playable.length} of ${playlist.tracks.length} tracks stream in full from independent uploads, and the other ${playlist.tracks.length - playable.length} play in full through Spotify's official player — every song is audible. Anniefy never re-hosts or streams Spotify's audio itself.`}
+                ? `${playlist.tracks.length} songs from Deezer's catalogue. Pressing play first looks for each song as a full independent upload; the rest play in Deezer's own player — 30 seconds signed out, the whole song once you sign in there. Anniefy never streams or re-hosts their audio itself.`
+                : `Imported metadata from Spotify. ${playable.length} of ${playlist.tracks.length} tracks stream in full from independent uploads, and pressing play looks for a full upload for the rest before handing them to Spotify's player, which plays 30 seconds to signed-out listeners. Anniefy never re-hosts or streams Spotify's audio itself.`}
             </p>
           ) : null}
           {playlist.kind === 'audius' ? (

@@ -62,7 +62,9 @@ The deployed build is the `dist/` output of `npm run build:pages`; see
   no independent artist uploaded them. Deezer needs no key or account. Pressing play first
   looks for the same recording as a full independent upload and plays it here in full when one
   exists; otherwise the song opens in Deezer's own player (the dock above the mini player),
-  which gives 30 seconds to signed-out visitors and the whole song after signing in there. Deezer
+  which gives 30 seconds to signed-out visitors and the whole song after signing in there. The same
+  lookup fills a whole Deezer album or imported playlist while it plays, appending each full upload
+  it finds in track order. Deezer
   results can be liked and saved to playlists like any track. Results from both catalogues are
   merged, de-duplicated and ranked by title/artist match plus Deezer's popularity score, with
   the original recording ahead of remixes and sped-up uploads.

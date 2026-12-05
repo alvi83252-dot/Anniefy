@@ -47,6 +47,20 @@ function variantOnly(candidate: string, original: string): boolean {
   return have !== null && have !== want;
 }
 
+/**
+ * A match may only be backed by an upload that is honestly licensed. archive.org
+ * hosts many unlicensed copies of commercial releases (an entire major-label
+ * album with no licence attached, for instance), and those must never be
+ * played in place of the real song.
+ */
+function licensedUpload(track: Track): boolean {
+  const note = track.license ?? '';
+  if (!note) return false;
+  if (track.source !== 'archive') return true;
+  const label = note.replace(/^Internet Archive ·\s*/, '');
+  return /^(cc0 public domain|public domain|cc )/i.test(label);
+}
+
 function durationAgrees(wantMs: number, haveMs: number): boolean {
   // Unknown lengths are accepted: the title and artist already matched.
   if (!wantMs || !haveMs) return true;
@@ -113,6 +127,7 @@ async function find(original: Track): Promise<Track | null> {
       candidate.playable &&
       Boolean(candidate.audioUrl) &&
       candidate.streamKind !== 'preview' &&
+      licensedUpload(candidate) &&
       !variantOnly(candidate.title, original.title) &&
       durationAgrees(original.durationMs, candidate.durationMs),
   );
@@ -144,6 +159,45 @@ export function fullAudioFor(track: Track): Promise<Track | null> {
 
   inFlight.set(track.id, work);
   return work;
+}
+
+/** Songs are looked up a few at a time so a release cannot flood the APIs. */
+const RELEASE_CHUNK = 4;
+
+export interface ReleaseLookup {
+  /** Called with each match, in track order, once its chunk has answered. */
+  onMatch?: (track: Track) => void;
+  /** Return false to stop: the listener started something else. */
+  stillWanted?: () => boolean;
+  /** Most missing songs to look up in one pass. */
+  limit?: number;
+}
+
+/**
+ * Looks up a whole album or playlist in track order, a few songs at a time,
+ * and reports each match as it lands. That lets a release start playing while
+ * the songs that need one are still being matched.
+ */
+export async function resolveRelease(
+  tracks: readonly Track[],
+  options: ReleaseLookup = {},
+): Promise<Track[]> {
+  const limit = Math.max(0, options.limit ?? 30);
+  const wanted = tracks.filter(needsFullAudio).slice(0, limit);
+  const found: Track[] = [];
+
+  for (let index = 0; index < wanted.length; index += RELEASE_CHUNK) {
+    if (options.stillWanted && !options.stillWanted()) break;
+    const chunk = wanted.slice(index, index + RELEASE_CHUNK);
+    const matches = await Promise.all(chunk.map((track) => fullAudioFor(track)));
+    for (const track of matches) {
+      if (!track) continue;
+      found.push(track);
+      options.onMatch?.(track);
+    }
+  }
+
+  return found;
 }
 
 /** Tests and a hard refresh need a clean slate. */
