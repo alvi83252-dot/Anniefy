@@ -272,11 +272,17 @@ VITE_BASE=/ npm run build:pages
 ### Vercel / Cloudflare Pages / Netlify
 
 `vercel.json` is checked in, so Vercel needs no dashboard configuration: it installs
-dev dependencies explicitly (`npm ci --include=dev`), runs `npm run build:web` (Vite
-only), serves `dist`, and rewrites `/*` to `/index.html`. Type checking stays in
-`npm run build` and `npm test`, so it runs locally and for Pages without a deploy
-failing over a machine that only installed production packages. On other hosts, use
-build command `npm run build:web`, output `dist`, and the same SPA rewrite.
+dev dependencies explicitly (`npm ci --include=dev`), runs `npm run build` (the
+`tsc --noEmit` type check, then Vite), serves `dist`, and rewrites `/*` to
+`/index.html`. On other hosts use the same build command, output directory and
+rewrite; `npm run build:web` is a Vite-only build for cases where type checking
+happens somewhere else.
+
+Keep TypeScript on the 5.x line. TypeScript 7 ships the native compiler, and
+`@vercel/node` writes its type-checking tsconfig into a temporary directory, where
+`node_modules/@types` is out of scope — every function in `api/` then fails with
+`TS2688: Cannot find type definition file for 'node'` even though `tsc --noEmit`
+passes locally. `typescript: "^5.9.3"` avoids that path entirely.
 
 Any `VITE_*` value you want on the deployed site (the YouTube key, the Spotify client
 id) has to be added in the host's environment settings — `.env` files are not
