@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Heart, History, ListMusic, Loader2, Mic2, Search, Sparkles, Square, Volume2, VolumeX } from 'lucide-react';
 import { cn } from '../lib/cn';
 import { buildSources, defaultSourceId, djSearch, type DjSource } from '../lib/dj';
-import { speechAvailable, speechVoices } from '../lib/speech';
+import { djVoices, hasVoiceKey, localVoices, speechAvailable, voiceReady, type DjVoice } from '../lib/speech';
 import { topArtist, topGenres } from '../lib/recommend';
 import { fmtTime } from '../lib/format';
 import { useApp } from '../store/app';
@@ -65,16 +65,29 @@ export function DjPage() {
   const current = usePlayer((state) => state.current);
   const playing = usePlayer((state) => state.playing);
 
-  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(() => speechVoices());
-  const canSpeak = speechAvailable();
+  const [voices, setVoices] = useState<DjVoice[]>(() => localVoices());
+  const neural = hasVoiceKey();
+  const canSpeak = voiceReady();
 
   useEffect(() => {
-    if (!canSpeak) return;
-    const update = () => setVoices(speechVoices());
-    update();
-    window.speechSynthesis.addEventListener('voiceschanged', update);
-    return () => window.speechSynthesis.removeEventListener('voiceschanged', update);
-  }, [canSpeak]);
+    let alive = true;
+    const load = () => {
+      void djVoices().then((list) => {
+        if (alive) setVoices(list);
+      });
+    };
+    load();
+    if (!speechAvailable()) {
+      return () => {
+        alive = false;
+      };
+    }
+    window.speechSynthesis.addEventListener('voiceschanged', load);
+    return () => {
+      alive = false;
+      window.speechSynthesis.removeEventListener('voiceschanged', load);
+    };
+  }, []);
 
   // A shared playlist has no local tracks, so the source list can change after
   // the page mounts. Keep the selection pointing at something real.
@@ -229,18 +242,30 @@ export function DjPage() {
               >
                 <option value="">Automatic</option>
                 {voices.map((voice) => (
-                  <option key={voice.voiceURI} value={voice.voiceURI}>
-                    {voice.name} ({voice.lang})
+                  <option key={voice.id} value={voice.id}>
+                    {voice.label}
                   </option>
                 ))}
               </select>
             </label>
 
-            {!canSpeak ? (
+            {neural ? (
+              <p className="text-[11px] leading-relaxed text-mint/80">
+                Neural voice on — lines are spoken through ElevenLabs with the key saved on this device.
+              </p>
+            ) : canSpeak ? (
+              <p className="text-[11px] leading-relaxed text-fog/80">
+                Add a voice key in{' '}
+                <Link to="/settings" className="text-mint hover:underline">
+                  Settings
+                </Link>{' '}
+                to hear a human-sounding DJ instead of the browser's built-in voice.
+              </p>
+            ) : (
               <p className="text-[11px] leading-relaxed text-fog/80">
                 This device has no speech engine, so the DJ shows its lines as captions and keeps the music going.
               </p>
-            ) : null}
+            )}
           </div>
         </div>
       </section>
@@ -382,8 +407,9 @@ export function DjPage() {
       </div>
 
       <p className="text-[11px] leading-relaxed text-fog/70">
-        Every line is written on this device from the playlist, your history and the time of day, then spoken by your
-        browser or phone. Nothing about you is uploaded, and the DJ never queues a song that cannot play here.
+        Every line is written on this device from the playlist, your history and the time of day. Without a voice key
+        your browser or phone speaks it locally; with one, that line of text alone is sent to ElevenLabs to be voiced.
+        Nothing else about you is uploaded, and the DJ never queues a song that cannot play here.
       </p>
     </div>
   );

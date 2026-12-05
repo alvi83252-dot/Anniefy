@@ -5,6 +5,7 @@ import { useApp } from '../store/app';
 import { usePlayer } from '../store/player';
 import { usePwa } from '../store/pwa';
 import { getSpotifyToken, clearSpotifyToken } from '../lib/spotify';
+import { hasVoiceKey, setVoiceKey } from '../lib/speech';
 import { fmtCount } from '../lib/format';
 import { cn } from '../lib/cn';
 import { BACKGROUNDS, applyBackground, savedBackground, type BackgroundId } from '../lib/theme';
@@ -45,6 +46,8 @@ export function SettingsPage() {
   const [nextPassword, setNextPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [background, setBackground] = useState<BackgroundId>(() => savedBackground());
+  const [voiceKeySaved, setVoiceKeySaved] = useState(() => hasVoiceKey());
+  const [keyDraft, setKeyDraft] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
   const spotify = getSpotifyToken();
   const canInstall = usePwa((state) => state.canInstall);
@@ -258,6 +261,60 @@ export function SettingsPage() {
         </div>
       </Section>
 
+      <Section
+        title="DJ voice"
+        description="A natural, human-sounding DJ voice instead of the browser's built-in one."
+      >
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="min-w-0 flex-1">
+            <span className="mb-1 block text-xs font-medium text-fog">ElevenLabs API key</span>
+            <input
+              value={keyDraft}
+              onChange={(event) => setKeyDraft(event.target.value)}
+              type="password"
+              autoComplete="off"
+              placeholder={voiceKeySaved ? 'A key is already saved — paste a new one to replace it' : 'Paste your key'}
+              className="h-10 w-full rounded-xl border border-line bg-ink px-3 text-sm outline-none focus:border-violet/50"
+            />
+          </label>
+          <button
+            type="button"
+            disabled={!keyDraft.trim()}
+            onClick={() => {
+              setVoiceKey(keyDraft);
+              setKeyDraft('');
+              setVoiceKeySaved(true);
+              notify('Neural DJ voice on');
+            }}
+            className="h-10 rounded-xl bg-chalk px-4 text-sm font-semibold text-ink disabled:opacity-40"
+          >
+            {voiceKeySaved ? 'Replace key' : 'Save key'}
+          </button>
+          {voiceKeySaved ? (
+            <button
+              type="button"
+              onClick={() => {
+                setVoiceKey(null);
+                setKeyDraft('');
+                setVoiceKeySaved(false);
+                notify('Voice key removed');
+              }}
+              className="h-10 rounded-xl border border-line px-4 text-sm text-fog hover:text-pink"
+            >
+              Remove
+            </button>
+          ) : null}
+        </div>
+        <p className="mt-3 text-xs leading-relaxed text-fog">
+          {voiceKeySaved
+            ? 'Saved in this browser only — it is never committed and never bundled with the site. Remove it any time to go back to the device voice.'
+            : 'The key is stored in this browser, not in the app. Only the DJ’s spoken lines are sent to ElevenLabs; nothing else about you is.'}
+        </p>
+        <p className="mt-2 text-xs leading-relaxed text-fog/80">
+          Get a key from elevenlabs.io → Profile → API keys. Then pick a voice on the DJ page.
+        </p>
+      </Section>
+
       {user ? (
         <Section title="Password" description="Passwords are hashed with PBKDF2-SHA256, never stored in plain text.">
           <div className="grid gap-3 sm:grid-cols-2">
@@ -395,8 +452,9 @@ export function SettingsPage() {
         <div className="space-y-3 text-xs leading-relaxed text-fog">
           <p className="flex gap-2">
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-mint" />
-            Playable tracks are uploaded by independent artists to the open Audius network and streamed directly from
-            it. Each track row links back to the original upload.
+            Full tracks stream directly from the source that authorises them: Audius artist uploads, open-licence
+            Internet Archive collections and Creative Commons Jamendo recordings. Each track row links back to the
+            original page.
           </p>
           <p className="flex gap-2">
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-mint" />
@@ -404,9 +462,12 @@ export function SettingsPage() {
             Anniefy never re-hosts or proxies Spotify audio.
           </p>
           <p>
-            Anniefy is an independent project and is not affiliated with Spotify, Audius or any rights holder. Music
-            rights remain with the artists.
+            Anniefy is an independent project and is not affiliated with Spotify, Audius, the Internet Archive,
+            Jamendo or any rights holder. Music rights remain with the artists.
           </p>
+          <Link to="/sources" className="inline-flex text-mint hover:underline">
+            See every music source, its licence, playback permission and cost
+          </Link>
         </div>
       </Section>
     </div>

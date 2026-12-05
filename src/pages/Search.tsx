@@ -8,10 +8,11 @@ import { usePlayTracks } from '../lib/usePlay';
 import { ArtistCard, PlaylistCard, TrackRow } from '../components/rows';
 import { Empty, RowsSkeleton, SectionHeader } from '../components/ui';
 import { GenreStrip } from '../components/genres';
+import type { ProviderReport } from '../lib/providers/types';
 import type { Artist, Playlist, Track } from '../types';
 
-type Results = { tracks: Track[]; artists: Artist[]; playlists: Playlist[] };
-const EMPTY: Results = { tracks: [], artists: [], playlists: [] };
+type Results = { tracks: Track[]; artists: Artist[]; playlists: Playlist[]; reports: ProviderReport[] };
+const EMPTY: Results = { tracks: [], artists: [], playlists: [], reports: [] };
 type Tab = 'all' | 'tracks' | 'artists' | 'playlists';
 
 export function SearchPage() {
@@ -73,7 +74,9 @@ export function SearchPage() {
 
   const playlists = useMemo(() => [...localPlaylists, ...results.playlists], [localPlaylists, results.playlists]);
   const hasResults = results.tracks.length + results.artists.length + playlists.length > 0;
-  const fullHere = results.tracks.filter((track) => track.playable).length;
+  const fullHere = results.tracks.filter((track) => track.playable && track.streamKind !== 'preview').length;
+  const elsewhere = results.tracks.length - fullHere;
+  const previews = results.tracks.filter((track) => track.streamKind === 'preview').length;
 
   return (
     <div className="space-y-8">
@@ -126,12 +129,35 @@ export function SearchPage() {
             ))}
           </div>
 
+          {!loading && results.reports.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-2 text-[11px] text-fog">
+              <span className="uppercase tracking-wider">Sources</span>
+              {results.reports.map((report) => (
+                <span
+                  key={report.id}
+                  title={
+                    report.error
+                      ? `${report.name}: ${report.error}`
+                      : `${report.tracks} results in ${report.ms} ms`
+                  }
+                  className={
+                    report.error
+                      ? 'rounded-full border border-line px-2.5 py-1 text-fog/60'
+                      : 'rounded-full border border-line px-2.5 py-1'
+                  }
+                >
+                  {report.name} · {report.error ? 'unavailable' : report.tracks}
+                </span>
+              ))}
+            </div>
+          ) : null}
+
           {loading ? <RowsSkeleton count={6} /> : null}
 
           {!loading && !hasResults ? (
             <Empty
               title={`No results for “${query.trim()}”`}
-              message="Try a different spelling, a partial artist name, or browse a genre instead. The catalogue grows as artists upload."
+              message="Try a different spelling, a partial artist name, or browse a genre instead. Every connected source was searched — see the source strip above for which ones answered."
               action={
                 <Link to="/discover" className="rounded-full border border-line px-4 py-2 text-sm">
                   Browse genres
@@ -145,8 +171,8 @@ export function SearchPage() {
               <SectionHeader
                 title="Songs"
                 subtitle={
-                  results.tracks.length - fullHere > 0
-                    ? `${results.tracks.length} songs · ${fullHere} stream in full here, ${results.tracks.length - fullHere} in Deezer’s player`
+                  elsewhere > 0
+                    ? `${results.tracks.length} songs · ${fullHere} stream in full here, ${elsewhere} play in their own player${previews > 0 ? ` (${previews} previews)` : ''}`
                     : `${results.tracks.length} full songs`
                 }
               />

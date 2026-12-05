@@ -2,6 +2,14 @@ import type { Artist, Playlist, Track } from '../types';
 import seed from '../data/catalog.json';
 import * as audius from './audius';
 import * as deezer from './deezer';
+import * as archive from './providers/archive';
+import { searchEverywhere } from './providers/registry';
+import type { ProviderReport } from './providers/types';
+
+// Ranking and duplicate handling live in one module shared with the provider
+// layer; they are re-exported here because the app has always imported them
+// from the catalogue.
+export { isVersionUpload, mergeTracks } from './rank';
 
 interface Seed {
   generatedAt: string;
@@ -104,145 +112,47 @@ export async function genreTracks(genre: string): Promise<Track[]> {
   );
 }
 
-function normalise(value: string): string {
-  return value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+export interface SearchResults {
+  tracks: Track[];
+  artists: Artist[];
+  playlists: Playlist[];
+  /** Per-provider outcome, so the UI can show which sources answered. */
+  reports: ProviderReport[];
 }
 
-/**
- * The same recording often arrives with a credit tag attached. Only those tags
- * are dropped: a remix or live version is a different recording and must keep
- * its own entry.
- */
-function trackKey(track: Track): string {
-  return normalise(
-    `${track.title} ${track.artist}`.replace(
-      /[([][^)\]]*\b(feat|ft|featuring|with|prod|remaster(ed)?)\b[^)\]]*[)\]]/gi,
-      ' ',
-    ),
-  );
-}
-
-function tokens(value: string): string[] {
-  return normalise(value).split(' ').filter(Boolean);
-}
-
-/** Words that mark an upload as a version of a song, not the song itself. */
-const VERSION_WORDS = [
-  'remix',
-  'remixed',
-  'rmx',
-  'rework',
-  'bootleg',
-  'mashup',
-  'edit',
-  'flip',
-  'slowed',
-  'reverb',
-  'nightcore',
-  'sped',
-  'extended',
-  'instrumental',
-  'karaoke',
-  'cover',
-  'tribute',
-  'version',
-  'live',
-  'session',
-  'demo',
-  'stripped',
-  'acoustic',
-  'piano',
-  '8d',
-  'remake',
-];
-
-/** True for reworks, covers and other uploads that are not the recording asked for. */
-export function isVersionUpload(track: Track): boolean {
-  return tokens(`${track.title} ${track.album ?? ''}`).some((word) => VERSION_WORDS.includes(word));
-}
-
-/**
- * A listener who asks for a song wants that song, so an upload tagged as a
- * remix, cover, live take or sped-up edit sits below the original recording —
- * unless they asked for that version by name.
- */
-function versionPenalty(track: Track, needle: string): number {
-  const asked = tokens(needle);
-  let penalty = 0;
-  for (const word of tokens(`${track.title} ${track.album ?? ''}`)) {
-    if (!VERSION_WORDS.includes(word) || asked.includes(word)) continue;
-    penalty -= 2.4;
-    if (penalty <= -4.8) break;
-  }
-  return penalty;
-}
-
-/**
- * Deezer's own ranking still puts covers and remixes near the real recording,
- * so results are re-scored on how well the title and artist match the query,
- * how popular the recording is, and whether it is the recording at all.
- */
-function relevance(track: Track, needle: string): number {
-  const title = normalise(track.title);
-  const artist = normalise(track.artist);
-  let score = 0;
-  if (title === needle) score += 6;
-  else if (title.startsWith(needle)) score += 4;
-  else if (title.includes(needle)) score += 2;
-  if (artist === needle) score += 5;
-  else if (artist.includes(needle)) score += 3;
-  const words = needle.split(' ').filter(Boolean);
-  if (words.length > 0) {
-    const hay = `${title} ${artist}`;
-    score += (words.filter((word) => hay.includes(word)).length / words.length) * 2;
-  }
-  return score + (track.popularity ?? 0) * 3 + versionPenalty(track, needle);
-}
-
-/**
- * Search hits two catalogues, so the same song can arrive twice. Audius keeps
- * its full stream and wins the duplicate; Deezer fills in everything the
- * independent catalogue does not have.
- */
-export function mergeTracks(primary: readonly Track[], secondary: readonly Track[], query = ''): Track[] {
-  const seen = new Set<string>();
-  const merged: Track[] = [];
-  for (const track of [...primary, ...secondary]) {
-    const key = trackKey(track);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    merged.push(track);
-  }
-
-  const needle = normalise(query);
-  if (!needle) return merged;
-  return merged
-    .map((track, index) => ({ track, index, score: relevance(track, needle) }))
-    .sort((a, b) => b.score - a.score || a.index - b.index)
-    .map((entry) => entry.track);
-}
-
-export async function searchAll(query: string): Promise<{ tracks: Track[]; artists: Artist[]; playlists: Playlist[] }> {
+export async function searchAll(query: string): Promise<SearchResults> {
   // Search must show what the catalogues actually have. The bundled snapshot is
   // an offline sample, and quietly returning it here made local demo songs look
   // like real search results, so an outage now reads as an outage.
-  const [tracks, catalogue, artists, playlists] = await Promise.all([
-    guarded(() => audius.searchTracks(query, 40), []),
-    guarded(() => deezer.searchTracks(query, 100), []),
+  const [everywhere, artists, playlists] = await Promise.all([
+    searchEverywhere(query).catch(() => ({ tracks: [] as Track[], reports: [] as ProviderReport[] })),
     guarded(() => audius.searchArtists(query), []),
     guarded(() => audius.searchPlaylists(query), []),
   ]);
-  return { tracks: mergeTracks(tracks, catalogue, query), artists, playlists };
+  return { tracks: everywhere.tracks, artists, playlists, reports: everywhere.reports };
+}
+
+/** Most-downloaded open recordings, for the homepage's Internet Archive shelf. */
+export async function archiveHighlights(limit = 12): Promise<Track[]> {
+  return guarded(() => archive.browse(limit), []);
 }
 
 /** App ids are namespaced (`audius:…`); provider calls need the raw id. */
 function providerId(id: string): string {
-  return id.replace(/^(audius|deezer|spotify|local|shelf):/, '');
+  return id.replace(/^(audius|deezer|spotify|archive|jamendo|ccmixter|local|shelf):/, '');
 }
 
 export async function albumPage(id: string): Promise<Playlist | null> {
   const local = SEED.playlists.find((playlist) => playlist.id === id);
   if (id.startsWith('spotify:') || id.startsWith('shelf:')) return local ?? null;
+  if (id.startsWith('archive:')) {
+    try {
+      return (await archive.release(providerId(id))) ?? local ?? null;
+    } catch {
+      return local ?? null;
+    }
+  }
+  if (id.startsWith('jamendo:') || id.startsWith('ccmixter:')) return local ?? null;
   if (id.startsWith('deezer:')) {
     try {
       return (await deezer.getAlbum(providerId(id))) ?? local ?? null;

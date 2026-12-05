@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Import, Radio, Sparkles } from 'lucide-react';
-import { SEED, homeFeed, type HomeFeed } from '../lib/catalog';
+import { SEED, archiveHighlights, homeFeed, type HomeFeed } from '../lib/catalog';
 import { buildSections } from '../lib/recommend';
 import { CAFE, CAFE_FULL, CAFE_PLAYABLE, CAFE_TOTAL, allTracks, curatedPlaylists } from '../lib/system';
 import { greeting } from '../lib/format';
@@ -12,12 +12,14 @@ import { Shelf } from '../components/shelf';
 import { ArtistCard, PlaylistCard, TrackCard } from '../components/rows';
 import { Badge, Cover, Empty, ShelfSkeleton } from '../components/ui';
 import { GenreStrip } from '../components/genres';
+import type { Track } from '../types';
 
 export function HomePage() {
   const user = useApp((state) => state.user);
   const lib = useApp((state) => state.lib);
   const playTracks = usePlayTracks();
   const [feed, setFeed] = useState<HomeFeed | null>(null);
+  const [archivePicks, setArchivePicks] = useState<Track[]>([]);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -29,6 +31,18 @@ export function HomePage() {
       .catch(() => {
         if (alive) setFailed(true);
       });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    archiveHighlights(12)
+      .then((value) => {
+        if (alive) setArchivePicks(value);
+      })
+      .catch(() => undefined);
     return () => {
       alive = false;
     };
@@ -170,6 +184,21 @@ export function HomePage() {
         </Shelf>
       ) : null}
 
+      {archivePicks.length > 0 ? (
+        <Shelf
+          title="From the Internet Archive"
+          subtitle="Netlabel releases and live recordings · open licences, streamed in full"
+        >
+          {archivePicks.map((track, index) => (
+            <TrackCard
+              key={track.id}
+              track={track}
+              onPlay={() => playTracks(archivePicks, index, 'Internet Archive')}
+            />
+          ))}
+        </Shelf>
+      ) : null}
+
       <Shelf
         title="Curated for the platform"
         subtitle="Hand-built shelves and editorial picks from independent artists"
@@ -240,8 +269,11 @@ export function HomePage() {
       ) : null}
 
       <p className="pb-2 text-center text-xs leading-relaxed text-fog/70">
-        Every track here is uploaded by an artist and played through Audius. Support them by following, sharing and
-        opening the original upload.
+        Every full stream comes straight from the source that hosts it — Audius, the Internet Archive or Jamendo.
+        Support the artists by following, sharing and opening the original upload.{' '}
+        <Link to="/sources" className="text-violet hover:underline">
+          See every music source
+        </Link>
       </p>
     </div>
   );

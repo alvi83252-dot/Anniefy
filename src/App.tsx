@@ -17,6 +17,7 @@ import { DjPage } from './pages/DjPage';
 import { JamPage } from './pages/JamPage';
 import { AdminPage } from './pages/Admin';
 import { SubmitPage } from './pages/Submit';
+import { SourcesPage } from './pages/Sources';
 import { CallbackPage, NotFoundPage } from './pages/Misc';
 
 export default function App() {
@@ -34,6 +35,7 @@ export default function App() {
         <Route path="playlist/:id" element={<PlaylistPage />} />
         <Route path="album/:id" element={<AlbumPage />} />
         <Route path="artist/:id" element={<ArtistPage />} />
+        <Route path="sources" element={<SourcesPage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="login" element={<AuthPage />} />
         <Route path="signup" element={<AuthPage />} />

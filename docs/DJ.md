@@ -35,15 +35,23 @@ produce the same line. Nothing about the listener leaves the device.
 
 ## How it speaks
 
-`src/lib/speech.ts` wraps the browser's free Web Speech API:
+`src/lib/speech.ts` speaks through ElevenLabs when a key is available, so the host sounds
+like a person rather than a device:
 
-- picks an English voice, preferring a natural-sounding one, or the voice chosen on the
-  DJ page (stored in `localStorage`),
-- cancels the previous line so skipping never stacks voices,
-- falls back to a visible caption if the device has no speech engine or the listener
-  chose **Captions only**,
-- uses a watchdog timer, because some Android WebViews never fire `end` and the music
-  would stay ducked.
+- `POST /v1/text-to-speech/{voice_id}` with `eleven_turbo_v2_5` returns MP3 for the line,
+  which is played through an `Audio` element; the track is revolved when it ends,
+- the key is read from `localStorage` (Settings → **DJ voice**) or, for development only,
+  from `VITE_ELEVENLABS_KEY`. A stored key always wins, so a key never has to be bundled
+  into the published site,
+- the DJ picker lists the account's ElevenLabs voices (fetched from `/v1/voices`) after the
+  device voices; the chosen one is stored in `localStorage` as `el:<voice_id>`,
+- if there is no key, the request fails (bad key, quota, offline) or the device has no
+  speech engine, the same line is spoken by the browser's Web Speech voice, or shown as a
+  caption. The music is never left ducked,
+- the previous line is cancelled so skipping never stacks voices, and a watchdog timer
+  covers Android WebViews that never fire `end`.
+
+Only the line of text goes to ElevenLabs — no account, library or listening data.
 
 `src/store/dj.ts` runs the session. When a new track starts it lowers the player volume
 (smoothly) to 18%, speaks the line, then ramps back to the previous volume. Because it
@@ -55,7 +63,9 @@ Media3 service as normal playback.
 - The DJ only queues songs Anniefy can stream itself. Songs that only exist in the Spotify
   player (64 of the 98 Cafe tracks) stay on the playlist page's embedded player and are not
   part of a DJ set.
-- Speech depends on the platform's installed voices. Desktop Chrome and Edge, Android and
-  iOS all ship one; a bare WebView without a TTS engine shows captions instead.
+- Without a key the speech depends on the platform's installed voices: desktop Chrome and
+  Edge, Android and iOS all ship one; a bare WebView without a TTS engine shows captions.
+- ElevenLabs' free tier is metered in credits (roughly ten minutes of audio a month), so a
+  long listening session can run out — the DJ then continues on the device voice.
 - The first line must follow a tap (the **Start the DJ** button), which every browser
   requires before it will play audio or speech.

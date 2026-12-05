@@ -34,8 +34,9 @@ The deployed build is the `dist/` output of `npm run build:pages`; see
 - Graceful failure: a dead stream shows a message, skips to the next track and never
   silently pretends to play.
 - **Anniefy DJ**: a built-in radio host that picks a set from your playlists and listening
-  history, introduces each song out loud with the browser's free speech engine, ducks the
-  music under its voice and tops the set up before it runs out. See
+  history, introduces each song out loud with a natural ElevenLabs voice (falling back to
+  the device's own engine when no key is set), ducks the music under its voice and tops the
+  set up before it runs out. See
   [docs/DJ.md](docs/DJ.md).
 - **Jam sessions**: start a jam, show the QR code, and let friends queue songs from their
   phones while your device plays them. See [docs/JAM.md](docs/JAM.md).
@@ -48,6 +49,12 @@ The deployed build is the `dist/` output of `npm run build:pages`; see
 
 - Live Audius catalogue: trending, underground, 11 genres, search across tracks, artists
   and playlists, artist pages with top tracks and releases, album/release pages.
+- **Internet Archive, Wikimedia Commons and Jamendo in the same search.** Netlabel
+  releases, live concert recordings and public-domain 78s from archive.org; CC and
+  public-domain audio from Commons; Creative Commons tracks from Jamendo through the
+  keyless Openverse index. All three stream the whole song directly from the source host
+  with byte-range seeking, and all three were probed with real range requests. See
+  [docs/SOURCES.md](docs/SOURCES.md) and the in-app **Music sources** page.
 - **Global search across Deezer too**, so songs people look for by name are found even when
   no independent artist uploaded them. Deezer needs no key or account; its songs come with no
   stream Anniefy may host, so they play in full inside Deezer's own player (the dock above the
@@ -97,7 +104,7 @@ The deployed build is the `dist/` output of `npm run build:pages`; see
 | UI | React 19, TypeScript, Vite 8, Tailwind CSS 4 |
 | Icons / state | Lucide, Zustand |
 | Audio | HTML5 `Audio` + Media Session API (singleton engine) |
-| Catalogue | Audius public API (free, artist-uploaded, CORS-enabled) |
+| Catalogue | Audius, Internet Archive, Wikimedia Commons, Jamendo/Openverse, Deezer (all keyless in the browser) |
 | Accounts | Local-first (PBKDF2-SHA256, 150k iterations) with an optional Supabase schema |
 | Import | Spotify Web API (metadata only, PKCE or pasted token) |
 | Hosting | GitHub Pages (static, free) |
@@ -113,6 +120,8 @@ src/
     audio.ts      singleton playback engine (queue, shuffle, repeat, persistence)
     audius.ts     cached, timeout-guarded API client + normalisers
     catalog.ts    live catalogue with bundled fallbacks, genres and moods
+    providers/    provider registry, Internet Archive, Wikimedia Commons, Jamendo, HTTP cache
+    rank.ts       cross-provider dedupe and relevance scoring
     spotify.ts    playlist import, PKCE flow, matching orchestration
     match.ts      conservative title + artist matcher
     recommend.ts  on-device taste profile and shelves
@@ -120,7 +129,8 @@ src/
     auth.ts       PBKDF2 hashing and validation
     system.ts     curated/imported playlists and lookups
   pages/          Home, Discover, Search, Library, Liked, RecentlyPlayed, Collections,
-                  Playlist, Album, Artist, Settings, Auth, Import, Admin, Submit, Misc
+                  Playlist, Album, Artist, Sources, Settings, Auth, Import, Admin,
+                  Submit, Misc
   store/          app store (accounts, libraries, admin) + player binding
   data/           bundled catalogue and the imported Cafe playlist
   types.ts        shared domain types
@@ -293,17 +303,37 @@ See [docs/SPOTIFY.md](docs/SPOTIFY.md). Short version:
 
 ## Music sources, licensing and credits
 
-- **Audius** (<https://audius.co>) — playable full tracks, uploaded and licensed by each
-  artist. Every row links to the original upload; attribution is shown.
+Every source's catalogue, access requirement, playback permission and cost is documented
+in **[docs/SOURCES.md](docs/SOURCES.md)** and shown in the app at `/sources`.
+
+- **Audius** (<https://audius.co>) — full tracks uploaded and licensed by each artist.
+  Every row links to the original upload; attribution is shown.
+- **Internet Archive** (<https://archive.org>) — open-licence netlabel releases, Live Music
+  Archive concert recordings and public-domain 78s. Full-length MP3/OGG streamed from
+  archive.org with byte ranges; restricted lending items are excluded.
+- **Wikimedia Commons** (<https://commons.wikimedia.org>) — CC BY, CC BY-SA, CC0 and
+  public-domain audio with real durations and per-file licences. Full-length OGG/MP3
+  streamed from `upload.wikimedia.org`; MIDI and unplayable containers are filtered out.
+- **Jamendo** (<https://www.jamendo.com>) — Creative Commons tracks, reached through the
+  keyless Openverse audio index because Jamendo's own API is not browser-reachable. Full
+  MP3s stream from Jamendo storage; preview-only sources are filtered out. Openverse's
+  anonymous quota is small, so this source rests for 15 minutes if it rate-limits.
+- **Deezer** (<https://deezer.com>) — mainstream search results play in full inside Deezer's
+  own licensed player, clearly labelled; Anniefy never touches that audio.
 - **Spotify** (<https://spotify.com>) — playlist metadata only, with the listener's
   authorisation; songs without any other source play through Spotify's own embed player.
-  No audio is downloaded, proxied, cached or re-hosted.
 - **Artist submissions** — reviewed by an administrator with a licence record before
   publishing; admins link to audio hosted elsewhere rather than re-hosting it.
 
-Anniefy is an independent project. It is not affiliated with, endorsed by or sponsored by
-Spotify, Audius or any rights holder. All music rights remain with the artists. If you
-are a rights holder and want something removed, use the submission page to get in touch.
+ccMixter, MusicBrainz, Cover Art Archive, SoundCloud, Apple Music and Dogmazic were
+investigated and are listed on the sources page with the exact reason each cannot stream
+here today (missing CORS, no API access, or a licence Anniefy does not hold).
+
+No DRM, authentication or geographic restriction is bypassed, and no audio is downloaded,
+proxied, cached or re-hosted. Anniefy is an independent project, not affiliated with or
+endorsed by any provider or rights holder. All music rights remain with the artists. If
+you are a rights holder and want something removed, use the submission page to get in
+touch.
 
 ## Known limitations
 
@@ -315,6 +345,12 @@ are a rights holder and want something removed, use the submission page to get i
   other 64 play inside Anniefy through Spotify's official player (per track, or the whole
   playlist on the playlist page).
 - The bundled catalogue is a snapshot; live results need network access.
+- ccMixter needs a server proxy (its API sends no CORS header and has no JSONP); it is not
+  queried rather than failing silently. Apple Music, SoundCloud and Dogmazic are likewise
+  listed but not streamable in this build.
+- Jamendo search depends on the Openverse index, which is anonymous and rate-limited; the
+  app caches responses, spaces requests and rests the source after a 401/429, but heavy
+  use may still leave it unavailable for a while.
 - Accounts are per-browser. Clearing site data removes them (export first from Settings).
 - Admin uploads use direct audio URLs — no file storage bucket is wired in this build.
 - The Supabase cloud adapter is not wired (no project keys were available); the schema
@@ -324,7 +360,7 @@ are a rights holder and want something removed, use the submission page to get i
 ## Roadmap
 
 - Wire the Supabase adapter for cross-device libraries.
-- Add Internet Archive and Jamendo providers behind the existing catalogue interface.
+- Add a small optional proxy so ccMixter and other CORS-blocked catalogues can join search.
 - Add queue reordering by drag, and playlist collaborative editing.
 - Ship an iOS build from the same Capacitor project (no iOS target exists yet).
 - Cache artwork for offline browsing without touching audio or user data.

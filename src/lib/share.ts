@@ -54,9 +54,9 @@ function splitId(id: string): { source: Source; sourceId: string } {
   const at = id.indexOf(':');
   if (at <= 0) return { source: 'local', sourceId: id };
   const source = id.slice(0, at);
+  const known: Source[] = ['audius', 'deezer', 'archive', 'commons', 'jamendo', 'ccmixter', 'spotify'];
   return {
-    source:
-      source === 'audius' || source === 'deezer' || source === 'spotify' ? source : 'local',
+    source: known.includes(source as Source) ? (source as Source) : 'local',
     sourceId: id.slice(at + 1),
   };
 }
@@ -97,6 +97,7 @@ function expandTrack(entry: CompactTrack): Track {
     externalUrl,
     audioUrl,
     playable: playable === 1 && Boolean(audioUrl),
+    streamKind: playable === 1 && audioUrl ? 'full' : 'external',
   };
 }
 

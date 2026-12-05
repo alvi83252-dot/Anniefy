@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { Track } from '../types';
 import { player, type PlayerSnapshot } from '../lib/audio';
 import { buildIntro, buildOpening, buildSources, planDjQueue, type DjSource } from '../lib/dj';
-import { speak, speechAvailable, type SpeechHandle } from '../lib/speech';
+import { speak, voiceReady, type SpeechHandle } from '../lib/speech';
 import { useApp } from './app';
 
 export interface DjLine {
@@ -205,7 +205,7 @@ export const useDj = create<DjStore>((set, get) => ({
     handle = null;
     if (hideTimer) window.clearTimeout(hideTimer);
 
-    const canSpeak = get().voiceOn && speechAvailable();
+    const canSpeak = get().voiceOn && voiceReady();
     set({
       line,
       lineTrack: track,

@@ -1,0 +1,230 @@
+# Music sources
+
+Anniefy is a static app: there is no server that could hold a secret or proxy a
+request. That single constraint decides which providers can be integrated, and
+this document records the decision for each one — catalogue, access, playback
+permission, cost, licence and what was actually tested.
+
+The in-app version of this page lives at `/sources`.
+
+## The rule
+
+A provider is only listed as **full length verified** when a whole authorised
+stream was requested and checked. A preview is badged as a preview everywhere
+and is never queued as the song. If a provider needs a licence Anniefy does not
+hold, its songs play in that provider's own player or are not offered at all.
+
+Nothing is downloaded, scraped, re-hosted or proxied. The browser streams
+directly from the source host, and every track keeps its licence and
+attribution.
+
+## Integrated providers
+
+### Audius
+
+| | |
+| --- | --- |
+| Catalogue | Millions of artist uploads (provider estimate) |
+| Access | No key. Public API at `api.audius.co`, CORS enabled |
+| Playback | Full-length direct stream with byte-range seeking |
+| Cost | Free; artists keep their rights |
+| Licence | Each artist's own upload terms |
+| Status | **Live — full length verified** |
+
+The existing catalogue: homepage feed, genre rooms, artist pages, albums,
+search. Requests carry `app_name=Anniefy` and are cached for five minutes.
+`src/lib/audius.ts`.
+
+### Internet Archive
+
+| | |
+| --- | --- |
+| Catalogue | 77,000+ netlabel items; Live Music Archive, community audio and 78rpm collections on top |
+| Access | No key. `advancedsearch.php` + `/metadata/{id}`, CORS enabled |
+| Playback | Full-length MP3/OGG with byte ranges |
+| Cost | Free; non-profit library |
+| Licence | Per item — Creative Commons, public domain or artist-permitted |
+| Status | **Live — full length verified** |
+
+What was tested on 5 December 2026:
+
+- `advancedsearch.php` answered `Access-Control-Allow-Origin: *`.
+- `/metadata/hw016` listed MP3 derivatives with real running lengths
+  (`514.32` seconds) and the item's `licenseurl`.
+- `/download/hw016/…mp3` answered a range request with
+  `206 Partial Content`, `Content-Type: audio/mpeg`,
+  `Content-Range: bytes 0-1023/12345216` and CORS, so seeking works across the
+  entire file.
+
+Only `netlabels`, `audio_music`, `etree`, `opensource_audio` and `78rpm` are
+searched; podcast and lending-library collections are excluded. Restricted
+items (`access-restricted-item`) are dropped rather than half-offered.
+`src/lib/providers/archive.ts`.
+
+### Wikimedia Commons
+
+| | |
+| --- | --- |
+| Catalogue | 100M+ free media files; music, spoken word and historic recordings among them (provider estimate) |
+| Access | No key. MediaWiki API with `origin=*`, CORS enabled |
+| Playback | Full-length OGG/MP3/Opus/WAV with byte ranges |
+| Cost | Free; run by the Wikimedia Foundation |
+| Licence | Per file — CC BY, CC BY-SA, CC0 or public domain |
+| Status | **Live — full length verified** |
+
+Verified on 5 December 2026: the API returned real durations (205.7 seconds,
+345.1 seconds) alongside `LicenseShortName`, the author and the file page. A
+range request to `upload.wikimedia.org` answered `206 Partial Content`,
+`Content-Type: application/ogg`, `Content-Range: bytes 0-1023/5236138` and
+`Access-Control-Allow-Origin: *`. MIDI files are filtered out because browsers
+cannot play them. `src/lib/providers/wikimedia.ts`.
+
+### Jamendo (through Openverse)
+
+| | |
+| --- | --- |
+| Catalogue | 600,000+ tracks (provider estimate) |
+| Access | Keyless through the Openverse audio index; Jamendo's own API needs a `client_id` |
+| Playback | Full-length MP3 from Jamendo storage |
+| Cost | Free catalogue; commercial use of the Jamendo API needs an agreement |
+| Licence | Creative Commons, per track; attribution required |
+| Status | **Live — full length verified** |
+
+Jamendo's own API is not usable from a browser: it requires a client id and
+sends no `Access-Control-Allow-Origin` header (tested), and it has no JSONP
+mode. Openverse — the CC search index run by WordPress — indexes Jamendo and
+answers with CORS and no key.
+
+Verified on 5 December 2026: a returned Jamendo URL answered a range request
+with `206 Partial Content`, `Content-Type: audio/mpeg`,
+`Content-Range: bytes 0-2047/1753083`. A 1.75 MB file for a 72-second track is
+the whole song, not a clip.
+
+Freesound results are filtered out of Openverse because Openverse indexes
+Freesound's *previews*. Any URL containing `/preview` is rejected, and a track
+without a known duration is labelled a preview rather than claimed as full.
+`src/lib/providers/jamendo.ts`.
+
+Openverse's anonymous quota is small. When it answers `401`, `403` or `429` the
+provider rests for 15 minutes instead of retrying on every search, the source
+strip reports it as unavailable, and the other catalogues keep working. This is
+the one integrated source whose availability depends on a shared anonymous
+quota, which is why Wikimedia Commons was added as a dependable third
+full-length catalogue.
+
+### Deezer
+
+| | |
+| --- | --- |
+| Catalogue | 120M+ tracks (provider estimate) |
+| Access | No key. Public search API over JSONP |
+| Playback | Full song in Deezer's official widget; no third-party stream is exposed |
+| Cost | Free search; playback is Deezer's own service |
+| Licence | Deezer catalogue licences |
+| Status | **Live — full song, provider's player** |
+
+Deezer is the mainstream safety net: songs people search for by name that no
+independent artist uploaded. Its API grants metadata, not audio, so a result is
+handed to Deezer's own player and clearly labelled. `src/lib/deezer.ts`,
+`src/lib/fullPlayer.ts`.
+
+## Investigated, not streaming
+
+### ccMixter
+
+Tens of thousands of CC-licensed remixes. Its query API answers, but with
+`Content-Type: text/plain` and **no CORS header, and it has no JSONP mode**
+(tested with `f=json`, `f=js`, `f=jsonp` and an `Origin` header). A browser
+cannot read the response, and a `<script>` tag cannot capture the value.
+
+Adding it needs a small server proxy. Until then it is not queried, so search
+never silently degrades.
+
+### MusicBrainz
+
+30M+ recordings of metadata, CC0, CORS-enabled, no key. It has **no audio**, so
+it is not a playback source. It would be useful for release dates, credits and
+identifiers, but per-track lookups respect a ~1 request/second limit and would
+add seconds to search; it is not wired yet.
+
+### Cover Art Archive
+
+Artwork keyed to MusicBrainz release ids, free and keyless. Artwork only. It
+pairs with a future MusicBrainz enrichment step.
+
+### SoundCloud
+
+A huge catalogue, but new API app registration has been closed since 2019, and
+only approved partners receive API access. Full playback is not licensed to
+third-party apps. The official widget can play public tracks, but search needs
+access Anniefy does not have. No audio is scraped or extracted.
+
+### Apple Music
+
+MusicKit JS needs a developer token signed with an Apple private key — a
+backend job — plus a paid Apple Developer Program membership and a MusicKit
+agreement. Playback requires the listener's Apple Music subscription; everyone
+else gets short previews that would have to be labelled. Not integrated because
+it cannot be built or tested without a paid account, and because the signing key
+must never ship in frontend code.
+
+### Dogmazic
+
+An early French libre-music catalogue with no documented public API and years of
+intermittent uptime. Revisit if a stable API appears.
+
+## Architecture
+
+```
+src/lib/providers/
+  types.ts      ProviderEntry / MusicProvider / ProviderReport
+  http.ts       TTL cache, in-flight dedupe, per-host rate limit, timeout, retry
+  archive.ts    Internet Archive search, item mapping, release pages
+  wikimedia.ts  Wikimedia Commons search and licence mapping
+  jamendo.ts    Jamendo through Openverse, preview filtering
+  registry.ts   the provider list, unified search, directory, warm-up
+src/lib/rank.ts cross-provider dedupe and relevance
+src/pages/Sources.tsx the public directory
+```
+
+Adding a provider is one object in `registry.ts`:
+
+```ts
+{
+  id: 'example',
+  name: 'Example',
+  catalogue: '…',
+  access: '…',
+  playback: '…',
+  cost: '…',
+  licence: '…',
+  fullLength: 'verified',
+  status: () => 'live',
+  search: async (query, { limit, signal }) => ({ tracks: [], total: null }),
+}
+```
+
+`searchEverywhere()` gives each provider its own 11-second budget, records its
+result count and latency, and merges everything through `mergeAll()`, which keeps
+the full-playable copy of a duplicate. The search page shows a per-source strip;
+the player and store need no changes.
+
+Caching and limits:
+
+- responses cached for 5–30 minutes depending on the endpoint;
+- simultaneous identical requests share one network call;
+- archive.org requests are spaced 120 ms apart, Openverse 400 ms;
+- `429`/`5xx` responses retry once, honouring `Retry-After`;
+- `warmProviders()` pre-fetches a few archive queries while the app is idle,
+  once per browser session.
+
+## Legal notes
+
+- No DRM, authentication or geographic restriction is bypassed.
+- No audio is copied, re-hosted or proxied; the browser plays the source URL.
+- Private keys and access tokens never go into `VITE_*` variables. This build
+  needs none: every integrated provider is keyless in the browser.
+- Attribution and licence text travel with each track and appear in the
+  track menu.
+- A provider that requires a licence Anniefy does not hold is never streamed by
+  Anniefy; its own player serves the song, or the source is not offered.

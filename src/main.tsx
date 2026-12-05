@@ -6,6 +6,7 @@ import './index.css';
 import { initInstallPrompt } from './store/pwa';
 import { registerServiceWorker } from './lib/pwa';
 import { initNativeShell } from './lib/nativeShell';
+import { warmProviders } from './lib/providers/registry';
 import { applyBackground, savedBackground } from './lib/theme';
 
 // The chosen backdrop is applied before the first render so nothing flashes.
@@ -15,6 +16,8 @@ applyBackground(savedBackground());
 registerServiceWorker();
 initInstallPrompt();
 initNativeShell();
+// Warms the provider caches while the app is idle, once per session.
+warmProviders();
 
 // GitHub Pages serves 404.html for deep links. That page stores the requested
 // path and redirects to the app root; restore it before the router mounts.

@@ -18,6 +18,7 @@ import { fmtCount, fmtTime } from '../lib/format';
 import { toPathId } from '../lib/ids';
 import { playNext, queueTrack } from '../lib/queue';
 import { fullPlayerFor } from '../lib/fullPlayer';
+import { sourceLabel } from '../lib/sources';
 import type { Artist, Playlist, Track } from '../types';
 import { useApp } from '../store/app';
 import { useEmbed } from '../store/embed';
@@ -26,14 +27,6 @@ import { Badge, Cover, EqBars, LikeButton, Modal, PlayButton } from './ui';
 
 const SWIPE_TRIGGER = 64;
 const SWIPE_MAX = 112;
-
-/** Where an unstreamable track lives, for the badge and the "open" action. */
-function sourceName(track: Track): string {
-  if (track.source === 'spotify') return 'Spotify';
-  if (track.source === 'deezer') return 'Deezer';
-  if (track.source === 'audius') return 'Audius';
-  return 'Link';
-}
 
 export function TrackRow({
   track,
@@ -139,11 +132,17 @@ export function TrackRow({
               <p className={cn('truncate text-sm font-medium', isCurrent ? 'text-mint' : 'text-chalk')}>
                 {track.title}
               </p>
-              {!track.playable ? (
+              {track.streamKind === 'preview' || !track.playable ? (
                 <span className="hidden shrink-0 sm:inline-flex">
-                  <Badge>
-                    <ExternalLink className="h-3 w-3" /> {sourceName(track)}
-                  </Badge>
+                  {track.streamKind === 'preview' ? (
+                    <Badge tone="violet">
+                      <ExternalLink className="h-3 w-3" /> Preview · {sourceLabel(track)}
+                    </Badge>
+                  ) : (
+                    <Badge>
+                      <ExternalLink className="h-3 w-3" /> {sourceLabel(track)}
+                    </Badge>
+                  )}
                 </span>
               ) : null}
             </div>
@@ -244,6 +243,11 @@ export function TrackOptions({ track, open, onClose }: { track: Track; open: boo
           <p className="truncate text-sm text-fog">{track.artist}</p>
           {track.album ? <p className="mt-1 truncate text-xs text-fog">{track.album}</p> : null}
           <p className="mt-2 text-[11px] text-fog">{track.license ?? 'Artist-uploaded'}</p>
+          {track.streamKind === 'preview' ? (
+            <p className="mt-1 text-[11px] text-pink">
+              Preview clip — the full song is not available here.
+            </p>
+          ) : null}
         </div>
       </div>
 
@@ -287,7 +291,7 @@ export function TrackOptions({ track, open, onClose }: { track: Track; open: boo
             className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition hover:bg-raised"
           >
             <ExternalLink className="h-4 w-4 text-fog" />
-            {track.source === 'local' ? 'Open source link' : `Open in ${sourceName(track)}`}
+            {track.source === 'local' ? 'Open source link' : `Open in ${sourceLabel(track)}`}
           </a>
         ) : null}
         <button

@@ -1,5 +1,19 @@
-export type Source = 'audius' | 'deezer' | 'local' | 'spotify';
+export type Source =
+  | 'audius'
+  | 'deezer'
+  | 'archive'
+  | 'commons'
+  | 'jamendo'
+  | 'ccmixter'
+  | 'local'
+  | 'spotify';
 export type RepeatMode = 'off' | 'all' | 'one';
+/**
+ * How much of the recording a result represents. `full` is a whole authorised
+ * stream, `preview` is an excerpt the provider permits, and `external` means the
+ * song only plays in the platform that owns it. Never label a preview as full.
+ */
+export type StreamKind = 'full' | 'preview' | 'external';
 export type Role = 'admin' | 'listener';
 
 export interface Track {
@@ -27,6 +41,8 @@ export interface Track {
   /** Direct, browser-playable audio URL. Null when the track cannot be streamed here. */
   audioUrl: string | null;
   playable: boolean;
+  /** Defaults to `full` for playable tracks and `external` otherwise. */
+  streamKind?: StreamKind;
   /** Provider popularity, 0–1. Used only to rank search results. */
   popularity?: number | null;
 }

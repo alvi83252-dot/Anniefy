@@ -102,6 +102,7 @@ export function toTrack(input: ApiTrack | undefined | null): Track | null {
     externalUrl: null,
     audioUrl: streamable ? `${API}/v1/tracks/${input.id}/stream?app_name=${AUDIUS_APP}` : null,
     playable: streamable,
+    streamKind: streamable ? 'full' : 'external',
   };
 }
 

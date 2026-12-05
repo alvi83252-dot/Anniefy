@@ -124,6 +124,8 @@ export function toTrack(input: DeezerTrack | undefined | null): Track | null {
     // audio URL: the song plays in Deezer's own player instead.
     audioUrl: null,
     playable: false,
+    // The whole song plays, but only inside Deezer's own licensed player.
+    streamKind: 'external',
     popularity: rank,
   };
 }

@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import {
   Compass,
   Disc3,
+  Globe2,
   Heart,
   History,
   Home,
@@ -38,6 +39,7 @@ const NAV = [
 ];
 
 const SECONDARY = [
+  { to: '/sources', label: 'Music sources', icon: Globe2 },
   { to: '/jam', label: 'Jam', icon: QrCode },
   { to: '/liked', label: 'Liked Songs', icon: Heart },
   { to: '/recent', label: 'Recently Played', icon: History },
