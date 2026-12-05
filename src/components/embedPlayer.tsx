@@ -51,6 +51,11 @@ export function EmbedDock() {
             <X className="h-4 w-4" />
           </button>
         </div>
+        {track.source === 'deezer' ? (
+          <p className="border-t border-line/60 px-3 py-2 text-[11px] leading-relaxed text-fog">
+            Deezer gives signed-out listeners 30 seconds. Sign in to Deezer inside this player to hear the whole song.
+          </p>
+        ) : null}
         <iframe
           key={url}
           title={`${provider} player — ${track.title}`}

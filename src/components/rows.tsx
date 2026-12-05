@@ -7,6 +7,7 @@ import {
   ExternalLink,
   Heart,
   ListPlus,
+  Loader2,
   MoreHorizontal,
   Pause,
   Play,
@@ -22,6 +23,7 @@ import { sourceLabel } from '../lib/sources';
 import type { Artist, Playlist, Track } from '../types';
 import { useApp } from '../store/app';
 import { useEmbed } from '../store/embed';
+import { useFullStream } from '../store/fullStream';
 import { usePlayer } from '../store/player';
 import { Badge, Cover, EqBars, LikeButton, Modal, PlayButton } from './ui';
 
@@ -47,6 +49,8 @@ export function TrackRow({
 }) {
   const isCurrent = usePlayer((state) => state.current?.id === track.id);
   const playing = usePlayer((state) => state.playing);
+  // A platform-only song is looked up here before its 30-second clip plays.
+  const resolving = useFullStream((state) => state.resolving === track.id);
   const [options, setOptions] = useState(false);
   const [dragX, setDragX] = useState(0);
   const gesture = useRef<{ x: number; y: number; horizontal: boolean } | null>(null);
@@ -111,10 +115,17 @@ export function TrackRow({
             aria-label={`Play ${track.title} by ${track.artist}`}
             className="relative grid h-8 w-8 shrink-0 place-items-center rounded-full text-fog"
           >
-            <span className={cn('text-xs tabular-nums transition group-hover:opacity-0', isCurrent && 'opacity-0')}>
+            <span
+              className={cn(
+                'text-xs tabular-nums transition group-hover:opacity-0',
+                (isCurrent || resolving) && 'opacity-0',
+              )}
+            >
               {position + 1}
             </span>
-            {isCurrent ? (
+            {resolving ? (
+              <Loader2 className="absolute h-4 w-4 animate-spin text-chalk" />
+            ) : isCurrent ? (
               playing ? (
                 <EqBars className="absolute" />
               ) : (

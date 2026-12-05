@@ -59,11 +59,13 @@ The deployed build is the `dist/` output of `npm run build:pages`; see
   with byte-range seeking, and all three were probed with real range requests. See
   [docs/SOURCES.md](docs/SOURCES.md) and the in-app **Music sources** page.
 - **Global search across Deezer too**, so songs people look for by name are found even when
-  no independent artist uploaded them. Deezer needs no key or account; its songs come with no
-  stream Anniefy may host, so they play in full inside Deezer's own player (the dock above the
-  mini player) and can be liked and saved to playlists like any track. Results from both
-  catalogues are merged, de-duplicated and ranked by title/artist match plus Deezer's
-  popularity score, with the original recording ahead of remixes and sped-up uploads.
+  no independent artist uploaded them. Deezer needs no key or account. Pressing play first
+  looks for the same recording as a full independent upload and plays it here in full when one
+  exists; otherwise the song opens in Deezer's own player (the dock above the mini player),
+  which gives 30 seconds to signed-out visitors and the whole song after signing in there. Deezer
+  results can be liked and saved to playlists like any track. Results from both catalogues are
+  merged, de-duplicated and ranked by title/artist match plus Deezer's popularity score, with
+  the original recording ahead of remixes and sped-up uploads.
 - Bundled snapshot (`src/data/catalog.json`, 320 tracks / 28 artists / 8 playlists) so the
   home feed is instant and still works if the API is unreachable.
 - Your imported Spotify playlist **Cafe** (`src/data/cafe.json`, 98 tracks). All 98 play:
@@ -325,8 +327,9 @@ in **[docs/SOURCES.md](docs/SOURCES.md)** and shown in the app at `/sources`.
   keyless Openverse audio index because Jamendo's own API is not browser-reachable. Full
   MP3s stream from Jamendo storage; preview-only sources are filtered out. Openverse's
   anonymous quota is small, so this source rests for 15 minutes if it rate-limits.
-- **Deezer** (<https://deezer.com>) — mainstream search results play in full inside Deezer's
-  own licensed player, clearly labelled; Anniefy never touches that audio.
+- **Deezer** (<https://deezer.com>) — mainstream releases, matched first to a full independent
+  upload so they can play here in full, and otherwise played by Deezer's own licensed player
+  (30 seconds signed out, full once signed in). Anniefy never touches that audio.
 - **Spotify** (<https://spotify.com>) — playlist metadata only, with the listener's
   authorisation; songs without any other source play through Spotify's own embed player.
 - **Artist submissions** — reviewed by an administrator with a licence record before

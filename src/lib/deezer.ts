@@ -7,8 +7,10 @@ import type { Playlist, Track } from '../types';
  *  - The API sends no CORS header, so requests go through its documented
  *    `output=jsonp` mode (a temporary callback script) instead of fetch.
  *  - Its terms do not allow handing out full audio files, so a Deezer result
- *    has no stream of its own: pressing play hands the recording to Deezer's
- *    official player, which serves the whole song (see `fullPlayerFor`).
+ *    has no stream of its own: pressing play first looks for the same
+ *    recording as a full independent upload (`fullAudioFor`), then hands it to
+ *    Deezer's own player, which serves the whole song to Deezer listeners but
+ *    only 30 seconds to signed-out visitors.
  *  - Every result carries a `rank`, Deezer's popularity score. It is the only
  *    relevance signal available, and it keeps covers below the real song.
  */
@@ -116,7 +118,7 @@ export function toTrack(input: DeezerTrack | undefined | null): Track | null {
     genre: null,
     mood: null,
     year: (input.release_date ?? '').slice(0, 4) || null,
-    license: 'Full song in Deezer’s player',
+    license: 'Deezer · 30-second preview until you sign in',
     attribution: input.artist?.name ?? null,
     permalink: page,
     externalUrl: page,
@@ -124,7 +126,8 @@ export function toTrack(input: DeezerTrack | undefined | null): Track | null {
     // audio URL: the song plays in Deezer's own player instead.
     audioUrl: null,
     playable: false,
-    // The whole song plays, but only inside Deezer's own licensed player.
+    // Deezer's player gives signed-out listeners 30 seconds and the whole song
+    // once they sign in; Anniefy looks for a full upload before using it.
     streamKind: 'external',
     popularity: rank,
   };
@@ -152,7 +155,7 @@ export async function getAlbum(id: string): Promise<Playlist | null> {
   return {
     id: `deezer:${id}`,
     name: album.title?.trim() || 'Album',
-    description: `${artist} · ${tracks.length} songs from Deezer. Every one plays in full inside Deezer’s own player.`,
+    description: `${artist} · ${tracks.length} songs from Deezer. Each one plays in full inside Deezer’s own player once you sign in there.`,
     cover: album.cover_xl ?? album.cover_big ?? album.cover_medium ?? tracks.find((track) => track.art)?.art ?? null,
     tracks,
     isPublic: true,

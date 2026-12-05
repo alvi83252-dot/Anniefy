@@ -117,7 +117,7 @@ export const PROVIDERS: MusicProvider[] = [
     docsUrl: 'https://developers.deezer.com/api',
     catalogue: '120M+ tracks (provider estimate)',
     access: 'No key. Public search API via JSONP.',
-    playback: 'Full song plays in Deezer’s official widget; the API exposes no third-party stream.',
+    playback: 'Deezer’s widget plays 30 seconds to signed-out visitors and the whole song once signed in; the API exposes no third-party stream.',
     cost: 'Free search. Playback is Deezer’s own service.',
     licence: 'Deezer catalogue licences',
     fullLength: 'provider-player',
@@ -126,7 +126,8 @@ export const PROVIDERS: MusicProvider[] = [
     summary: 'Major-label and mainstream releases, played by Deezer itself.',
     notes: [
       'Anniefy holds no licence for this audio, so it never touches the file.',
-      'Results are metadata plus a hand-off to Deezer’s player, clearly labelled.',
+      'Pressing play first looks for the same recording as a full independent upload, so many releases play in full here.',
+      'When none exists, the result is a hand-off to Deezer’s player, clearly labelled.',
     ],
     search: async (query, options = {}) => ({
       tracks: await deezer.searchTracks(query, options.limit ?? 40),

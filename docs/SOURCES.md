@@ -118,15 +118,25 @@ full-length catalogue.
 | --- | --- |
 | Catalogue | 120M+ tracks (provider estimate) |
 | Access | No key. Public search API over JSONP |
-| Playback | Full song in Deezer's official widget; no third-party stream is exposed |
+| Playback | 30 s in Deezer's widget to signed-out visitors, full song once signed in; no third-party stream is exposed |
 | Cost | Free search; playback is Deezer's own service |
 | Licence | Deezer catalogue licences |
-| Status | **Live — full song, provider's player** |
+| Status | **Live — provider's player, plus a full-upload match** |
 
 Deezer is the mainstream safety net: songs people search for by name that no
 independent artist uploaded. Its API grants metadata, not audio, so a result is
-handed to Deezer's own player and clearly labelled. `src/lib/deezer.ts`,
-`src/lib/fullPlayer.ts`.
+handed to Deezer's own player and clearly labelled. That player plays 30 seconds
+to anyone signed out and the whole song once the listener signs in to Deezer
+inside it, so the dock says exactly that.
+
+Before a Deezer (or unmatched Spotify) song reaches that player, pressing play
+runs a strict lookup for the same recording as a full independent upload across
+Audius, the Internet Archive, Wikimedia Commons and Jamendo. A match must share
+the title, the artist and a running time within a few seconds, and a
+remix/cover/live variant is rejected, so a different recording is never played
+in place of the requested one. Matches play in full inside Anniefy with the
+original song's artwork and links; everything else falls back to the platform
+player. `src/lib/fullAudio.ts`, `src/lib/usePlay.ts`.
 
 ## Investigated, not streaming
 
