@@ -197,7 +197,7 @@ export function AdminPage() {
         ) : (
           <div className="space-y-2">
             {catalog.map((track) => (
-              <div key={track.id} className="flex items-center gap-3 rounded-xl border border-line bg-surface/50 p-2.5">
+              <div key={track.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface/50 p-2.5">
                 <Cover src={track.art} alt={track.title} className="h-12 w-12" rounded="rounded-lg" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{track.title}</p>
@@ -242,8 +242,8 @@ export function AdminPage() {
       ) : null}
 
       {tab === 'licensing' ? (
-        <div className="overflow-hidden rounded-2xl border border-line">
-          <table className="w-full text-left text-sm">
+        <div className="overflow-x-auto rounded-2xl border border-line">
+          <table className="w-full min-w-[320px] text-left text-sm">
             <thead className="bg-surface text-[11px] uppercase tracking-wider text-fog">
               <tr>
                 <th className="px-4 py-3">Track</th>

@@ -18,7 +18,7 @@ export function LikedPage() {
 
   const shufflePlay = () => {
     if (!shuffle) toggleShuffle();
-    playTracks(lib.liked, 0, 'Liked Songs');
+    playTracks(playable.length > 0 ? playable : lib.liked, 0, 'Liked Songs');
   };
 
   return (
@@ -31,11 +31,15 @@ export function LikedPage() {
           <p className="text-xs uppercase tracking-widest text-mint">Collection</p>
           <h1 className="mt-1 font-display text-3xl font-extrabold tracking-tight sm:text-5xl">Liked Songs</h1>
           <p className="mt-2 text-sm text-fog">
-            {fmtCount(lib.liked.length)} songs · {fmtLong(totalMs)} · {playable.length} stream free
+            {fmtCount(lib.liked.length)} songs · {fmtLong(totalMs)} · {playable.length} stream here
           </p>
           {lib.liked.length > 0 ? (
             <div className="mt-5 flex items-center gap-3">
-              <PlayButton onClick={() => playTracks(lib.liked, 0, 'Liked Songs')} label="Play Liked Songs" size="lg" />
+              <PlayButton
+                onClick={() => playTracks(playable.length > 0 ? playable : lib.liked, 0, 'Liked Songs')}
+                label="Play Liked Songs"
+                size="lg"
+              />
               <button
                 type="button"
                 onClick={shufflePlay}

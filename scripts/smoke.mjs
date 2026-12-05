@@ -49,7 +49,7 @@ await page.getByRole('heading', { name: /Cafe is on repeat/i }).waitFor({ timeou
 check('home renders', true);
 
 // --- playback -------------------------------------------------------------
-await page.getByRole('button', { name: /Play \d+ free tracks/i }).click();
+await page.getByRole('button', { name: /Play all \d+ tracks/i }).click();
 await page.waitForTimeout(7000);
 
 const seek = page.locator('input[aria-label="Seek"]').first();
@@ -137,7 +137,7 @@ const cafe = await context.newPage();
 await goto(`${BASE}playlist/spotify~3HI23UgK9Vnp085nnHh8jt`, cafe);
 await cafe.getByRole('heading', { name: 'Cafe', exact: true }).waitFor({ timeout: 25_000 });
 const cafeRows = await cafe.getByRole('button', { name: /^More options for/ }).count();
-const cafeBadge = await cafe.getByText(/\d+ of \d+ play free/).count();
+const cafeBadge = await cafe.getByText(/All \d+ play here/).count();
 check('shared playlist link lists the whole import', cafeRows === 98 && cafeBadge === 1, `${cafeRows} tracks`);
 await cafe.close();
 

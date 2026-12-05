@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2, Download, LogOut, ShieldCheck, Trash2, Upload } from 'lucide-react';
+import { CheckCircle2, Download, LogOut, ShieldCheck, Smartphone, Trash2, Upload } from 'lucide-react';
 import { useApp } from '../store/app';
 import { usePlayer } from '../store/player';
+import { usePwa } from '../store/pwa';
 import { getSpotifyToken, clearSpotifyToken } from '../lib/spotify';
 import { fmtCount } from '../lib/format';
 import { Badge } from '../components/ui';
@@ -43,6 +44,9 @@ export function SettingsPage() {
   const [error, setError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const spotify = getSpotifyToken();
+  const canInstall = usePwa((state) => state.canInstall);
+  const installed = usePwa((state) => state.installed);
+  const install = usePwa((state) => state.install);
 
   const onAvatar = (file: File | undefined) => {
     if (!file) return;
@@ -86,6 +90,34 @@ export function SettingsPage() {
             : 'You are browsing as a guest. Create an account to add a profile and roll this library into it.'}
         </p>
       </header>
+
+      <Section
+        title="Install the app"
+        description="Full-screen playback, home-screen icon and the same library — no store needed."
+      >
+        {installed ? (
+          <p className="flex items-center gap-2 text-sm text-mint">
+            <CheckCircle2 className="h-4 w-4" /> Anniefy is installed on this device.
+          </p>
+        ) : canInstall ? (
+          <button
+            type="button"
+            onClick={() => void install()}
+            className="inline-flex items-center gap-2 rounded-full bg-chalk px-5 py-2 text-sm font-semibold text-ink"
+          >
+            <Smartphone className="h-4 w-4" /> Install Anniefy
+          </button>
+        ) : (
+          <p className="flex gap-2 text-xs leading-relaxed text-fog">
+            <Smartphone className="mt-0.5 h-4 w-4 shrink-0 text-violet" />
+            Open Anniefy in Chrome or Edge and choose <span className="text-chalk">Install app</span> from the browser
+            menu. On iPhone use Share → Add to Home Screen.
+          </p>
+        )}
+        <p className="mt-3 text-xs leading-relaxed text-fog">
+          The Android build ships as a signed APK, with the same account and library as the website.
+        </p>
+      </Section>
 
       {user ? (
         <Section title="Profile" description="Shown across your library and playlists.">

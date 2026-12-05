@@ -69,14 +69,18 @@ export function TrackRow({
           )}
         </button>
 
-        <Cover src={track.art} alt={track.title} className="h-11 w-11" rounded="rounded-lg" />
+        <Cover src={track.art} alt={track.title} className="h-10 w-10 sm:h-11 sm:w-11" rounded="rounded-lg" />
 
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <p className={cn('truncate text-sm font-medium', isCurrent ? 'text-mint' : 'text-chalk')}>
               {track.title}
             </p>
-            {!track.playable ? (
+            {track.preview ? (
+              <span className="shrink-0">
+                <Badge tone="mint">Preview</Badge>
+              </span>
+            ) : !track.playable ? (
               <span className="hidden shrink-0 sm:inline-flex">
                 <Badge>
                   <ExternalLink className="h-3 w-3" /> Spotify

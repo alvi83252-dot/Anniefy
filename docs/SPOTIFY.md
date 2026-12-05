@@ -3,7 +3,9 @@
 Anniefy can bring a Spotify playlist into your library. This is an **import**, not a
 streaming bridge: Spotify's Web API does not license third-party apps to stream its
 catalogue, and `preview_url` is no longer returned for most tracks. So Anniefy imports
-metadata and matches each song to a playable, artist-uploaded version on Audius.
+metadata and matches each song to a playable, artist-uploaded version on Audius. Songs
+with no full upload get an official 30-second preview from Apple's iTunes Search API, and
+anything left plays through Spotify's official embed player — nothing is left locked.
 
 ```
 Spotify playlist ──▶ titles, artists, artwork, links
@@ -11,7 +13,8 @@ Spotify playlist ──▶ titles, artists, artwork, links
                      match (title + artist)
                               ▼
         playable independent upload ──▶ in-app full playback
-        no honest match             ──▶ "Open in Spotify" link
+        no full upload, preview      ──▶ in-app 30-second playback
+        no preview                   ──▶ Spotify embed player
 ```
 
 The matcher lives in `src/lib/match.ts`. It requires **both** a strong title overlap and
@@ -72,8 +75,9 @@ The flow is implemented in `src/lib/spotify.ts` (`beginSpotifyLogin` /
 - Up to 2,000 tracks per playlist are read, 100 at a time.
 - Matching runs four lookups at a time with progress shown in the UI.
 - Re-importing the same playlist replaces the previous copy (the playlist id is stable).
-- A failed match is **not** an error: the track stays with its Spotify link and a
-  "Spotify" badge, and pressing it opens Spotify instead of pretending to stream.
+- A failed match is **not** an error: the track keeps its Spotify link and a "Spotify"
+  badge, and pressing it opens Spotify's official embed player inside Anniefy instead of
+  pretending to stream.
 - Private playlists require the token to belong to an account that can read them.
 
 ## What Anniefy will not do
@@ -84,13 +88,17 @@ The flow is implemented in `src/lib/spotify.ts` (`beginSpotifyLogin` /
 
 The bundled **Cafe** playlist (`src/data/cafe.json`, built with
 `npm run seed:cafe`) is an example of the import output: 98 tracks imported with the
-listener's permission, 34 of them matched to playable independent uploads.
+listener's permission, 34 of them matched to independent uploads that stream in full. 60 more
+carry an official 30-second preview from Apple's public iTunes Search API, and the remaining
+4 play in-app through Spotify's official embed player.
 
 ## Rebuilding the bundled import
 
 ```bash
 SPOTIFY_TOKEN=... node scripts/fetch-spotify-playlist.mjs   # export all tracks to JSON
 npm run seed:cafe                                          # match to playable uploads
+node scripts/add-previews.mjs --write                        # 30-second previews for the rest
+node scripts/add-previews.mjs --write                      # add official 30s previews
 ```
 
 `scripts/seed/` is git-ignored because it contains a personal listening export; only the

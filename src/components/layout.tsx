@@ -20,7 +20,10 @@ import { toPathId } from '../lib/ids';
 import { useApp } from '../store/app';
 import { Player } from './player';
 import { RightRail } from './rightRail';
+import { InstallBanner } from './installPrompt';
+import { SpotifyEmbedDock } from './spotifyEmbed';
 import { Cover } from './ui';
+import { hideNativeSplash } from '../lib/nativeShell';
 
 const NAV = [
   { to: '/', label: 'Home', icon: Home, end: true },
@@ -39,17 +42,13 @@ const SECONDARY = [
 export function Logo({ compact = false }: { compact?: boolean }) {
   return (
     <Link to="/" className="group flex items-center gap-2.5" aria-label="Anniefy home">
-      <span className="relative grid h-9 w-9 place-items-center overflow-hidden rounded-xl bg-gradient-to-br from-violet via-pink to-mint shadow-lg shadow-violet/30">
-        <span className="flex h-4 items-end gap-[2px]">
-          {[0.5, 1, 0.7, 0.9].map((height, index) => (
-            <span
-              key={index}
-              className="w-[3px] rounded-sm bg-ink"
-              style={{ height: `${height * 100}%` }}
-            />
-          ))}
-        </span>
-      </span>
+      <img
+        src={`${import.meta.env.BASE_URL}logo.png`}
+        alt="Anniefy logo"
+        width={36}
+        height={36}
+        className="h-9 w-9 rounded-xl shadow-lg shadow-violet/30"
+      />
       {compact ? null : (
         <span>
           <span className="block font-display text-lg font-bold leading-none tracking-tight">anniefy</span>
@@ -94,7 +93,7 @@ function Sidebar() {
   const createPlaylist = useApp((state) => state.createPlaylist);
 
   return (
-    <aside className="fixed inset-y-0 left-0 z-30 hidden w-[248px] flex-col border-r border-line/60 bg-ink-2/50 px-4 py-5 backdrop-blur lg:flex">
+    <aside className="fixed inset-y-0 left-0 z-30 hidden w-[248px] flex-col overflow-hidden border-r border-line/60 bg-ink-2/50 px-4 pb-[112px] pt-5 backdrop-blur lg:flex">
       <Logo />
       <SidebarSearch />
 
@@ -216,7 +215,7 @@ function NavItem({
 function MobileTop() {
   const user = useApp((state) => state.user);
   return (
-    <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line/60 bg-ink/85 px-4 py-3 backdrop-blur lg:hidden">
+    <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line/60 bg-ink/85 px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] backdrop-blur lg:hidden">
       <Logo compact />
       <div className="flex items-center gap-2">
         <Link
@@ -252,34 +251,36 @@ function MobileNav() {
   ];
 
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-50 grid grid-cols-5 border-t border-line bg-ink-2/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
-      {items.map((item) => (
-        <NavLink
-          key={item.to}
-          to={item.to}
-          end={item.end}
-          className={({ isActive }) =>
-            cn(
-              'flex h-16 flex-col items-center justify-center gap-1 text-[10px] transition',
-              isActive ? 'text-chalk' : 'text-fog',
-            )
-          }
+    <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-ink-2/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
+      <div className="mx-auto flex w-full max-w-xl">
+        {items.map((item) => (
+          <NavLink
+            key={item.to}
+            to={item.to}
+            end={item.end}
+            className={({ isActive }) =>
+              cn(
+                'flex h-16 flex-1 flex-col items-center justify-center gap-1 text-[10px] transition',
+                isActive ? 'text-chalk' : 'text-fog',
+              )
+            }
+          >
+            <item.icon className="h-5 w-5" />
+            {item.label}
+          </NavLink>
+        ))}
+        <button
+          type="button"
+          onClick={() => {
+            const id = useApp.getState().createPlaylist();
+            navigate(`/playlist/${toPathId(id)}`);
+          }}
+          className="flex h-16 flex-1 flex-col items-center justify-center gap-1 text-[10px] text-fog"
         >
-          <item.icon className="h-5 w-5" />
-          {item.label}
-        </NavLink>
-      ))}
-      <button
-        type="button"
-        onClick={() => {
-          const id = useApp.getState().createPlaylist();
-          navigate(`/playlist/${toPathId(id)}`);
-        }}
-        className="flex h-16 flex-col items-center justify-center gap-1 text-[10px] text-fog"
-      >
-        <Plus className="h-5 w-5" />
-        Create
-      </button>
+          <Plus className="h-5 w-5" />
+          Create
+        </button>
+      </div>
     </nav>
   );
 }
@@ -309,17 +310,25 @@ export function AppShell() {
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, [location.pathname]);
 
+  useEffect(() => {
+    hideNativeSplash();
+  }, []);
+
   return (
     <div className="min-h-dvh">
       <Sidebar />
       <MobileTop />
       <div className="lg:pl-[248px] xl:pr-[340px]">
-        <main className="mx-auto w-full max-w-[1440px] px-4 pb-[172px] pt-4 sm:px-6 lg:px-8 lg:pb-[140px] lg:pt-8">
-          <Outlet />
+        <main className="mx-auto w-full max-w-[1440px] px-4 pb-[calc(172px+env(safe-area-inset-bottom))] pt-4 sm:px-6 lg:px-8 lg:pb-[136px] lg:pt-8 2xl:max-w-[1560px]">
+          <div key={location.pathname} className="animate-fade">
+            <Outlet />
+          </div>
         </main>
       </div>
       <RightRail />
       <Player />
+      <InstallBanner />
+      <SpotifyEmbedDock />
       <MobileNav />
       <Toast />
     </div>

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ChevronDown,
@@ -268,10 +268,27 @@ export function Player() {
   const [expanded, setExpanded] = useState(false);
   const [queueOpen, setQueueOpen] = useState(false);
 
+  // Android hardware back: close the player or the queue before leaving the page.
+  useEffect(() => {
+    const onBack = (event: Event) => {
+      if (queueOpen) {
+        setQueueOpen(false);
+        event.preventDefault();
+        return;
+      }
+      if (expanded) {
+        setExpanded(false);
+        event.preventDefault();
+      }
+    };
+    window.addEventListener('anniefy:back', onBack);
+    return () => window.removeEventListener('anniefy:back', onBack);
+  }, [expanded, queueOpen]);
+
   return (
     <>
       {error ? (
-        <div className="fixed inset-x-0 bottom-[136px] z-[60] px-3 lg:bottom-[104px]">
+        <div className="fixed inset-x-0 bottom-[calc(136px+env(safe-area-inset-bottom))] z-[60] px-3 lg:bottom-[calc(104px+env(safe-area-inset-bottom))]">
           <div className="mx-auto flex max-w-xl items-center gap-3 rounded-2xl border border-pink/30 bg-[#1b1016] px-4 py-2.5 text-sm text-pink shadow-xl">
             <span className="flex-1">{error}</span>
             <button type="button" onClick={dismissError} aria-label="Dismiss" className="text-pink/70 hover:text-pink">
@@ -283,8 +300,8 @@ export function Player() {
 
       {/* Mobile mini player, sits above the bottom navigation */}
       {current ? (
-        <div className="fixed inset-x-0 bottom-16 z-40 lg:hidden">
-          <div className="safe-bottom border-t border-line bg-ink-2/95 backdrop-blur">
+        <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-40 lg:hidden">
+          <div className="border-t border-line bg-ink-2/95 backdrop-blur">
             <div className="absolute inset-x-0 top-0 h-[2px] bg-line">
               <div
                 className="h-full bg-gradient-to-r from-violet to-mint transition-[width]"
@@ -372,7 +389,7 @@ export function Player() {
 
       {/* Full-screen mobile player */}
       {expanded && current ? (
-        <div className="fixed inset-0 z-[80] flex flex-col bg-gradient-to-b from-[#171325] via-ink-2 to-ink px-5 pb-8 pt-4 lg:hidden">
+        <div className="fixed inset-0 z-[80] flex flex-col overflow-y-auto overscroll-contain bg-gradient-to-b from-[#171325] via-ink-2 to-ink px-5 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-[calc(1rem+env(safe-area-inset-top))] lg:hidden">
           <div className="flex items-center justify-between">
             <button
               type="button"
@@ -387,7 +404,12 @@ export function Player() {
           </div>
 
           <div className="mt-6 flex-1">
-            <Cover src={current.art} alt={current.title} className="aspect-square w-full shadow-2xl shadow-black/60" rounded="rounded-3xl" />
+            <Cover
+              src={current.art}
+              alt={current.title}
+              className="mx-auto aspect-square w-full max-w-[min(100%,44dvh)] shadow-2xl shadow-black/60"
+              rounded="rounded-3xl"
+            />
             <div className="mt-6 flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="truncate font-display text-2xl font-semibold">{current.title}</p>
@@ -440,7 +462,7 @@ export function Player() {
             if (event.target === event.currentTarget) setQueueOpen(false);
           }}
         >
-          <div className="animate-rise max-h-[80dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-line bg-surface p-4 sm:rounded-3xl">
+          <div className="animate-rise max-h-[85dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-3xl border border-line bg-surface p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:rounded-3xl sm:pb-4">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="font-display text-lg font-semibold">Queue</h2>
               <button

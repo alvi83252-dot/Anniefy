@@ -1,4 +1,5 @@
 import type { RepeatMode, Track } from '../types';
+import { nativePlayback, toNativeTrack, type NativeState } from './nativePlayback';
 
 export interface PlayerSnapshot {
   queue: Track[];
@@ -50,6 +51,7 @@ class AudioEngine {
   /** A restored queue stays silent until the listener presses play. */
   private restorePending = false;
   private restorePositionMs = 0;
+  private unsubscribeNative: (() => void) | null = null;
 
   private state: PlayerSnapshot = {
     queue: [],
@@ -94,6 +96,16 @@ class AudioEngine {
     this.audio.addEventListener('timeupdate', () => this.schedulePersist());
 
     this.restore();
+
+    // On Android the Media3 service is the source of truth for playback.
+    if (nativePlayback.available) {
+      this.unsubscribeNative = nativePlayback.subscribe((state) => this.applyNativeState(state));
+    }
+  }
+
+  destroy(): void {
+    this.unsubscribeNative?.();
+    this.unsubscribeNative = null;
   }
 
   snapshot(): PlayerSnapshot {
@@ -176,6 +188,8 @@ class AudioEngine {
   }
 
   private syncMediaSession(): void {
+    // Android owns the media session (lock screen + notification) through Media3.
+    if (nativePlayback.available) return;
     if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
     if (typeof MediaMetadata === 'undefined') return;
     const session = navigator.mediaSession;
@@ -247,6 +261,11 @@ class AudioEngine {
       buffering: Boolean(this.state.playing),
     });
     if (!current?.audioUrl) return;
+    if (nativePlayback.available) {
+      this.pushNativeQueue(true, 0);
+      this.persist();
+      return;
+    }
     this.audio.src = current.audioUrl;
     this.audio.currentTime = 0;
     void this.audio.play().catch(() => {
@@ -258,6 +277,23 @@ class AudioEngine {
 
   play(): void {
     const current = this.state.current;
+    if (nativePlayback.available) {
+      if (!current) {
+        if (this.state.queue.length > 0) {
+          this.start(this.state.queue, Math.max(0, this.state.index), this.state.context);
+        }
+        return;
+      }
+      if (this.restorePending) {
+        // The restored queue was never handed to the service: send it now, at
+        // the saved position, so playback resumes where the listener left off.
+        this.restorePending = false;
+        this.pushNativeQueue(true, this.restorePositionMs);
+        return;
+      }
+      void nativePlayback.play();
+      return;
+    }
     if (!current) {
       if (this.state.queue.length > 0) {
         this.start(this.state.queue, Math.max(0, this.state.index), this.state.context);
@@ -278,7 +314,8 @@ class AudioEngine {
   }
 
   pause(): void {
-    this.audio.pause();
+    if (nativePlayback.available) void nativePlayback.pause();
+    else this.audio.pause();
     this.persist();
   }
 
@@ -290,6 +327,15 @@ class AudioEngine {
   next(auto = false): void {
     const { queue, index, repeat } = this.state;
     if (queue.length === 0) return;
+    if (nativePlayback.available) {
+      if (auto && repeat === 'one') {
+        this.seek(0);
+        void nativePlayback.play();
+        return;
+      }
+      void nativePlayback.next();
+      return;
+    }
     if (auto && repeat === 'one') {
       this.audio.currentTime = 0;
       void this.audio.play().catch(() => undefined);
@@ -309,6 +355,11 @@ class AudioEngine {
   }
 
   prev(): void {
+    if (nativePlayback.available) {
+      if (this.state.progressMs > 3000 || this.state.index === 0) this.seek(0);
+      else void nativePlayback.previous();
+      return;
+    }
     if (this.audio.currentTime > 3 || this.state.index === 0) {
       this.seek(0);
       return;
@@ -319,13 +370,16 @@ class AudioEngine {
   seek(ms: number): void {
     if (!Number.isFinite(ms)) return;
     const seconds = Math.max(0, ms / 1000);
-    if (this.audio.readyState >= 1) this.audio.currentTime = seconds;
+    if (nativePlayback.available) {
+      void nativePlayback.seek(seconds * 1000);
+    } else if (this.audio.readyState >= 1) this.audio.currentTime = seconds;
     else this.pendingSeek = seconds;
     this.emit({ progressMs: seconds * 1000 });
   }
 
   setVolume(volume: number): void {
     const clamped = Math.min(1, Math.max(0, volume));
+    if (nativePlayback.available) void nativePlayback.setVolume(clamped);
     this.audio.volume = clamped;
     this.state.volume = clamped;
     this.emit({ volume: clamped });
@@ -334,6 +388,13 @@ class AudioEngine {
 
   toggleShuffle(): void {
     const shuffle = !this.state.shuffle;
+    if (nativePlayback.available) {
+      // Media3 keeps its own shuffled order; the queue order stays stable.
+      this.emit({ shuffle });
+      void nativePlayback.setShuffle(shuffle);
+      this.persist();
+      return;
+    }
     if (this.state.current) {
       this.baseQueue = this.state.queue.length ? this.state.queue : this.baseQueue;
       const current = this.state.current;
@@ -353,6 +414,7 @@ class AudioEngine {
   cycleRepeat(): void {
     const repeat: RepeatMode = this.state.repeat === 'off' ? 'all' : this.state.repeat === 'all' ? 'one' : 'off';
     this.emit({ repeat });
+    if (nativePlayback.available) void nativePlayback.setRepeat(repeat);
     this.persist();
   }
 
@@ -368,6 +430,7 @@ class AudioEngine {
     }
     queue.splice(this.state.index + 1, 0, track);
     this.emit({ queue, error: null });
+    if (nativePlayback.available) this.pushNativeQueue(this.state.playing, this.state.progressMs);
     this.persist();
   }
 
@@ -380,10 +443,12 @@ class AudioEngine {
     if (index <= this.state.index) return;
     queue.splice(index, 1);
     this.emit({ queue });
+    if (nativePlayback.available) this.pushNativeQueue(this.state.playing, this.state.progressMs);
     this.persist();
   }
 
   clearQueue(): void {
+    if (nativePlayback.available) void nativePlayback.stop();
     this.audio.pause();
     this.audio.removeAttribute('src');
     this.emit({
@@ -400,6 +465,39 @@ class AudioEngine {
 
   dismissError(): void {
     this.emit({ error: null });
+  }
+
+  /** Re-reads native playback state after the app returns to the foreground. */
+  refresh(): void {
+    if (!nativePlayback.available) return;
+    void nativePlayback.sync();
+  }
+
+  private pushNativeQueue(autoplay: boolean, positionMs: number): void {
+    void nativePlayback.setQueue({
+      tracks: this.state.queue.map(toNativeTrack),
+      index: Math.max(0, this.state.index),
+      positionMs: Math.max(0, positionMs),
+      autoplay,
+      volume: this.state.volume,
+      shuffle: this.state.shuffle,
+      repeat: this.state.repeat,
+    });
+  }
+
+  private applyNativeState(state: NativeState): void {
+    const patch: Partial<PlayerSnapshot> = {
+      playing: state.playing,
+      buffering: state.buffering,
+      progressMs: state.positionMs,
+      durationMs: state.durationMs || this.state.current?.durationMs || 0,
+      error: state.error ?? null,
+    };
+    if (state.index >= 0 && state.index < this.state.queue.length && state.index !== this.state.index) {
+      patch.index = state.index;
+      patch.current = this.state.queue[state.index] ?? this.state.current;
+    }
+    this.emit(patch);
   }
 }
 

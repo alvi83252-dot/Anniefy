@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, Import, Sparkles } from 'lucide-react';
 import { SEED, homeFeed, type HomeFeed } from '../lib/catalog';
 import { buildSections } from '../lib/recommend';
-import { CAFE, CAFE_MATCHED, CAFE_TOTAL, allTracks, curatedPlaylists } from '../lib/system';
+import { CAFE, CAFE_FULL, CAFE_PLAYABLE, CAFE_PREVIEWS, CAFE_TOTAL, allTracks, curatedPlaylists } from '../lib/system';
 import { greeting } from '../lib/format';
 import { toPathId } from '../lib/ids';
 import { useApp } from '../store/app';
@@ -69,8 +69,9 @@ export function HomePage() {
               Cafe is on repeat.
             </h1>
             <p className="mt-3 max-w-xl text-sm leading-relaxed text-fog">
-              All {CAFE_TOTAL} tracks from your playlist live in Anniefy. {CAFE_MATCHED} of them
-              stream here from independent uploads — the rest open in Spotify with a single tap.
+              All {CAFE_TOTAL} tracks from your playlist play in Anniefy. {CAFE_FULL} stream in full from
+              independent uploads, {CAFE_PREVIEWS} play official 30-second previews, and the last{' '}
+              {CAFE_TOTAL - CAFE_PLAYABLE} play here through Spotify's player — nothing is silent.
             </p>
             <div className="mt-5 flex flex-wrap items-center gap-3">
               <button
@@ -79,7 +80,7 @@ export function HomePage() {
                 disabled={cafePlayable.length === 0}
                 className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-violet via-pink to-mint px-5 py-2.5 text-sm font-semibold text-ink shadow-lg shadow-violet/25 transition hover:scale-[1.02] disabled:opacity-50"
               >
-                Play {cafePlayable.length} free tracks
+                Play all {CAFE_PLAYABLE} tracks
               </button>
               <Link
                 to={`/playlist/${toPathId(CAFE.id)}`}

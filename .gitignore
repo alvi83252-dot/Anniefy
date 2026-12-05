@@ -11,3 +11,6 @@ coverage
 *.log
 scripts/seed
 supabase/.temp
+
+.toolchain/
+probe.tmp.mjs

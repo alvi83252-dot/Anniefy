@@ -46,6 +46,8 @@ export function PlaylistPage() {
   }
 
   const playable = playlist.tracks.filter((track) => track.playable);
+  const full = playlist.tracks.filter((track) => track.playable && !track.preview).length;
+  const previews = playlist.tracks.filter((track) => track.preview).length;
   const totalMs = playlist.tracks.reduce((sum, track) => sum + track.durationMs, 0);
   const editable = playlist.kind === 'user';
 
@@ -79,7 +81,7 @@ export function PlaylistPage() {
             </Badge>
             <Badge>{playlist.isPublic ? 'Public' : 'Private'}</Badge>
             {playlist.kind === 'imported' ? (
-              <Badge>{playable.length} of {playlist.tracks.length} play free</Badge>
+              <Badge tone="mint">All {playlist.tracks.length} play here</Badge>
             ) : null}
           </div>
           <h1 className="mt-3 font-display text-3xl font-extrabold leading-tight tracking-tight sm:text-5xl">
@@ -95,14 +97,14 @@ export function PlaylistPage() {
           <div className="mt-5 flex flex-wrap items-center gap-3">
             <PlayButton
               size="lg"
-              onClick={() => playTracks(playlist.tracks, 0, playlist.name)}
+              onClick={() => playTracks(playable.length > 0 ? playable : playlist.tracks, 0, playlist.name)}
               label={`Play ${playlist.name}`}
             />
             <button
               type="button"
               onClick={() => {
                 if (!shuffle) toggleShuffle();
-                playTracks(playlist.tracks, 0, playlist.name);
+                playTracks(playable.length > 0 ? playable : playlist.tracks, 0, playlist.name);
               }}
               className="grid h-11 w-11 place-items-center rounded-full border border-line text-fog transition hover:border-mint/40 hover:text-mint"
               aria-label="Shuffle play"
@@ -154,8 +156,9 @@ export function PlaylistPage() {
 
           {playlist.kind === 'imported' ? (
             <p className="mt-4 max-w-2xl rounded-xl border border-line bg-surface/70 px-3 py-2 text-[11px] leading-relaxed text-fog">
-              Imported metadata from Spotify. Tracks with a matching independent upload play here in full; the others
-              open on Spotify instead. Anniefy does not re-host or stream Spotify's audio.
+              Imported metadata from Spotify. {full} tracks stream in full from independent uploads, {previews}{' '}
+              play official 30-second previews, and the other {playlist.tracks.length - playable.length} play here
+              through Spotify's official player. Anniefy never re-hosts or streams Spotify's audio itself.
             </p>
           ) : null}
           {playlist.kind === 'audius' ? (

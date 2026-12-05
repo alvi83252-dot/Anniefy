@@ -9,7 +9,7 @@ subscription.
 >
 > **What it is not:** a Spotify ripper. Spotify's API does not license third-party
 > streaming, so Anniefy imports playlist *metadata* and matches each song to a legally
-> playable independent upload. Everything else opens on Spotify.
+> playable independent upload, an official 30-second preview, or Spotify's own embed player.
 
 ---
 
@@ -40,8 +40,9 @@ The deployed build is the `dist/` output of `npm run build:pages`; see
   and playlists, artist pages with top tracks and releases, album/release pages.
 - Bundled snapshot (`src/data/catalog.json`, 320 tracks / 28 artists / 8 playlists) so the
   home feed is instant and still works if the API is unreachable.
-- Your imported Spotify playlist **Cafe** (`src/data/cafe.json`, 98 tracks, 34 matched to
-  playable uploads).
+- Your imported Spotify playlist **Cafe** (`src/data/cafe.json`, 98 tracks). All 98 play:
+  34 stream in full from matched independent uploads, 60 play official 30-second previews,
+  and the remaining 4 play in-app through Spotify's official embed player.
 
 **Library**
 
@@ -216,14 +217,19 @@ See [docs/SPOTIFY.md](docs/SPOTIFY.md). Short version:
    PKCE when `VITE_SPOTIFY_CLIENT_ID` and a matching redirect URI are configured.
 2. Paste any playlist link. All tracks are read (up to 2,000) and matched to playable
    independent uploads with a conservative title + artist matcher.
-3. Matched tracks play in full; unmatched tracks keep their Spotify link and open there.
+3. Matched tracks play in full; songs without an upload play an official 30-second
+   preview, and anything left plays in-app through Spotify's official embed player.
 
 ## Music sources, licensing and credits
 
 - **Audius** (<https://audius.co>) — playable full tracks, uploaded and licensed by each
   artist. Every row links to the original upload; attribution is shown.
 - **Spotify** (<https://spotify.com>) — playlist metadata only, with the listener's
-  authorisation. No audio is downloaded, proxied, cached or re-hosted.
+  authorisation; songs without any other source play through Spotify's own embed player.
+  No audio is downloaded, proxied, cached or re-hosted.
+- **Apple iTunes Search API** (<https://performance-partners.apple.com/search-api>) —
+  official 30-second previews for imported songs that have no full independent upload.
+  The preview is streamed from Apple and clearly labelled in the app.
 - **Artist submissions** — reviewed by an administrator with a licence record before
   publishing; admins link to audio hosted elsewhere rather than re-hosting it.
 
@@ -233,8 +239,10 @@ are a rights holder and want something removed, use the submission page to get i
 
 ## Known limitations
 
-- Spotify audio cannot be streamed by third-party apps, so imported tracks only play when
-  an independent upload matches. The bundled Cafe import has 34 of 98 matches.
+- Spotify audio cannot be streamed by third-party apps, so Anniefy never touches it. In the
+  bundled Cafe import, 34 of 98 tracks match an independent upload and stream in full, 60
+  play official 30-second previews (Apple's public iTunes Search API), and the last 4 play
+  inside Anniefy through Spotify's official embed player.
 - The bundled catalogue is a snapshot; live results need network access.
 - Accounts are per-browser. Clearing site data removes them (export first from Settings).
 - Admin uploads use direct audio URLs — no file storage bucket is wired in this build.
