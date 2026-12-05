@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#07070a" />
+    <title>Offline — Anniefy</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --ink: #07070a;
+        --chalk: #f4f4f7;
+        --fog: #9d9daa;
+        --violet: #a78bfa;
+        --mint: #5eead4;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background:
+          radial-gradient(900px 420px at 12% -10%, rgba(167, 139, 250, 0.18), transparent 60%),
+          radial-gradient(760px 400px at 92% -4%, rgba(94, 234, 212, 0.1), transparent 55%),
+          var(--ink);
+        color: var(--chalk);
+        font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+        text-align: center;
+      }
+      main { max-width: 420px; }
+      img { width: 88px; height: 88px; border-radius: 24px; box-shadow: 0 18px 40px rgba(167, 139, 250, 0.25); }
+      h1 { margin: 24px 0 8px; font-size: 24px; letter-spacing: -0.02em; }
+      p { margin: 0; color: var(--fog); font-size: 15px; line-height: 1.6; }
+      button {
+        margin-top: 24px;
+        padding: 12px 26px;
+        border: 0;
+        border-radius: 999px;
+        background: var(--chalk);
+        color: #07070a;
+        font-size: 15px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button:active { transform: scale(0.98); }
+      .hint { margin-top: 18px; font-size: 12px; color: rgba(157, 157, 170, 0.75); }
+      .dot { color: var(--mint); }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img src="./icons/icon-192.png" alt="Anniefy" width="88" height="88" />
+      <h1>You're offline</h1>
+      <p>
+        Anniefy needs a connection to stream music. Your library and playlists are safe on this
+        device, and everything resumes as soon as you're back online.
+      </p>
+      <button type="button" onclick="location.reload()">Try again</button>
+      <p class="hint"><span class="dot">●</span> music, unfenced</p>
+    </main>
+  </body>
+</html>
