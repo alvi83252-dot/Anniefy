@@ -58,10 +58,15 @@
     scrollbar-color: #33333f transparent;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
+    /* `clip` (not `hidden`) keeps `position: sticky` working while removing
+       sideways bounce on phones. */
+    overflow-x: clip;
   }
 
   body {
     @apply bg-ink font-sans text-chalk antialiased;
+    overflow-x: clip;
+    overscroll-behavior-y: none;
     background-image:
       radial-gradient(1100px 520px at 12% -12%, rgba(167, 139, 250, 0.16), transparent 60%),
       radial-gradient(900px 480px at 92% -6%, rgba(94, 234, 212, 0.1), transparent 55%);

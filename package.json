@@ -12,7 +12,15 @@
     "test": "vitest run",
     "smoke": "node scripts/smoke.mjs",
     "seed:catalog": "node scripts/build-catalog.mjs",
-    "seed:cafe": "node scripts/build-cafe.mjs"
+    "seed:cafe": "node scripts/build-cafe.mjs",
+    "assets": "node scripts/build-icons.mjs",
+    "assets:android": "capacitor-assets generate --android",
+    "assets:screenshots": "npm run build && node scripts/build-play-screenshots.mjs",
+    "android:sync": "npm run build && cap sync android",
+    "android:open": "cap open android",
+    "android:debug": "npm run build && cap sync android && cd android && ./gradlew assembleDebug",
+    "android:apk": "npm run build && cap sync android && cd android && ./gradlew assembleRelease",
+    "android:aab": "npm run build && cap sync android && cd android && ./gradlew bundleRelease"
   },
   "engines": {
     "node": ">=20"
@@ -30,6 +38,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
     "@capacitor/cli": "^8.6.3",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.11",

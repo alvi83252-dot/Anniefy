@@ -75,7 +75,7 @@ const featurePage = `<!doctype html><html><head><meta charset="utf-8"><style>
     <p>Free independent music. Full tracks, unlimited playlists, no subscription.</p>
     <div class="bars"><i style="height:30%"></i><i style="height:70%"></i><i style="height:100%"></i><i style="height:52%"></i><i style="height:84%"></i><i style="height:38%"></i></div>
   </div>
-  <div class="foot">Anniefy · anniefy.com</div>
+  <div class="foot">Free independent music</div>
 </div></body></html>`;
 
 const splashPage = (size) => `<!doctype html><html><head><meta charset="utf-8"><style>

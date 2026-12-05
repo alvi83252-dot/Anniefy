@@ -1,0 +1,193 @@
+# Anniefy on Android
+
+Anniefy is one codebase: the React app in `src/` is the website, the PWA and the
+Android UI. Capacitor wraps the built `dist/` in a native shell, and a Media3
+service owns playback on the device so music keeps playing when the WebView is
+backgrounded or the screen is off.
+
+```
+React UI (src/) ──► src/lib/audio.ts ──► src/lib/nativePlayback.ts
+                                             │ Capacitor plugin (JS bridge)
+                                             ▼
+                        android/.../NativePlaybackPlugin.java
+                                             ▼
+                        android/.../PlaybackService.java
+                        ExoPlayer + MediaSession
+                                             ▼
+                     Notification · lock screen · Bluetooth · headphones
+```
+
+- **App id:** `com.anniefy.music` (change it in `capacitor.config.ts`,
+  `android/app/build.gradle` and the Java package before your first upload — it
+  can never change after publishing).
+- **Web assets:** bundled into the APK from `dist/`. The app talks to the same
+  APIs as the site (Audius catalogue, artwork CDNs); there is no separate demo
+  backend.
+- **Web player:** untouched. Every native call is behind
+  `nativePlayback.available`, which is false in a browser.
+
+## Prerequisites
+
+| Tool | Version |
+| --- | --- |
+| Node | 24+ |
+| JDK | 21 (Capacitor 8 / AGP 8.13) |
+| Android SDK | platform 36, build-tools 36.0.0 |
+| Android Studio | Otter 2025.2.1+ (optional, for device runs and the SDK manager) |
+
+Command-line only (no Android Studio) works: point `ANDROID_HOME` at an SDK that
+contains `platforms/android-36` and `build-tools/36.0.0`.
+
+```bash
+export JAVA_HOME=/path/to/jdk-21
+export ANDROID_HOME=/path/to/android-sdk
+```
+
+## Build
+
+```bash
+npm install
+npm run assets            # regenerate PWA icons, splash and Play artwork
+npm run assets:android    # regenerate launcher icons + splash densities
+npm run android:sync      # vite build + cap sync android
+npm run android:debug     # debug APK  → android/app/build/outputs/apk/debug/
+npm run android:apk       # release APK → android/app/build/outputs/apk/release/
+npm run android:aab       # release AAB → android/app/build/outputs/bundle/release/
+```
+
+`npm run android:open` opens the project in Android Studio. To install on a
+connected device: `adb install -r android/app/build/outputs/apk/release/app-release.apk`.
+
+After changing only web code, `npm run android:sync` is enough (no Gradle
+clean needed).
+
+### Built artifacts
+
+`release/anniefy-1.0.0.apk` (9.8 MB) and `release/anniefy-1.0.0.aab` (9.5 MB)
+were built here from this source and signed with the local upload key:
+
+```
+package: com.anniefy.music  versionCode: 1  versionName: 1.0.0
+minSdk 24  targetSdk 36
+apksigner: Signer #1 CN=Anniefy, O=Anniefy, C=US
+```
+
+They compile and package cleanly, but they were **not** launched on a device or
+emulator in this environment — run the checklist below before distributing.
+See `release/README.md` for install instructions and checksums.
+
+## Signing
+
+Release builds read `android/keystore.properties`, which is **git-ignored**.
+Without it, Gradle builds an unsigned release (or you use the debug build).
+
+```bash
+mkdir -p android/keystore
+keytool -genkeypair -v \
+  -keystore android/keystore/anniefy-release.jks \
+  -alias anniefy \
+  -keyalg RSA -keysize 4096 -validity 10000
+```
+
+`android/keystore.properties`:
+
+```properties
+storeFile=keystore/anniefy-release.jks
+storePassword=…      # generated locally, never committed
+keyAlias=anniefy
+keyPassword=…
+```
+
+Rules:
+
+- Never commit the `.jks` or `keystore.properties` (`*.jks`, `*.keystore`,
+  `android/keystore*` are in `.gitignore`).
+- Back the keystore up twice, offline. Losing it means you cannot ship an update
+  to the same listing. With **Play App Signing** enabled, Google holds the
+  upload/app signing keys and a lost upload key can be reset — enable it.
+- The password is not recoverable. Store it in a password manager.
+- Do not put signing passwords in `VITE_` variables, CI logs or issue trackers.
+
+## Native playback behaviour
+
+`PlaybackService` is a `MediaSessionService`:
+
+- **Background playback** — the service is a foreground service with
+  `foregroundServiceType="mediaPlayback"`; audio continues while the app is
+  backgrounded or killed from Recents while playing.
+- **Notification + lock screen** — Media3 derives both from the `MediaSession`:
+  title, artist, album art, play/pause, previous/next, seek.
+- **Audio focus** — ExoPlayer handles audio focus (`setAudioAttributes(..., true)`);
+  calls, alarms and other apps duck or pause it.
+- **Headphone disconnect** — `setHandleAudioBecomingNoisy(true)` pauses playback.
+- **Audio session** — `MediaSession` + `MediaButtonReceiver` handle headset and
+  Bluetooth buttons.
+- **Recovery** — queue and index are persisted in `localStorage`; on launch the
+  JS engine hands the queue back to the service. Errors surface in the UI and
+  playback moves to the next track.
+- **Notifications on Android 13+** need `POST_NOTIFICATIONS`, requested once at
+  first launch. Declining does not stop playback, but the notification is hidden.
+
+Permissions requested: `INTERNET`, `ACCESS_NETWORK_STATE`, `WAKE_LOCK`,
+`FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `POST_NOTIFICATIONS`.
+No storage, contacts, location or microphone access.
+
+## Testing
+
+Automated checks in this repository cover the web app (`npm test`, `npm run
+smoke`). The Android checklist below needs a device or emulator; run
+`npx cap run android` or `adb install` first.
+
+| # | Test | Expected |
+| --- | --- | --- |
+| 1 | Cold launch | Branded splash → home feed, no white flash, no stuck splash |
+| 2 | Sign up | Account created, library empty, session persists |
+| 3 | Sign in / sign out | Session survives app restart; sign out clears only the session |
+| 4 | Search | Debounced results, recent searches saved |
+| 5 | Album / artist / playlist | Artwork, track lists, back navigation works |
+| 6 | Create playlist, add songs | Appears in Library and the sidebar |
+| 7 | Like a song | Liked Songs updates immediately |
+| 8 | Play a track | Audio starts, mini-player shows progress |
+| 9 | Navigate between screens | Audio keeps playing, mini-player persists |
+| 10 | Press Home / lock screen | Playback continues, notification appears |
+| 11 | Notification controls | Play, pause, next, previous all work |
+| 12 | Lock-screen controls | Same, plus artwork and title/artist |
+| 13 | Headphone unplug (Bluetooth off) | Playback pauses |
+| 14 | Incoming call | Audio pauses/ducks and resumes after |
+| 15 | Hardware back | Closes player/queue first, then navigates, then minimises |
+| 16 | Airplane mode | Offline message; library and UI still usable |
+| 17 | Reconnect | Playback and discovery resume without restart |
+| 18 | Kill and reopen while playing | Playback continues; UI re-syncs queue and position |
+| 19 | Rotate / small screen | Portrait locked, no horizontal scrolling |
+| 20 | Deep link / shortcut | Opens the right screen |
+
+Emulator note: use a Google APIs system image with network access; audio output
+and lock-screen media controls are visible on the emulator's lock screen.
+
+## Future iPhone build
+
+No iOS project exists, and none was added. The architecture is already
+Capacitor-shaped so it can be added later without touching the website:
+
+- `capacitor.config.ts` is shared; `npx cap add ios` would create `ios/`.
+- Every native call is behind `nativePlayback.available` / `isNativeApp()`, so a
+  platform without the plugin falls back to the HTML5 engine.
+- The UI, navigation, mini-player and full-screen player are platform-agnostic
+  React; only the shell (status bar, splash, back button) is Android-specific.
+- For iOS playback, either keep the HTML5 engine with the `audio` background
+  mode (`UIBackgroundModes`) plus the Media Session API, or write the same
+  plugin shape around `AVPlayer`/`MPNowPlayingInfoCenter` — the JS contract in
+  `src/lib/nativePlayback.ts` does not need to change.
+
+## Troubleshooting
+
+- **`SDK location not found`** — set `ANDROID_HOME` or add `sdk.dir` to
+  `android/local.properties` (git-ignored).
+- **`invalid source release: 21`** — Gradle is running on JDK 17; set
+  `JAVA_HOME` to JDK 21.
+- **No notification** — grant notification permission on Android 13+ and check
+  that battery optimisation is not restricting the app.
+- **Playback stops when the app is swiped away** — expected only when paused;
+  while playing the foreground service keeps the session alive.
+- **White screen after update** — run `npm run android:sync` so the WebView
+  bundle matches the native code, then reinstall.

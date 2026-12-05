@@ -14,3 +14,14 @@ supabase/.temp
 
 .toolchain/
 probe.tmp.mjs
+
+# Android build output and signing material — never commit keys
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/capacitor-cordova-android-plugins/build/
+android/keystore.properties
+android/keystore/
+*.jks
+*.keystore

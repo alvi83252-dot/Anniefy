@@ -85,6 +85,8 @@ The deployed build is the `dist/` output of `npm run build:pages`; see
 | Accounts | Local-first (PBKDF2-SHA256, 150k iterations) with an optional Supabase schema |
 | Import | Spotify Web API (metadata only, PKCE or pasted token) |
 | Hosting | GitHub Pages (static, free) |
+| PWA | Web app manifest + shell-only service worker (`public/sw.js`) |
+| Android | Capacitor 8, Media3/ExoPlayer `MediaSessionService`, Play Store AAB |
 
 ## Project layout
 
@@ -106,8 +108,12 @@ src/
   store/          app store (accounts, libraries, admin) + player binding
   data/           bundled catalogue and the imported Cafe playlist
   types.ts        shared domain types
-scripts/          catalogue + playlist builders, GitHub Pages build
-docs/             Spotify import and Supabase guides
+public/           manifest, service worker, offline page, icons, privacy policy
+android/          Capacitor Android project (Java + Media3 playback service)
+resources/        icon/splash sources for @capacitor/assets
+play-assets/      store icon, feature graphic and phone screenshots
+scripts/          catalogue + playlist builders, brand assets, screenshots, builds
+docs/             Android, Play Store, privacy, Spotify import and Supabase guides
 supabase/         optional cloud schema and RLS migration
 tests/            matcher, recommender and persistence tests
 ```
@@ -119,6 +125,51 @@ React subscribes through `src/store/player.ts`, so route changes never touch the
 node. Queue order is the playback order; toggling shuffle rebuilds it around the current
 track, and turning shuffle off restores the original order at the same track.
 
+On Android the same engine delegates to the native Media3 service instead: the queue is
+handed to ExoPlayer, which keeps the MediaSession (notification + lock screen), audio
+focus and noisy-headphone handling. The WebView only mirrors the state it reports.
+
+## Installable PWA
+
+The site ships a web app manifest, maskable icons, an install prompt and a service
+worker that caches **the app shell only**. Audio streams, cross-origin requests,
+authenticated responses and anything with a `Range` header are never cached, so
+protected music and user data stay out of the browser cache. Navigations are
+network-first, with the cached shell and then `offline.html` as fallbacks.
+
+- Manifest: `public/manifest.json`
+- Service worker: `public/sw.js` (registered only in production builds, never inside
+the Android app)
+- Install UI: banner (`src/components/installPrompt.tsx`) and Settings → Install the app
+- Offline page: `public/offline.html`
+- Icons/splash: `npm run assets`
+
+Install from Chrome/Edge with the address-bar install button, or Safari → Share →
+Add to Home Screen.
+
+## Android app
+
+One codebase: `npm run android:sync` builds the site and packages it into the native
+shell. See **[docs/ANDROID.md](docs/ANDROID.md)** for the architecture, JDK/SDK
+requirements, signing and the device test checklist, and
+**[docs/PLAY_STORE.md](docs/PLAY_STORE.md)** for the listing copy, data-safety answers
+and submission steps.
+
+```bash
+npm run android:debug    # debug APK
+npm run android:apk      # signed release APK (direct install)
+npm run android:aab      # Play Store bundle
+```
+
+Prebuilt, signed artifacts live in [`release/`](release/README.md):
+`anniefy-1.0.0.apk` for direct installation and `anniefy-1.0.0.aab` for Play.
+The app is not published on Google Play.
+
+Release signing reads `android/keystore.properties`, which is git-ignored along with
+the keystore itself. Nothing is published to Google Play: that requires the developer
+account, testing and Google's review. The privacy policy is served at
+`/privacy.html` and also exists as [docs/PRIVACY.md](docs/PRIVACY.md).
+
 ## Local development
 
 Requires Node 20+ (developed on Node 24).
@@ -129,6 +180,7 @@ npm run dev        # http://localhost:5173
 npm test           # matcher, recommender, persistence
 npm run build      # type-check + production build
 npm run preview    # serve dist/
+npm run assets     # regenerate PWA icons, splash and Play artwork
 ```
 
 Optional refreshes of the bundled catalogue (network access required):
@@ -255,4 +307,5 @@ are a rights holder and want something removed, use the submission page to get i
 - Wire the Supabase adapter for cross-device libraries.
 - Add Internet Archive and Jamendo providers behind the existing catalogue interface.
 - Add queue reordering by drag, and playlist collaborative editing.
-- Add offline caching of artwork and the last queue with a service worker.
+- Ship an iOS build from the same Capacitor project (no iOS target exists yet).
+- Cache artwork for offline browsing without touching audio or user data.
