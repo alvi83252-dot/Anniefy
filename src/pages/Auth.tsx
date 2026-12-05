@@ -1,0 +1,128 @@
+import { useState, type FormEvent } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { ArrowLeft, Loader2, Lock, Mail, User } from 'lucide-react';
+import { useApp } from '../store/app';
+import { Logo } from '../components/layout';
+
+export function AuthPage() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const mode = location.pathname === '/signup' ? 'signup' : 'login';
+  const register = useApp((state) => state.register);
+  const login = useApp((state) => state.login);
+  const busy = useApp((state) => state.busy);
+
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setError(null);
+    const problem = mode === 'signup' ? await register(email, password, name) : await login(email, password);
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    navigate('/library');
+  };
+
+  return (
+    <div className="mx-auto flex max-w-md flex-col gap-6 py-4">
+      <Link to="/" className="inline-flex items-center gap-2 text-sm text-fog hover:text-chalk">
+        <ArrowLeft className="h-4 w-4" /> Keep listening as a guest
+      </Link>
+
+      <div className="rounded-3xl border border-line card-grad p-6 sm:p-8">
+        <Logo />
+        <h1 className="mt-6 font-display text-2xl font-bold tracking-tight sm:text-3xl">
+          {mode === 'signup' ? 'Create your free account' : 'Welcome back'}
+        </h1>
+        <p className="mt-2 text-sm text-fog">
+          {mode === 'signup'
+            ? 'Keep playlists, likes and history together. No card, no trial, no subscription.'
+            : 'Sign in to pick up your library where you left it.'}
+        </p>
+
+        <form onSubmit={submit} className="mt-6 space-y-3">
+          {mode === 'signup' ? (
+            <label className="relative block">
+              <span className="mb-1 block text-xs font-medium text-fog">Listener name</span>
+              <User className="pointer-events-none absolute bottom-3 left-3 h-4 w-4 text-fog" />
+              <input
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                autoComplete="nickname"
+                placeholder="Annemari"
+                className="h-11 w-full rounded-xl border border-line bg-ink pl-10 pr-3 text-sm outline-none focus:border-violet/50"
+              />
+            </label>
+          ) : null}
+
+          <label className="relative block">
+            <span className="mb-1 block text-xs font-medium text-fog">Email</span>
+            <Mail className="pointer-events-none absolute bottom-3 left-3 h-4 w-4 text-fog" />
+            <input
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              type="email"
+              autoComplete="email"
+              placeholder="you@example.com"
+              className="h-11 w-full rounded-xl border border-line bg-ink pl-10 pr-3 text-sm outline-none focus:border-violet/50"
+            />
+          </label>
+
+          <label className="relative block">
+            <span className="mb-1 block text-xs font-medium text-fog">Password</span>
+            <Lock className="pointer-events-none absolute bottom-3 left-3 h-4 w-4 text-fog" />
+            <input
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              type="password"
+              autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+              placeholder={mode === 'signup' ? 'At least 8 characters' : 'Your password'}
+              className="h-11 w-full rounded-xl border border-line bg-ink pl-10 pr-3 text-sm outline-none focus:border-violet/50"
+            />
+          </label>
+
+          {error ? (
+            <p className="rounded-xl border border-pink/30 bg-pink/5 px-3 py-2 text-sm text-pink">{error}</p>
+          ) : null}
+
+          <button
+            type="submit"
+            disabled={busy}
+            className="mt-1 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet via-pink to-mint text-sm font-semibold text-ink transition hover:opacity-95 disabled:opacity-60"
+          >
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+            {mode === 'signup' ? 'Create account' : 'Sign in'}
+          </button>
+        </form>
+
+        <p className="mt-4 text-center text-sm text-fog">
+          {mode === 'signup' ? (
+            <>
+              Already here?{' '}
+              <Link to="/login" className="text-violet hover:underline">
+                Sign in
+              </Link>
+            </>
+          ) : (
+            <>
+              New to Anniefy?{' '}
+              <Link to="/signup" className="text-violet hover:underline">
+                Create an account
+              </Link>
+            </>
+          )}
+        </p>
+
+        <p className="mt-4 text-[11px] leading-relaxed text-fog/70">
+          Accounts are stored in this browser with PBKDF2-hashed passwords. The first account created on a device
+          becomes the administrator for that device.
+        </p>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,232 @@
+# Anniefy — *music, unfenced*
+
+A free-first music streaming app for independent, artist-uploaded music. Discover,
+search, build unlimited playlists, save songs and play full tracks without a
+subscription.
+
+> **What it is:** a complete, deployed React application with a real HTML5 audio engine,
+> a real catalogue and a real import pipeline.
+>
+> **What it is not:** a Spotify ripper. Spotify's API does not license third-party
+> streaming, so Anniefy imports playlist *metadata* and matches each song to a legally
+> playable independent upload. Everything else opens on Spotify.
+
+---
+
+## Live
+
+- App: `https://alvi83252-dot.github.io/Anniefy/` (GitHub Pages)
+- Repository: `https://github.com/alvi83252-dot/Anniefy`
+
+The deployed build is the `dist/` output of `npm run build:pages`; see
+[Deployment](#deployment).
+
+## Feature set
+
+**Listening**
+
+- Persistent bottom player: artwork, title, artist, play/pause, previous/next, seek,
+  volume, shuffle, repeat (off / queue / one), queue management, elapsed and total time.
+- One `<audio>` element owned outside React, so playback survives navigation.
+- OS media controls and lock-screen metadata via the Media Session API.
+- Last queue, position, volume and modes restored on the next visit (paused, as browsers
+  require a gesture before audio starts).
+- Graceful failure: a dead stream shows a message, skips to the next track and never
+  silently pretends to play.
+
+**Catalogue**
+
+- Live Audius catalogue: trending, underground, 11 genres, search across tracks, artists
+  and playlists, artist pages with top tracks and releases, album/release pages.
+- Bundled snapshot (`src/data/catalog.json`, 320 tracks / 28 artists / 8 playlists) so the
+  home feed is instant and still works if the API is unreachable.
+- Your imported Spotify playlist **Cafe** (`src/data/cafe.json`, 98 tracks, 34 matched to
+  playable uploads).
+
+**Library**
+
+- Sign up, sign in, sign out, profile name/email/avatar, change password, delete account.
+- Unlimited playlists: create, rename, delete, add/remove songs, reorder, cover, public or
+  private, shareable links.
+- Liked Songs, Recently Played with timestamps and clearing, followed artists.
+- Guest mode with automatic merge into the first account created on the device.
+- Lightweight on-device recommendations from likes, plays, genres and artists — no paid AI
+  service.
+
+**Discovery and search**
+
+- Search with debounce, categories (songs/artists/playlists), recent searches and
+  partial-name matching.
+- Genre rooms with mood filters, curated shelves and editorial playlists.
+
+**Admin**
+
+- Review artist submissions (approve/reject with a review note).
+- Publish licensed tracks with audio/artwork URLs, genre and licence record.
+- Edit metadata, remove tracks, licensing table, pending/published counters.
+
+**Craft**
+
+- Dark, original design system: charcoal surfaces, violet → pink → mint gradients,
+  glassy header and player, rounded cards, animated transitions, no Spotify branding.
+- Responsive from 320 px phones to wide desktops; the right rail appears from `xl`.
+- Accessible labels, keyboard-focus rings, `aria-pressed` states, reduced horizontal
+  overflow on mobile.
+
+## Stack
+
+| Layer | Choice |
+| --- | --- |
+| UI | React 19, TypeScript, Vite 8, Tailwind CSS 4 |
+| Icons / state | Lucide, Zustand |
+| Audio | HTML5 `Audio` + Media Session API (singleton engine) |
+| Catalogue | Audius public API (free, artist-uploaded, CORS-enabled) |
+| Accounts | Local-first (PBKDF2-SHA256, 150k iterations) with an optional Supabase schema |
+| Import | Spotify Web API (metadata only, PKCE or pasted token) |
+| Hosting | GitHub Pages (static, free) |
+
+## Project layout
+
+```
+src/
+  components/     layout, player, queue, shelves, rows, genre tiles, UI primitives
+  lib/
+    audio.ts      singleton playback engine (queue, shuffle, repeat, persistence)
+    audius.ts     cached, timeout-guarded API client + normalisers
+    catalog.ts    live catalogue with bundled fallbacks, genres and moods
+    spotify.ts    playlist import, PKCE flow, matching orchestration
+    match.ts      conservative title + artist matcher
+    recommend.ts  on-device taste profile and shelves
+    db.ts         defensive localStorage persistence
+    auth.ts       PBKDF2 hashing and validation
+    system.ts     curated/imported playlists and lookups
+  pages/          Home, Discover, Search, Library, Liked, RecentlyPlayed, Collections,
+                  Playlist, Album, Artist, Settings, Auth, Import, Admin, Submit, Misc
+  store/          app store (accounts, libraries, admin) + player binding
+  data/           bundled catalogue and the imported Cafe playlist
+  types.ts        shared domain types
+scripts/          catalogue + playlist builders, GitHub Pages build
+docs/             Spotify import and Supabase guides
+supabase/         optional cloud schema and RLS migration
+tests/            matcher, recommender and persistence tests
+```
+
+### How playback stays alive
+
+`src/lib/audio.ts` owns the only `Audio` element in the app, outside the React tree.
+React subscribes through `src/store/player.ts`, so route changes never touch the audio
+node. Queue order is the playback order; toggling shuffle rebuilds it around the current
+track, and turning shuffle off restores the original order at the same track.
+
+## Local development
+
+Requires Node 20+ (developed on Node 24).
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm test           # matcher, recommender, persistence
+npm run build      # type-check + production build
+npm run preview    # serve dist/
+```
+
+Optional refreshes of the bundled catalogue (network access required):
+
+```bash
+npm run seed:catalog   # rebuild src/data/catalog.json from Audius
+npm run seed:cafe      # re-import + match the Spotify "Cafe" playlist
+```
+
+## Deployment
+
+### GitHub Pages (used for this build)
+
+```bash
+npm run build:pages               # base /Anniefy/, writes dist/404.html + .nojekyll
+```
+
+Then publish `dist/` to the `gh-pages` branch and select it in **Settings → Pages**:
+
+```bash
+npx gh-pages -d dist -b gh-pages
+```
+
+`404.html` forwards deep links (`/playlist/...`, `/artist/...`) back into the SPA, so
+refreshing a nested route works on a static host. Set `VITE_BASE` if the repository is
+renamed or served from a custom domain:
+
+```bash
+VITE_BASE=/ npm run build:pages
+```
+
+### Vercel / Cloudflare Pages / Netlify
+
+Build command `npm run build`, output `dist`, and add a SPA rewrite of `/*` to
+`/index.html`. No server or secret is required.
+
+## Environment variables
+
+Everything is optional; the app works with none of them. Copy `.env.example` to
+`.env.local` (never commit it).
+
+| Variable | Purpose |
+| --- | --- |
+| `VITE_BASE` | Build base path (`/Anniefy/` for a project site) |
+| `VITE_SPOTIFY_CLIENT_ID` | Enables one-tap Spotify sign-in (PKCE, no secret) |
+| `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | Optional cloud sync (schema included, adapter not wired) |
+| `VITE_ADMIN_EMAILS` | Reserved for cloud-mode admin promotion |
+
+Never put a client secret, service-role key or access token in a `VITE_` variable:
+those values are bundled into public JavaScript. Access tokens belong in session storage,
+which is where the Spotify import keeps them.
+
+## Accounts and data
+
+- Accounts are device-local; the first account on a device becomes its administrator.
+- Passwords are PBKDF2-SHA256 hashed (150k iterations, random salt) — never stored.
+- Libraries live in `localStorage`; the Spotify token lives in `sessionStorage` only.
+- Guest playlists, likes, follows and history merge into the first account created.
+- Multi-device sync, email verification and password reset by email require the optional
+  Supabase backend — see [docs/SUPABASE.md](docs/SUPABASE.md). That adapter is **not**
+  wired into this build and is labelled as such in the app.
+
+## Spotify import
+
+See [docs/SPOTIFY.md](docs/SPOTIFY.md). Short version:
+
+1. Import page → paste an access token with `playlist-read-private`, or connect with
+   PKCE when `VITE_SPOTIFY_CLIENT_ID` and a matching redirect URI are configured.
+2. Paste any playlist link. All tracks are read (up to 2,000) and matched to playable
+   independent uploads with a conservative title + artist matcher.
+3. Matched tracks play in full; unmatched tracks keep their Spotify link and open there.
+
+## Music sources, licensing and credits
+
+- **Audius** (<https://audius.co>) — playable full tracks, uploaded and licensed by each
+  artist. Every row links to the original upload; attribution is shown.
+- **Spotify** (<https://spotify.com>) — playlist metadata only, with the listener's
+  authorisation. No audio is downloaded, proxied, cached or re-hosted.
+- **Artist submissions** — reviewed by an administrator with a licence record before
+  publishing; admins link to audio hosted elsewhere rather than re-hosting it.
+
+Anniefy is an independent project. It is not affiliated with, endorsed by or sponsored by
+Spotify, Audius or any rights holder. All music rights remain with the artists. If you
+are a rights holder and want something removed, use the submission page to get in touch.
+
+## Known limitations
+
+- Spotify audio cannot be streamed by third-party apps, so imported tracks only play when
+  an independent upload matches. The bundled Cafe import has 34 of 98 matches.
+- The bundled catalogue is a snapshot; live results need network access.
+- Accounts are per-browser. Clearing site data removes them (export first from Settings).
+- Admin uploads use direct audio URLs — no file storage bucket is wired in this build.
+- The Supabase cloud adapter is not wired (no project keys were available); the schema
+  and policies are ready in `supabase/`.
+- Track durations for admin-published URLs are read from the file at playback time.
+
+## Roadmap
+
+- Wire the Supabase adapter for cross-device libraries.
+- Add Internet Archive and Jamendo providers behind the existing catalogue interface.
+- Add queue reordering by drag, and playlist collaborative editing.
+- Add offline caching of artwork and the last queue with a service worker.

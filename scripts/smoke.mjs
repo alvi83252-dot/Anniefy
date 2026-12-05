@@ -1,0 +1,130 @@
+// Real-browser smoke test against the production build.
+// Usage: node scripts/smoke.mjs            (expects a preview server)
+//        BASE_URL=https://… node scripts/smoke.mjs
+import { chromium } from 'playwright';
+
+const BASE = process.env.BASE_URL || 'http://localhost:4173/';
+const failures = [];
+const check = (name, ok, detail = '') => {
+  console.log(`${ok ? '✓' : '✗'} ${name}${detail ? ` — ${detail}` : ''}`);
+  if (!ok) failures.push(name);
+};
+
+const browser = await chromium.launch();
+const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+const page = await context.newPage();
+
+const consoleErrors = [];
+const pageErrors = [];
+const media = [];
+const failedResponses = [];
+page.on('console', (message) => {
+  if (message.type() === 'error') consoleErrors.push(message.text());
+});
+page.on('pageerror', (error) => pageErrors.push(error.message));
+page.on('response', (response) => {
+  if (response.request().resourceType() === 'media') {
+    media.push({ status: response.status(), url: response.url().slice(0, 80) });
+  }
+  if (response.status() >= 400) failedResponses.push(response.url());
+});
+
+await page.goto(BASE, { waitUntil: 'domcontentloaded' });
+await page.getByRole('heading', { name: /Cafe is on repeat/i }).waitFor({ timeout: 30_000 });
+check('home renders', true);
+
+// --- playback -------------------------------------------------------------
+await page.getByRole('button', { name: /Play \d+ free tracks/i }).click();
+await page.waitForTimeout(7000);
+
+const seek = page.locator('input[aria-label="Seek"]').first();
+const progress = Number(await seek.inputValue());
+check('audio actually progresses', progress > 1000, `${Math.round(progress / 1000)}s elapsed`);
+check('stream returned playable media', media.some((entry) => entry.status === 200 || entry.status === 206),
+  media[0] ? `${media[0].status} ${media[0].url}` : 'no media response');
+
+// --- navigation keeps playing --------------------------------------------
+await page.getByRole('link', { name: 'Discover', exact: true }).first().click();
+await page.getByRole('heading', { name: 'Discover' }).waitFor();
+const beforeNav = Number(await page.locator('input[aria-label="Seek"]').first().inputValue());
+await page.waitForTimeout(3000);
+const afterNav = Number(await page.locator('input[aria-label="Seek"]').first().inputValue());
+check('playback survives navigation', afterNav > beforeNav, `${Math.round(beforeNav / 1000)}s → ${Math.round(afterNav / 1000)}s`);
+
+// --- pause / resume -------------------------------------------------------
+await page.getByRole('button', { name: 'Pause', exact: true }).last().click();
+await page.waitForTimeout(700);
+const paused = Number(await page.locator('input[aria-label="Seek"]').first().inputValue());
+await page.waitForTimeout(1800);
+const stillPaused = Number(await page.locator('input[aria-label="Seek"]').first().inputValue());
+check('pause stops progress', stillPaused - paused < 300, `${paused} → ${stillPaused}`);
+
+// --- likes persist across reload -----------------------------------------
+await page.goto(`${BASE}liked`, { waitUntil: 'domcontentloaded' });
+await page.getByRole('heading', { name: 'Liked Songs' }).waitFor();
+check('liked page renders', true);
+
+const firstLike = page.locator('button[aria-label="Save to Liked Songs"]').first();
+if (await firstLike.count()) {
+  await firstLike.click();
+  await page.waitForTimeout(500);
+}
+await page.goto(`${BASE}library`, { waitUntil: 'domcontentloaded' });
+await page.waitForTimeout(800);
+await page.getByRole('button', { name: /^Liked/ }).click();
+const likedRows = await page.locator('p.truncate.text-sm.font-medium').count();
+check('library lists saved songs', likedRows > 0, `${likedRows} rows`);
+
+await page.reload({ waitUntil: 'domcontentloaded' });
+await page.getByRole('button', { name: /^Liked/ }).click();
+const likedAfterReload = await page.locator('p.truncate.text-sm.font-medium').count();
+check('library persists after reload', likedAfterReload > 0, `${likedAfterReload} rows`);
+
+// --- signup + playlist ----------------------------------------------------
+await page.goto(`${BASE}signup`, { waitUntil: 'domcontentloaded' });
+await page.getByPlaceholder('Annemari').fill('Annemari Test');
+await page.getByPlaceholder('you@example.com').fill(`smoke${Date.now()}@anniefy.test`);
+await page.getByPlaceholder('At least 8 characters').fill('smoke1234');
+await page.getByRole('button', { name: 'Create account' }).click();
+await page.waitForURL(/\/library$/, { timeout: 15_000 });
+check('signup reaches the library', true);
+
+await page.getByRole('button', { name: 'Create playlist' }).click();
+await page.waitForURL(/\/playlist\//, { timeout: 15_000 });
+check('playlist created', true);
+const playlistHeading = await page.locator('h1').first().textContent();
+check('playlist page opens', Boolean(playlistHeading), playlistHeading?.trim());
+
+await page.goto(`${BASE}admin`, { waitUntil: 'domcontentloaded' });
+const adminHeading = await page.getByRole('heading', { name: /Catalogue control/i }).count();
+check('first account is the administrator', adminHeading === 1);
+
+// --- mobile layout --------------------------------------------------------
+const mobile = await browser.newPage({ viewport: { width: 390, height: 844 } });
+await mobile.goto(BASE, { waitUntil: 'domcontentloaded' });
+await mobile.getByRole('heading', { name: /Cafe is on repeat/i }).waitFor({ timeout: 30_000 });
+const overflow = await mobile.evaluate(
+  () => document.documentElement.scrollWidth - window.innerWidth,
+);
+check('mobile has no horizontal overflow', overflow <= 1, `${overflow}px`);
+const mobileNav = await mobile.locator('nav.fixed.inset-x-0.bottom-0').count();
+check('mobile navigation is present', mobileNav > 0);
+
+// Third-party artwork or fonts can 5xx independently of the app; the UI falls
+// back to a gradient. Only failures from the app origin are treated as bugs.
+const origin = new URL(BASE).origin;
+const appFailures = failedResponses.filter((url) => url.startsWith(origin));
+const relevantErrors = consoleErrors.filter(
+  (text) => !/Failed to load resource|favicon|autoplay|NotAllowedError|play\(\) failed/i.test(text),
+);
+check('no failed app requests', appFailures.length === 0, appFailures.slice(0, 2).join(' | '));
+check('no console errors', relevantErrors.length === 0, relevantErrors.slice(0, 3).join(' | '));
+check('no uncaught page errors', pageErrors.length === 0, pageErrors.slice(0, 2).join(' | '));
+const external = failedResponses.filter((url) => !url.startsWith(origin));
+if (external.length > 0) console.log(`  (ignored ${external.length} third-party resource failures)`);
+await mobile.close();
+
+await browser.close();
+
+console.log(`\n${failures.length === 0 ? 'SMOKE PASSED' : `SMOKE FAILED: ${failures.join(', ')}`}`);
+process.exit(failures.length === 0 ? 0 : 1);

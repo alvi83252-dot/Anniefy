@@ -1,0 +1,406 @@
+import type { RepeatMode, Track } from '../types';
+
+export interface PlayerSnapshot {
+  queue: Track[];
+  index: number;
+  current: Track | null;
+  playing: boolean;
+  buffering: boolean;
+  progressMs: number;
+  durationMs: number;
+  volume: number;
+  shuffle: boolean;
+  repeat: RepeatMode;
+  error: string | null;
+  context: string | null;
+}
+
+interface Persisted {
+  queue: Track[];
+  index: number;
+  positionMs: number;
+  volume: number;
+  shuffle: boolean;
+  repeat: RepeatMode;
+  context: string | null;
+}
+
+const STORE_KEY = 'anniefy.player.v1';
+
+function shuffleArray<T>(items: readonly T[]): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+/**
+ * One audio element lives outside React so playback survives navigation.
+ * The engine owns queue/order logic; React subscribes for rendering only.
+ */
+class AudioEngine {
+  private audio: HTMLAudioElement;
+  private baseQueue: Track[] = [];
+  private listeners = new Set<(snapshot: PlayerSnapshot) => void>();
+  private persistTimer: number | undefined;
+  private consecutiveErrors = 0;
+  private pendingSeek: number | null = null;
+  /** A restored queue stays silent until the listener presses play. */
+  private restorePending = false;
+  private restorePositionMs = 0;
+
+  private state: PlayerSnapshot = {
+    queue: [],
+    index: -1,
+    current: null,
+    playing: false,
+    buffering: false,
+    progressMs: 0,
+    durationMs: 0,
+    volume: 0.8,
+    shuffle: false,
+    repeat: 'off',
+    error: null,
+    context: null,
+  };
+
+  constructor() {
+    this.audio = new Audio();
+    this.audio.preload = 'metadata';
+    this.audio.volume = this.state.volume;
+    this.audio.addEventListener('timeupdate', () => this.emit({ progressMs: this.audio.currentTime * 1000 }));
+    this.audio.addEventListener('durationchange', () => {
+      if (Number.isFinite(this.audio.duration)) this.emit({ durationMs: this.audio.duration * 1000 });
+    });
+    this.audio.addEventListener('loadedmetadata', () => {
+      this.emit({ durationMs: Number.isFinite(this.audio.duration) ? this.audio.duration * 1000 : 0 });
+      if (this.pendingSeek !== null) {
+        this.audio.currentTime = this.pendingSeek;
+        this.pendingSeek = null;
+      }
+    });
+    this.audio.addEventListener('play', () => this.emit({ playing: true }));
+    this.audio.addEventListener('pause', () => this.emit({ playing: false }));
+    this.audio.addEventListener('waiting', () => this.emit({ buffering: true }));
+    this.audio.addEventListener('playing', () => {
+      this.consecutiveErrors = 0;
+      this.emit({ buffering: false, playing: true, error: null });
+    });
+    this.audio.addEventListener('canplay', () => this.emit({ buffering: false }));
+    this.audio.addEventListener('ended', () => this.next(true));
+    this.audio.addEventListener('error', () => this.handleFailure());
+    this.audio.addEventListener('timeupdate', () => this.schedulePersist());
+
+    this.restore();
+  }
+
+  snapshot(): PlayerSnapshot {
+    return { ...this.state };
+  }
+
+  subscribe(listener: (snapshot: PlayerSnapshot) => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  private emit(patch: Partial<PlayerSnapshot>): void {
+    this.state = { ...this.state, ...patch };
+    for (const listener of this.listeners) listener({ ...this.state });
+  }
+
+  private schedulePersist(): void {
+    if (this.persistTimer !== undefined) return;
+    this.persistTimer = window.setTimeout(() => {
+      this.persistTimer = undefined;
+      this.persist();
+    }, 1500);
+  }
+
+  private persist(): void {
+    const payload: Persisted = {
+      queue: this.state.queue.slice(0, 300),
+      index: this.state.index,
+      positionMs: this.state.progressMs,
+      volume: this.state.volume,
+      shuffle: this.state.shuffle,
+      repeat: this.state.repeat,
+      context: this.state.context,
+    };
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(payload));
+    } catch {
+      // Ignore quota/private-mode errors: playback still works for this session.
+    }
+  }
+
+  private restore(): void {
+    try {
+      const raw = localStorage.getItem(STORE_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw) as Partial<Persisted>;
+      const queue = Array.isArray(saved.queue) ? saved.queue.filter((track) => track?.playable && track.audioUrl) : [];
+      if (queue.length === 0) return;
+      const index = Math.min(Math.max(0, saved.index ?? 0), queue.length - 1);
+      this.baseQueue = [...queue];
+      this.emit({
+        queue,
+        index,
+        current: queue[index] ?? null,
+        volume: typeof saved.volume === 'number' ? Math.min(1, Math.max(0, saved.volume)) : 0.8,
+        shuffle: Boolean(saved.shuffle),
+        repeat: saved.repeat === 'all' || saved.repeat === 'one' ? saved.repeat : 'off',
+        context: saved.context ?? null,
+        progressMs: saved.positionMs ?? 0,
+      });
+      this.audio.volume = this.state.volume;
+      this.restorePending = true;
+      this.restorePositionMs = saved.positionMs ?? 0;
+      this.syncMediaSession();
+    } catch {
+      // Corrupt state should never block startup.
+    }
+  }
+
+  private handleFailure(): void {
+    const current = this.state.current;
+    this.emit({
+      buffering: false,
+      playing: false,
+      error: current ? `Could not stream “${current.title}”. Trying the next track.` : 'Playback failed.',
+    });
+    this.consecutiveErrors += 1;
+    if (this.consecutiveErrors > 3 || this.state.queue.length <= 1) return;
+    window.setTimeout(() => this.next(true), 900);
+  }
+
+  private syncMediaSession(): void {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
+    if (typeof MediaMetadata === 'undefined') return;
+    const session = navigator.mediaSession;
+    const current = this.state.current;
+    if (!current) return;
+
+    try {
+      session.metadata = new MediaMetadata({
+      title: current.title,
+      artist: current.artist,
+      album: current.album ?? 'Anniefy',
+      artwork: current.art
+        ? [
+            { src: current.art, sizes: '480x480', type: 'image/jpeg' },
+            { src: current.art, sizes: '512x512', type: 'image/jpeg' },
+          ]
+        : undefined,
+      });
+      session.setActionHandler('play', () => this.play());
+      session.setActionHandler('pause', () => this.pause());
+      session.setActionHandler('previoustrack', () => this.prev());
+      session.setActionHandler('nexttrack', () => this.next());
+      session.setActionHandler('seekto', (details) => {
+        if (typeof details.seekTime === 'number') this.seek(details.seekTime * 1000);
+      });
+    } catch {
+      // Some browsers reject individual actions; playback still works.
+    }
+  }
+
+  /** Starts a queue. Non-playable entries are shown in the playlist, not queued. */
+  playQueue(tracks: readonly Track[], startIndex: number, context: string | null): void {
+    const playable = tracks.filter((track) => track.playable && track.audioUrl);
+    if (playable.length === 0) {
+      this.emit({ error: 'Nothing in here can be streamed yet — try an independent artist.' });
+      return;
+    }
+    const clicked = tracks[startIndex];
+    const anchor = clicked ? Math.max(0, playable.findIndex((track) => track.id === clicked.id)) : 0;
+    this.baseQueue = playable;
+    const ordered = this.state.shuffle
+      ? [playable[anchor], ...shuffleArray(playable.filter((_, i) => i !== anchor))]
+      : playable;
+    this.start(ordered, this.state.shuffle ? 0 : anchor, context);
+  }
+
+  playTrack(track: Track, context: string | null): void {
+    if (!track.playable || !track.audioUrl) {
+      this.emit({ error: 'This track has no streamable audio here. Open it on its source platform.' });
+      return;
+    }
+    this.baseQueue = [track];
+    this.start([track], 0, context);
+  }
+
+  private start(queue: Track[], index: number, context: string | null): void {
+    const current = queue[index] ?? null;
+    this.consecutiveErrors = 0;
+    this.pendingSeek = null;
+    this.restorePending = false;
+    this.emit({
+      queue,
+      index,
+      current,
+      context,
+      progressMs: 0,
+      durationMs: current?.durationMs ?? 0,
+      error: null,
+      buffering: Boolean(this.state.playing),
+    });
+    if (!current?.audioUrl) return;
+    this.audio.src = current.audioUrl;
+    this.audio.currentTime = 0;
+    void this.audio.play().catch(() => {
+      this.emit({ playing: false, buffering: false });
+    });
+    this.syncMediaSession();
+    this.persist();
+  }
+
+  play(): void {
+    const current = this.state.current;
+    if (!current) {
+      if (this.state.queue.length > 0) {
+        this.start(this.state.queue, Math.max(0, this.state.index), this.state.context);
+      }
+      return;
+    }
+
+    // A restored queue has no media loaded yet: load it on the first gesture so
+    // page load does not fire network or autoplay errors.
+    if (this.restorePending && current.audioUrl) {
+      this.restorePending = false;
+      this.audio.src = current.audioUrl;
+      this.pendingSeek = this.restorePositionMs / 1000;
+      this.emit({ progressMs: this.restorePositionMs, durationMs: current.durationMs });
+    }
+
+    void this.audio.play().catch(() => this.emit({ playing: false, error: 'Press play once more to allow audio.' }));
+  }
+
+  pause(): void {
+    this.audio.pause();
+    this.persist();
+  }
+
+  toggle(): void {
+    if (this.state.playing) this.pause();
+    else this.play();
+  }
+
+  next(auto = false): void {
+    const { queue, index, repeat } = this.state;
+    if (queue.length === 0) return;
+    if (auto && repeat === 'one') {
+      this.audio.currentTime = 0;
+      void this.audio.play().catch(() => undefined);
+      return;
+    }
+    const nextIndex = index + 1;
+    if (nextIndex >= queue.length) {
+      if (repeat === 'all') {
+        this.start(queue, 0, this.state.context);
+      } else {
+        this.audio.pause();
+        this.emit({ playing: false, progressMs: this.audio.currentTime * 1000 });
+      }
+      return;
+    }
+    this.start(queue, nextIndex, this.state.context);
+  }
+
+  prev(): void {
+    if (this.audio.currentTime > 3 || this.state.index === 0) {
+      this.seek(0);
+      return;
+    }
+    this.start(this.state.queue, this.state.index - 1, this.state.context);
+  }
+
+  seek(ms: number): void {
+    if (!Number.isFinite(ms)) return;
+    const seconds = Math.max(0, ms / 1000);
+    if (this.audio.readyState >= 1) this.audio.currentTime = seconds;
+    else this.pendingSeek = seconds;
+    this.emit({ progressMs: seconds * 1000 });
+  }
+
+  setVolume(volume: number): void {
+    const clamped = Math.min(1, Math.max(0, volume));
+    this.audio.volume = clamped;
+    this.state.volume = clamped;
+    this.emit({ volume: clamped });
+    this.persist();
+  }
+
+  toggleShuffle(): void {
+    const shuffle = !this.state.shuffle;
+    if (this.state.current) {
+      this.baseQueue = this.state.queue.length ? this.state.queue : this.baseQueue;
+      const current = this.state.current;
+      if (shuffle) {
+        const ordered = [current, ...shuffleArray(this.state.queue.filter((track) => track.id !== current.id))];
+        this.emit({ shuffle, queue: ordered, index: 0 });
+      } else {
+        const ordered = [...this.baseQueue];
+        this.emit({ shuffle, queue: ordered, index: Math.max(0, ordered.findIndex((t) => t.id === current.id)) });
+      }
+    } else {
+      this.emit({ shuffle });
+    }
+    this.persist();
+  }
+
+  cycleRepeat(): void {
+    const repeat: RepeatMode = this.state.repeat === 'off' ? 'all' : this.state.repeat === 'all' ? 'one' : 'off';
+    this.emit({ repeat });
+    this.persist();
+  }
+
+  enqueue(track: Track): void {
+    if (!track.playable) {
+      this.emit({ error: 'That track is not streamable here.' });
+      return;
+    }
+    const queue = [...this.state.queue];
+    const exists = queue.findIndex((entry) => entry.id === track.id);
+    if (exists >= 0) {
+      queue.splice(exists, 1);
+    }
+    queue.splice(this.state.index + 1, 0, track);
+    this.emit({ queue, error: null });
+    this.persist();
+  }
+
+  playNext(track: Track): void {
+    this.enqueue(track);
+  }
+
+  removeAt(index: number): void {
+    const queue = [...this.state.queue];
+    if (index <= this.state.index) return;
+    queue.splice(index, 1);
+    this.emit({ queue });
+    this.persist();
+  }
+
+  clearQueue(): void {
+    this.audio.pause();
+    this.audio.removeAttribute('src');
+    this.emit({
+      queue: [],
+      index: -1,
+      current: null,
+      playing: false,
+      progressMs: 0,
+      durationMs: 0,
+      error: null,
+    });
+    this.persist();
+  }
+
+  dismissError(): void {
+    this.emit({ error: null });
+  }
+}
+
+export const player = new AudioEngine();

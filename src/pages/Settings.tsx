@@ -1,0 +1,340 @@
+import { useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { CheckCircle2, Download, LogOut, ShieldCheck, Trash2, Upload } from 'lucide-react';
+import { useApp } from '../store/app';
+import { usePlayer } from '../store/player';
+import { getSpotifyToken, clearSpotifyToken } from '../lib/spotify';
+import { fmtCount } from '../lib/format';
+import { Badge } from '../components/ui';
+
+function Section({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="rounded-2xl border border-line bg-surface/60 p-5">
+      <h2 className="font-display text-lg font-semibold">{title}</h2>
+      {description ? <p className="mt-1 text-sm text-fog">{description}</p> : null}
+      <div className="mt-4">{children}</div>
+    </section>
+  );
+}
+
+export function SettingsPage() {
+  const user = useApp((state) => state.user);
+  const lib = useApp((state) => state.lib);
+  const busy = useApp((state) => state.busy);
+  const updateProfile = useApp((state) => state.updateProfile);
+  const changePassword = useApp((state) => state.changePassword);
+  const deleteAccount = useApp((state) => state.deleteAccount);
+  const logout = useApp((state) => state.logout);
+  const notify = useApp((state) => state.notify);
+  const clearHistory = useApp((state) => state.clearHistory);
+  const clearSearches = useApp((state) => state.clearSearches);
+  const [name, setName] = useState(user?.name ?? '');
+  const [email, setEmail] = useState(user?.email ?? '');
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [nextPassword, setNextPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const spotify = getSpotifyToken();
+
+  const onAvatar = (file: File | undefined) => {
+    if (!file) return;
+    if (file.size > 350_000) {
+      notify('Choose an image under 350 KB.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      void updateProfile({ avatar: typeof reader.result === 'string' ? reader.result : null });
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const exportLibrary = () => {
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      account: user ? { name: user.name, email: user.email } : null,
+      liked: lib.liked,
+      playlists: lib.playlists,
+      following: lib.following,
+      history: lib.history.slice(0, 250),
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'anniefy-library.json';
+    link.click();
+    URL.revokeObjectURL(url);
+    notify('Library exported');
+  };
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-6">
+      <header>
+        <h1 className="font-display text-3xl font-bold tracking-tight">Settings</h1>
+        <p className="mt-2 text-sm text-fog">
+          {user
+            ? 'Your profile and library live on this device. Nothing leaves your browser unless you export it.'
+            : 'You are browsing as a guest. Create an account to add a profile and roll this library into it.'}
+        </p>
+      </header>
+
+      {user ? (
+        <Section title="Profile" description="Shown across your library and playlists.">
+          <div className="flex flex-wrap items-center gap-4">
+            {user.avatar ? (
+              <img src={user.avatar} alt="" className="h-16 w-16 rounded-full object-cover ring-2 ring-line" />
+            ) : (
+              <span className="grid h-16 w-16 place-items-center rounded-full bg-gradient-to-br from-violet to-pink font-display text-lg font-bold text-ink">
+                {user.name.slice(0, 2).toUpperCase()}
+              </span>
+            )}
+            <input
+              ref={fileInput}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="hidden"
+              onChange={(event) => onAvatar(event.target.files?.[0])}
+            />
+            <button
+              type="button"
+              onClick={() => fileInput.current?.click()}
+              className="inline-flex items-center gap-2 rounded-full border border-line px-4 py-2 text-sm transition hover:border-violet/40"
+            >
+              <Upload className="h-4 w-4" /> Change picture
+            </button>
+            {user.avatar ? (
+              <button
+                type="button"
+                onClick={() => void updateProfile({ avatar: null })}
+                className="text-sm text-fog hover:text-pink"
+              >
+                Remove
+              </button>
+            ) : null}
+            <Badge tone={user.role === 'admin' ? 'violet' : 'muted'}>
+              {user.role === 'admin' ? 'Administrator' : 'Listener'}
+            </Badge>
+          </div>
+
+          <div className="mt-5 grid gap-3 sm:grid-cols-2">
+            <label className="block">
+              <span className="mb-1 block text-xs font-medium text-fog">Display name</span>
+              <input
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                className="h-10 w-full rounded-xl border border-line bg-ink px-3 text-sm outline-none focus:border-violet/50"
+              />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs font-medium text-fog">Email</span>
+              <input
+                value={email}
+                type="email"
+                onChange={(event) => setEmail(event.target.value)}
+                className="h-10 w-full rounded-xl border border-line bg-ink px-3 text-sm outline-none focus:border-violet/50"
+              />
+            </label>
+          </div>
+          {error ? <p className="mt-3 text-sm text-pink">{error}</p> : null}
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={async () => {
+                setError(null);
+                const problem = await updateProfile({ name, email });
+                if (problem) setError(problem);
+              }}
+              className="rounded-full bg-chalk px-5 py-2 text-sm font-semibold text-ink disabled:opacity-60"
+            >
+              Save profile
+            </button>
+            <button
+              type="button"
+              onClick={logout}
+              className="inline-flex items-center gap-2 rounded-full border border-line px-4 py-2 text-sm text-fog hover:text-chalk"
+            >
+              <LogOut className="h-4 w-4" /> Sign out
+            </button>
+          </div>
+        </Section>
+      ) : (
+        <Section title="Account" description="Device-first: your library stays in this browser.">
+          <div className="flex flex-wrap gap-2">
+            <Link to="/signup" className="rounded-full bg-chalk px-5 py-2 text-sm font-semibold text-ink">
+              Create a free account
+            </Link>
+            <Link to="/login" className="rounded-full border border-line px-5 py-2 text-sm">
+              Sign in
+            </Link>
+          </div>
+          <p className="mt-3 text-xs leading-relaxed text-fog">
+            Accounts on this build are stored locally with PBKDF2-hashed passwords. Multi-device sync requires
+            Supabase keys — see <code className="text-mint">docs/SUPABASE.md</code>.
+          </p>
+        </Section>
+      )}
+
+      {user ? (
+        <Section title="Password" description="Passwords are hashed with PBKDF2-SHA256, never stored in plain text.">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block">
+              <span className="mb-1 block text-xs font-medium text-fog">Current password</span>
+              <input
+                type="password"
+                value={currentPassword}
+                onChange={(event) => setCurrentPassword(event.target.value)}
+                autoComplete="current-password"
+                className="h-10 w-full rounded-xl border border-line bg-ink px-3 text-sm outline-none focus:border-violet/50"
+              />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs font-medium text-fog">New password</span>
+              <input
+                type="password"
+                value={nextPassword}
+                onChange={(event) => setNextPassword(event.target.value)}
+                autoComplete="new-password"
+                className="h-10 w-full rounded-xl border border-line bg-ink px-3 text-sm outline-none focus:border-violet/50"
+              />
+            </label>
+          </div>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={async () => {
+              setError(null);
+              const problem = await changePassword(currentPassword, nextPassword);
+              if (problem) setError(problem);
+              else {
+                setCurrentPassword('');
+                setNextPassword('');
+              }
+            }}
+            className="mt-4 rounded-full border border-line px-4 py-2 text-sm disabled:opacity-60"
+          >
+            Update password
+          </button>
+        </Section>
+      ) : null}
+
+      <Section title="Spotify connection" description="Import playlist metadata and match it to playable independent uploads.">
+        <div className="flex flex-wrap items-center gap-3">
+          <Badge tone={spotify ? 'mint' : 'muted'}>
+            {spotify ? (
+              <>
+                <CheckCircle2 className="h-3 w-3" /> Session connected
+              </>
+            ) : (
+              'Not connected'
+            )}
+          </Badge>
+          <Link to="/import" className="rounded-full border border-line px-4 py-2 text-sm hover:border-violet/40">
+            Import a playlist
+          </Link>
+          {spotify ? (
+            <button
+              type="button"
+              onClick={() => {
+                clearSpotifyToken();
+                notify('Spotify session cleared');
+              }}
+              className="text-sm text-fog hover:text-pink"
+            >
+              Disconnect
+            </button>
+          ) : null}
+        </div>
+        <p className="mt-3 text-xs leading-relaxed text-fog">
+          Access tokens stay in this browser tab's session storage and are never committed. For a persistent
+          connection, add a Spotify client id and the matching redirect URI — see
+          <code className="text-mint"> docs/SPOTIFY.md</code>.
+        </p>
+      </Section>
+
+      <Section title="Your data" description="Everything is stored under your control in this browser.">
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={exportLibrary}
+            className="inline-flex items-center gap-2 rounded-full border border-line px-4 py-2 text-sm hover:border-violet/40"
+          >
+            <Download className="h-4 w-4" /> Export library
+          </button>
+          <button
+            type="button"
+            onClick={clearHistory}
+            className="rounded-full border border-line px-4 py-2 text-sm text-fog hover:text-chalk"
+          >
+            Clear history ({fmtCount(lib.history.length)})
+          </button>
+          <button
+            type="button"
+            onClick={clearSearches}
+            className="rounded-full border border-line px-4 py-2 text-sm text-fog hover:text-chalk"
+          >
+            Clear searches
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              usePlayer.getState().clearQueue();
+              notify('Queue cleared');
+            }}
+            className="rounded-full border border-line px-4 py-2 text-sm text-fog hover:text-chalk"
+          >
+            Clear queue
+          </button>
+        </div>
+
+        {user ? (
+          <div className="mt-4 rounded-xl border border-pink/25 bg-pink/5 p-4">
+            <p className="text-sm font-medium text-pink">Delete account</p>
+            <p className="mt-1 text-xs text-fog">
+              Removes this account, its playlists, likes and history from this browser.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                if (window.confirm('Delete this account and its library from this device?')) {
+                  deleteAccount();
+                }
+              }}
+              className="mt-3 inline-flex items-center gap-2 rounded-full border border-pink/40 px-4 py-2 text-sm text-pink"
+            >
+              <Trash2 className="h-4 w-4" /> Delete account
+            </button>
+          </div>
+        ) : null}
+      </Section>
+
+      <Section title="Licensing and credits" description="Where the music comes from.">
+        <div className="space-y-3 text-xs leading-relaxed text-fog">
+          <p className="flex gap-2">
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-mint" />
+            Playable tracks are uploaded by independent artists to the open Audius network and streamed directly from
+            it. Each track row links back to the original upload.
+          </p>
+          <p className="flex gap-2">
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-mint" />
+            Spotify is used for metadata only (titles, artists, artwork, links) with the listener's authorisation.
+            Anniefy never re-hosts or proxies Spotify audio.
+          </p>
+          <p>
+            Anniefy is an independent project and is not affiliated with Spotify, Audius or any rights holder. Music
+            rights remain with the artists.
+          </p>
+        </div>
+      </Section>
+    </div>
+  );
+}

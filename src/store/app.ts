@@ -1,0 +1,479 @@
+import { create } from 'zustand';
+import type { Account, Artist, Db, LibraryData, Playlist, Submission, Track } from '../types';
+import { GUEST_ID, activeLibrary, activeUser, emptyLibrary, loadDb, saveDb } from '../lib/db';
+import { hashPassword, normalizeEmail, randomId, validateSignup, verifyPassword } from '../lib/auth';
+
+interface Toast {
+  id: string;
+  message: string;
+}
+
+interface SelectionInput {
+  title: string;
+  artist: string;
+  audioUrl: string;
+  artUrl?: string;
+  license: string;
+  contact: string;
+  note: string;
+  genre?: string;
+}
+
+export interface AppState {
+  db: Db;
+  user: Account | null;
+  lib: LibraryData;
+  busy: boolean;
+  toast: Toast | null;
+
+  register: (email: string, password: string, name: string) => Promise<string | null>;
+  login: (email: string, password: string) => Promise<string | null>;
+  logout: () => void;
+  updateProfile: (patch: { name?: string; avatar?: string | null; email?: string }) => Promise<string | null>;
+  changePassword: (current: string, next: string) => Promise<string | null>;
+  deleteAccount: () => void;
+
+  toggleLike: (track: Track) => void;
+  isLiked: (id: string) => boolean;
+  recordPlay: (track: Track) => void;
+  clearHistory: () => void;
+
+  createPlaylist: (name?: string, tracks?: Track[]) => string;
+  updatePlaylist: (id: string, patch: Partial<Pick<Playlist, 'name' | 'description' | 'isPublic' | 'cover'>>) => void;
+  deletePlaylist: (id: string) => void;
+  addTracksToPlaylist: (id: string, tracks: Track[]) => number;
+  removeTrackFromPlaylist: (id: string, trackId: string) => void;
+  reorderPlaylist: (id: string, from: number, to: number) => void;
+  saveImportedPlaylist: (playlist: Playlist) => void;
+
+  toggleFollow: (artist: Artist) => void;
+  isFollowing: (id: string) => boolean;
+
+  addSearch: (query: string) => void;
+  clearSearches: () => void;
+
+  addCatalogTrack: (track: Track) => void;
+  editCatalogTrack: (id: string, patch: Partial<Pick<Track, 'title' | 'artist' | 'art' | 'genre' | 'license'>>) => void;
+  removeCatalogTrack: (id: string) => void;
+  submitSelection: (input: SelectionInput) => void;
+  reviewSubmission: (id: string, status: 'approved' | 'rejected', note?: string) => void;
+
+  notify: (message: string) => void;
+  dismissToast: () => void;
+}
+
+const initial = loadDb();
+
+function persist(db: Db): Db {
+  saveDb(db);
+  return db;
+}
+
+function libraryKey(db: Db): string {
+  return db.session && db.libraries[db.session] ? db.session : GUEST_ID;
+}
+
+function withLibrary(db: Db, mutate: (lib: LibraryData) => void): Db {
+  const next = structuredClone(db);
+  const key = libraryKey(next);
+  const lib = next.libraries[key] ?? emptyLibrary();
+  mutate(lib);
+  next.libraries[key] = lib;
+  return next;
+}
+
+function mergeLibraries(target: LibraryData, source: LibraryData): LibraryData {
+  const liked = [...target.liked];
+  for (const track of source.liked) if (!liked.some((entry) => entry.id === track.id)) liked.push(track);
+  const history = [...target.history, ...source.history].sort((a, b) => b.at - a.at).slice(0, 300);
+  const playlists = [...target.playlists, ...source.playlists];
+  const following = [...target.following];
+  for (const artist of source.following) if (!following.some((entry) => entry.id === artist.id)) following.push(artist);
+  return { liked, history, playlists, following };
+}
+
+let toastTimer: number | undefined;
+
+export const useApp = create<AppState>((set, get) => {
+  const commit = (next: Db) => {
+    persist(next);
+    set({ db: next, user: activeUser(next), lib: activeLibrary(next) });
+  };
+
+  const notify = (message: string) => {
+    const toast = { id: randomId('t'), message };
+    set({ toast });
+    if (toastTimer) window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => {
+      if (get().toast?.id === toast.id) set({ toast: null });
+    }, 3200);
+  };
+
+  return {
+    db: initial,
+    user: activeUser(initial),
+    lib: activeLibrary(initial),
+    busy: false,
+    toast: null,
+
+    register: async (email, password, name) => {
+      const problem = validateSignup(email, password, name);
+      if (problem) return problem;
+      set({ busy: true });
+      try {
+        const cleanEmail = normalizeEmail(email);
+        if (get().db.accounts.some((account) => account.email === cleanEmail)) {
+          return 'An account with that email already exists on this device.';
+        }
+        const { hash, salt } = await hashPassword(password);
+        const db = structuredClone(get().db);
+        const account: Account = {
+          id: randomId('u_'),
+          email: cleanEmail,
+          name: name.trim(),
+          avatar: null,
+          role: db.accounts.length === 0 ? 'admin' : 'listener',
+          hash,
+          salt,
+          createdAt: Date.now(),
+        };
+        const guest = db.libraries[GUEST_ID] ?? emptyLibrary();
+        const inherited =
+          guest.liked.length + guest.history.length + guest.playlists.length + guest.following.length > 0
+            ? mergeLibraries(emptyLibrary(), guest)
+            : emptyLibrary();
+        db.accounts.push(account);
+        db.libraries[account.id] = inherited;
+        db.libraries[GUEST_ID] = emptyLibrary();
+        db.session = account.id;
+        commit(db);
+        notify(`Welcome to Anniefy, ${account.name.split(' ')[0]}.`);
+        return null;
+      } finally {
+        set({ busy: false });
+      }
+    },
+
+    login: async (email, password) => {
+      const cleanEmail = normalizeEmail(email);
+      const account = get().db.accounts.find((entry) => entry.email === cleanEmail);
+      if (!account) return 'No account with that email on this device.';
+      set({ busy: true });
+      try {
+        const ok = await verifyPassword(password, account.hash, account.salt);
+        if (!ok) return 'That password does not match.';
+        const db = structuredClone(get().db);
+        db.session = account.id;
+        db.libraries[account.id] = db.libraries[account.id] ?? emptyLibrary();
+        commit(db);
+        notify(`Signed in as ${account.name}.`);
+        return null;
+      } finally {
+        set({ busy: false });
+      }
+    },
+
+    logout: () => {
+      const db = structuredClone(get().db);
+      db.session = null;
+      commit(db);
+      notify('Signed out — your library is saved on this device.');
+    },
+
+    updateProfile: async (patch) => {
+      const user = get().user;
+      if (!user) return 'Sign in to edit your profile.';
+      const db = structuredClone(get().db);
+      const account = db.accounts.find((entry) => entry.id === user.id);
+      if (!account) return 'Account not found.';
+      if (patch.email !== undefined) {
+        const email = normalizeEmail(patch.email);
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return 'Enter a valid email address.';
+        if (db.accounts.some((entry) => entry.id !== account.id && entry.email === email)) {
+          return 'That email is already used on this device.';
+        }
+        account.email = email;
+      }
+      if (patch.name !== undefined) {
+        if (patch.name.trim().length < 2) return 'Choose a name with at least 2 characters.';
+        account.name = patch.name.trim();
+      }
+      if (patch.avatar !== undefined) account.avatar = patch.avatar;
+      commit(db);
+      notify('Profile updated.');
+      return null;
+    },
+
+    changePassword: async (current, next) => {
+      const user = get().user;
+      if (!user) return 'Sign in first.';
+      if (!(await verifyPassword(current, user.hash, user.salt))) return 'Your current password is incorrect.';
+      const problem = validateSignup(user.email, next, user.name);
+      if (problem) return problem;
+      const { hash, salt } = await hashPassword(next);
+      const db = structuredClone(get().db);
+      const account = db.accounts.find((entry) => entry.id === user.id);
+      if (!account) return 'Account not found.';
+      account.hash = hash;
+      account.salt = salt;
+      commit(db);
+      notify('Password changed.');
+      return null;
+    },
+
+    deleteAccount: () => {
+      const user = get().user;
+      if (!user) return;
+      const db = structuredClone(get().db);
+      db.accounts = db.accounts.filter((account) => account.id !== user.id);
+      delete db.libraries[user.id];
+      db.session = null;
+      commit(db);
+      notify('Account deleted from this device.');
+    },
+
+    toggleLike: (track) => {
+      const next = withLibrary(get().db, (lib) => {
+        const exists = lib.liked.some((entry) => entry.id === track.id);
+        lib.liked = exists ? lib.liked.filter((entry) => entry.id !== track.id) : [track, ...lib.liked];
+      });
+      commit(next);
+      notify(get().lib.liked.some((entry) => entry.id === track.id) ? 'Removed from Liked Songs' : 'Added to Liked Songs');
+    },
+
+    isLiked: (id) => get().lib.liked.some((track) => track.id === id),
+
+    recordPlay: (track) => {
+      const next = withLibrary(get().db, (lib) => {
+        const last = lib.history[0];
+        if (last && last.track.id === track.id && Date.now() - last.at < 1000 * 60 * 20) return;
+        lib.history = [{ track, at: Date.now() }, ...lib.history.filter((entry) => entry.track.id !== track.id)].slice(0, 250);
+      });
+      commit(next);
+    },
+
+    clearHistory: () => {
+      commit(withLibrary(get().db, (lib) => { lib.history = []; }));
+      notify('Listening history cleared.');
+    },
+
+    createPlaylist: (name, tracks) => {
+      const now = Date.now();
+      const playlist: Playlist = {
+        id: randomId('pl_'),
+        name: name?.trim() || `My playlist #${get().lib.playlists.length + 1}`,
+        description: '',
+        cover: tracks?.find((track) => track.art)?.art ?? null,
+        tracks: tracks ? tracks.filter((track) => track.audioUrl) : [],
+        isPublic: false,
+        ownerId: get().user?.id ?? GUEST_ID,
+        kind: 'user',
+        provider: 'Your library',
+        externalUrl: null,
+        createdAt: now,
+        updatedAt: now,
+      };
+      commit(withLibrary(get().db, (lib) => { lib.playlists = [playlist, ...lib.playlists]; }));
+      return playlist.id;
+    },
+
+    updatePlaylist: (id, patch) => {
+      commit(
+        withLibrary(get().db, (lib) => {
+          const playlist = lib.playlists.find((entry) => entry.id === id);
+          if (!playlist) return;
+          if (patch.name !== undefined) playlist.name = patch.name.trim().slice(0, 80) || playlist.name;
+          if (patch.description !== undefined) playlist.description = patch.description.slice(0, 400);
+          if (patch.isPublic !== undefined) playlist.isPublic = patch.isPublic;
+          if (patch.cover !== undefined) playlist.cover = patch.cover;
+          playlist.updatedAt = Date.now();
+        }),
+      );
+    },
+
+    deletePlaylist: (id) => {
+      commit(withLibrary(get().db, (lib) => { lib.playlists = lib.playlists.filter((entry) => entry.id !== id); }));
+      notify('Playlist deleted.');
+    },
+
+    addTracksToPlaylist: (id, tracks) => {
+      let added = 0;
+      commit(
+        withLibrary(get().db, (lib) => {
+          const playlist = lib.playlists.find((entry) => entry.id === id);
+          if (!playlist) return;
+          const existing = new Set(playlist.tracks.map((track) => track.id));
+          for (const track of tracks) {
+            if (existing.has(track.id)) continue;
+            playlist.tracks.push(track);
+            existing.add(track.id);
+            added += 1;
+          }
+          playlist.cover = playlist.cover ?? tracks.find((track) => track.art)?.art ?? null;
+          playlist.updatedAt = Date.now();
+        }),
+      );
+      if (added > 0) notify(`${added} ${added === 1 ? 'track' : 'tracks'} added`);
+      return added;
+    },
+
+    removeTrackFromPlaylist: (id, trackId) => {
+      commit(
+        withLibrary(get().db, (lib) => {
+          const playlist = lib.playlists.find((entry) => entry.id === id);
+          if (!playlist) return;
+          playlist.tracks = playlist.tracks.filter((track) => track.id !== trackId);
+          playlist.updatedAt = Date.now();
+        }),
+      );
+    },
+
+    reorderPlaylist: (id, from, to) => {
+      commit(
+        withLibrary(get().db, (lib) => {
+          const playlist = lib.playlists.find((entry) => entry.id === id);
+          if (!playlist || from === to) return;
+          if (from < 0 || from >= playlist.tracks.length || to < 0 || to >= playlist.tracks.length) return;
+          const [moved] = playlist.tracks.splice(from, 1);
+          playlist.tracks.splice(to, 0, moved);
+          playlist.updatedAt = Date.now();
+        }),
+      );
+    },
+
+    saveImportedPlaylist: (playlist) => {
+      commit(
+        withLibrary(get().db, (lib) => {
+          lib.playlists = [playlist, ...lib.playlists.filter((entry) => entry.id !== playlist.id)];
+        }),
+      );
+      notify(`“${playlist.name}” added to your library.`);
+    },
+
+    toggleFollow: (artist) => {
+      const following = get().lib.following.some((entry) => entry.id === artist.id);
+      commit(
+        withLibrary(get().db, (lib) => {
+          lib.following = following
+            ? lib.following.filter((entry) => entry.id !== artist.id)
+            : [artist, ...lib.following];
+        }),
+      );
+      notify(following ? `Unfollowed ${artist.name}` : `Following ${artist.name}`);
+    },
+
+    isFollowing: (id) => get().lib.following.some((artist) => artist.id === id),
+
+    addSearch: (query) => {
+      const value = query.trim();
+      if (!value) return;
+      const db = structuredClone(get().db);
+      db.recentSearches = [value, ...db.recentSearches.filter((entry) => entry.toLowerCase() !== value.toLowerCase())].slice(0, 10);
+      commit(db);
+    },
+
+    clearSearches: () => {
+      const db = structuredClone(get().db);
+      db.recentSearches = [];
+      commit(db);
+    },
+
+    addCatalogTrack: (track) => {
+      const db = structuredClone(get().db);
+      db.catalog = [track, ...db.catalog];
+      commit(db);
+      notify(`“${track.title}” is now live in the catalogue.`);
+    },
+
+    editCatalogTrack: (id, patch) => {
+      const db = structuredClone(get().db);
+      const track = db.catalog.find((entry) => entry.id === id);
+      if (!track) return;
+      Object.assign(track, patch);
+      commit(db);
+      notify('Track metadata updated.');
+    },
+
+    removeCatalogTrack: (id) => {
+      const db = structuredClone(get().db);
+      db.catalog = db.catalog.filter((track) => track.id !== id);
+      commit(db);
+      notify('Track removed from the catalogue.');
+    },
+
+    submitSelection: (input) => {
+      let url: URL | null = null;
+      try {
+        url = new URL(input.audioUrl);
+      } catch {
+        url = null;
+      }
+      if (!url || !['http:', 'https:'].includes(url.protocol)) {
+        notify('Use a direct https link to an audio file.');
+        return;
+      }
+      if (!input.license.trim()) {
+        notify('Describe the licence or permission you hold.');
+        return;
+      }
+      const submission: Submission = {
+        id: randomId('s_'),
+        title: input.title.trim(),
+        artist: input.artist.trim(),
+        audioUrl: input.audioUrl.trim(),
+        artUrl: input.artUrl?.trim() ?? '',
+        license: input.license.trim(),
+        contact: input.contact.trim(),
+        note: input.note.trim(),
+        status: 'pending',
+        submittedAt: Date.now(),
+        reviewNote: '',
+      };
+      const db = structuredClone(get().db);
+      db.submissions = [submission, ...db.submissions];
+      commit(db);
+      notify('Submission received — an administrator will review it.');
+    },
+
+    reviewSubmission: (id, status, note) => {
+      const db = structuredClone(get().db);
+      const submission = db.submissions.find((entry) => entry.id === id);
+      if (!submission) return;
+      submission.status = status;
+      submission.reviewNote = note ?? '';
+      if (status === 'approved') {
+        const track: Track = {
+          id: `local:${submission.id}`,
+          source: 'local',
+          sourceId: submission.id,
+          title: submission.title,
+          artist: submission.artist,
+          artistId: null,
+          album: null,
+          albumId: null,
+          art: submission.artUrl || null,
+          durationMs: 0,
+          genre: null,
+          mood: null,
+          year: null,
+          license: submission.license,
+          attribution: submission.artist,
+          permalink: null,
+          externalUrl: null,
+          audioUrl: submission.audioUrl,
+          playable: true,
+        };
+        db.catalog = [track, ...db.catalog.filter((entry) => entry.id !== track.id)];
+      }
+      commit(db);
+      notify(status === 'approved' ? 'Approved and published.' : 'Submission rejected.');
+    },
+
+    notify,
+    dismissToast: () => set({ toast: null }),
+  };
+});
+
+export function playableOf(tracks: readonly Track[]): Track[] {
+  return tracks.filter((track) => track.playable);
+}
