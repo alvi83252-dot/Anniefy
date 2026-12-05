@@ -28,6 +28,9 @@ interface Persisted {
 
 const STORE_KEY = 'anniefy.player.v1';
 
+/** Rescues a failed stream (e.g. by handing it to Spotify's embed). */
+export type UnplayableHandler = (track: Track) => boolean;
+
 function shuffleArray<T>(items: readonly T[]): T[] {
   const copy = [...items];
   for (let i = copy.length - 1; i > 0; i -= 1) {
@@ -47,6 +50,7 @@ class AudioEngine {
   private listeners = new Set<(snapshot: PlayerSnapshot) => void>();
   private persistTimer: number | undefined;
   private consecutiveErrors = 0;
+  private unplayableHandlers = new Set<UnplayableHandler>();
   private pendingSeek: number | null = null;
   /** A restored queue stays silent until the listener presses play. */
   private restorePending = false;
@@ -175,14 +179,30 @@ class AudioEngine {
     }
   }
 
+  /**
+   * A stream that dies (expired preview, dead host) can still be heard if a
+   * handler takes it over. Handlers return true when they did.
+   */
+  onUnplayable(handler: UnplayableHandler): () => void {
+    this.unplayableHandlers.add(handler);
+    return () => this.unplayableHandlers.delete(handler);
+  }
+
   private handleFailure(): void {
     const current = this.state.current;
+    this.consecutiveErrors += 1;
+    const rescued = current
+      ? [...this.unplayableHandlers].some((handler) => handler(current))
+      : false;
+    if (rescued) {
+      this.emit({ buffering: false, playing: false, error: null });
+      return;
+    }
     this.emit({
       buffering: false,
       playing: false,
       error: current ? `Could not stream “${current.title}”. Trying the next track.` : 'Playback failed.',
     });
-    this.consecutiveErrors += 1;
     if (this.consecutiveErrors > 3 || this.state.queue.length <= 1) return;
     window.setTimeout(() => this.next(true), 900);
   }
