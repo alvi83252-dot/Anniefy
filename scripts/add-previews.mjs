@@ -136,7 +136,8 @@ for (const [index, track] of target.entries()) {
 
 payload.matched = payload.playlist.tracks.filter((track) => track.playable).length;
 payload.previewed = payload.playlist.tracks.filter((track) => track.preview).length;
-payload.playlist.description = `${payload.playlist.description.replace(/\s*Every track.*$/, '')} Every track is audible here: full independent uploads where they exist, otherwise an official 30-second preview.`;
+const baseDescription = payload.playlist.description.replace(/\s*Every track.*$/, '').replace(/\.$/, '');
+payload.playlist.description = `${baseDescription}. Every track is audible here: full independent uploads where they exist, otherwise an official 30-second preview.`;
 payload.updatedAt = new Date().toISOString();
 console.log(`\n${added} previews added — ${payload.playlist.tracks.length - payload.matched} tracks still open only on Spotify`);
 
