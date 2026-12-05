@@ -6,7 +6,8 @@ export type Source =
   | 'jamendo'
   | 'ccmixter'
   | 'local'
-  | 'spotify';
+  | 'spotify'
+  | 'youtube';
 export type RepeatMode = 'off' | 'all' | 'one';
 /**
  * How much of the recording a result represents. `full` is a whole authorised

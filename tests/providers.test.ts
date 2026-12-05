@@ -293,7 +293,8 @@ describe('provider registry', () => {
     expect(PROVIDERS.length).toBeGreaterThanOrEqual(4);
     for (const provider of PROVIDERS) {
       expect(provider.search).toBeTypeOf('function');
-      expect(provider.status()).toBe('live');
+      // YouTube declares 'needs-key' until VITE_YOUTUBE_API_KEY is present.
+      expect(['live', 'needs-key']).toContain(provider.status());
       expect(provider.catalogue.length).toBeGreaterThan(10);
     }
   });

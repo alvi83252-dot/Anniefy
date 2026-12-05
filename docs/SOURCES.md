@@ -20,6 +20,40 @@ attribution.
 
 ## Integrated providers
 
+### YouTube
+
+| | |
+| --- | --- |
+| Catalogue | Official videos and audio uploads, plus every public playlist (provider estimate) |
+| Access | YouTube Data API v3 with a key in `VITE_YOUTUBE_API_KEY` |
+| Playback | The whole song in YouTube's official embedded player; no stream is extracted |
+| Cost | Free; the player's ads pay the rights holders |
+| Licence | YouTube and rights-holder terms; the official player only |
+| Status | **Live — provider's player, full length** |
+
+YouTube is where the mainstream recordings usually are, in the rights holder's
+own upload, so it is the one source that plays a major-label release in full
+without a subscription. The Data API supplies the catalogue — search, titles,
+artist, artwork, real running times and every page of a public playlist — and
+the official embedded player supplies the audio. Anniefy never downloads,
+extracts or re-hosts a byte of it; pulling the stream out of the player would be
+the illegal version of this integration, and it is not done.
+
+Quota shapes the design. The Data API is free up to 10,000 units a day, and one
+search costs 100 of them while one playlist page costs 1. So searches are cached
+for ten minutes, at most 25 results are asked for, and 80% of the quota is the
+hard ceiling for search: past it YouTube reports that its allowance for the day
+is used up and the other sources still answer. Playlist imports are effectively
+free, so a 500-song playlist is read page by page to the end rather than
+truncated — `playlistItems` is followed to its last `nextPageToken`.
+
+Upload titles are read as `Artist - Song`, with official/lyrics/4K tags dropped,
+so a video from a lyrics channel still credits the real artist while a remix or
+live take keeps the words that identify it as a different recording. A YouTube
+import opens as a playlist whose `Play all` hands the whole thing to YouTube's
+`videoseries` player, in order, so every song plays in full. `src/lib/youtube.ts`,
+`src/lib/fullPlayer.ts`, `src/pages/ImportPage.tsx`.
+
 ### Audius
 
 | | |
@@ -240,8 +274,10 @@ Caching and limits:
 
 - No DRM, authentication or geographic restriction is bypassed.
 - No audio is copied, re-hosted or proxied; the browser plays the source URL.
-- Private keys and access tokens never go into `VITE_*` variables. This build
-  needs none: every integrated provider is keyless in the browser.
+- Private keys and access tokens never go into `VITE_*` variables. The one
+  `VITE_*` key in this build is YouTube's Data API key, which Google issues for
+  browser use: restrict it to the site's address in Google Cloud Console so the
+  quota can only be spent from the app itself.
 - Attribution and licence text travel with each track and appear in the
   track menu.
 - A provider that requires a licence Anniefy does not hold is never streamed by

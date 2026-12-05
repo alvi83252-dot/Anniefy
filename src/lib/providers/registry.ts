@@ -6,6 +6,7 @@ import * as deezer from '../deezer';
 import * as archive from './archive';
 import * as wikimedia from './wikimedia';
 import * as jamendo from './jamendo';
+import * as youtube from '../youtube';
 
 /**
  * The provider registry.
@@ -23,6 +24,31 @@ import * as jamendo from './jamendo';
 const BUDGET_MS = 11_000;
 
 export const PROVIDERS: MusicProvider[] = [
+  {
+    id: 'youtube',
+    name: 'YouTube',
+    homepage: 'https://www.youtube.com/music',
+    docsUrl: 'https://developers.google.com/youtube/v3',
+    catalogue: 'Official uploads of mainstream releases plus every public playlist (provider estimate)',
+    access: 'YouTube Data API v3 with a key in VITE_YOUTUBE_API_KEY. A search costs 100 of the 10,000 free units a day; a playlist page costs 1.',
+    playback: 'Full songs in YouTube’s official embedded player — the rights holder’s own upload, never an extracted stream.',
+    cost: 'Free. The player may show ads, and those pay the rights holders.',
+    licence: 'YouTube and rights-holder terms; playback only through the official player',
+    fullLength: 'provider-player',
+    integrated: true,
+    status: () => (youtube.youtubeEnabled() ? 'live' : 'needs-key'),
+    summary: 'Official videos and audio uploads, plus whole public playlists, played by YouTube itself.',
+    notes: [
+      'Searches are cached for ten minutes and budgeted, because the API charges 100 units a search.',
+      'A whole playlist is imported page by page, so a 500-song playlist arrives complete.',
+      'Anniefy never downloads, extracts or re-hosts the audio: the official player serves it.',
+      'Titles are read as “Artist - Song”, so an upload from a lyrics channel still credits the artist.',
+    ],
+    search: async (query, options = {}) => ({
+      tracks: await youtube.searchTracks(query, options.limit ?? 20, options.signal),
+      total: null,
+    }),
+  },
   {
     id: 'audius',
     name: 'Audius',

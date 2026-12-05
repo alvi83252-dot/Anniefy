@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2, ExternalLink, Import, KeyRound, Link2, Loader2, ShieldCheck } from 'lucide-react';
+import { CheckCircle2, ExternalLink, Import, KeyRound, Link2, Loader2, MonitorPlay, ShieldCheck } from 'lucide-react';
 import {
   beginSpotifyLogin,
   getSpotifyToken,
@@ -11,6 +11,7 @@ import {
   type ImportResult,
 } from '../lib/spotify';
 import { resolveSpotifyLink } from '../lib/spotifyLink';
+import { importYoutubePlaylist, youtubeEnabled, type YoutubeImport } from '../lib/youtube';
 import { toPathId } from '../lib/ids';
 import { useApp } from '../store/app';
 import type { Playlist } from '../types';
@@ -28,7 +29,35 @@ export function ImportPage() {
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // YouTube is the one source that plays mainstream releases in full, so its
+  // import is its own panel rather than an advanced option.
+  const [ytUrl, setYtUrl] = useState('');
+  const [ytBusy, setYtBusy] = useState(false);
+  const [ytProgress, setYtProgress] = useState<{ done: number; total: number } | null>(null);
+  const [ytError, setYtError] = useState<string | null>(null);
+  const [ytAdded, setYtAdded] = useState<YoutubeImport | null>(null);
+
   const clientId = spotifyClientId();
+  const youtubeReady = youtubeEnabled();
+
+  const importFromYoutube = async () => {
+    setYtError(null);
+    setYtAdded(null);
+    setYtProgress({ done: 0, total: 0 });
+    setYtBusy(true);
+    try {
+      const imported = await importYoutubePlaylist(ytUrl, {
+        onProgress: (done, total) => setYtProgress({ done, total }),
+      });
+      saveImported(imported.playlist);
+      setYtAdded(imported);
+    } catch (problem) {
+      setYtError(problem instanceof Error ? problem.message : 'That playlist could not be imported.');
+    } finally {
+      setYtBusy(false);
+      setYtProgress(null);
+    }
+  };
 
   const reset = () => {
     setLinked(null);
@@ -155,6 +184,64 @@ export function ImportPage() {
       ) : null}
 
       <section className="space-y-4 rounded-2xl border border-line bg-surface/60 p-5">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <p className="flex items-center gap-2 text-sm font-medium">
+              <MonitorPlay className="h-4 w-4 text-pink" /> YouTube playlist
+            </p>
+            <p className="mt-1 text-[11px] leading-relaxed text-fog">
+              Every song in full, in order, in YouTube’s official player. A 500-song playlist is read page by page, so
+              none are left behind.
+            </p>
+          </div>
+          <Badge tone="mint">Full songs</Badge>
+        </div>
+        <input
+          value={ytUrl}
+          onChange={(event) => setYtUrl(event.target.value)}
+          placeholder="https://www.youtube.com/playlist?list=…"
+          className="h-11 w-full rounded-xl border border-line bg-ink px-3 text-sm outline-none focus:border-violet/50"
+        />
+        {ytError ? (
+          <p className="rounded-xl border border-pink/30 bg-pink/5 px-3 py-2 text-sm text-pink">{ytError}</p>
+        ) : null}
+        {ytProgress && ytProgress.total > 0 ? (
+          <p className="text-[11px] text-fog">
+            Reading {ytProgress.done} of {ytProgress.total} songs from YouTube…
+          </p>
+        ) : null}
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={importFromYoutube}
+            disabled={ytBusy || !ytUrl.trim()}
+            className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-violet via-pink to-mint px-5 py-2.5 text-sm font-semibold text-ink disabled:opacity-60"
+          >
+            {ytBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <MonitorPlay className="h-4 w-4" />}
+            {ytBusy ? 'Reading the playlist…' : 'Import from YouTube'}
+          </button>
+          {!youtubeReady ? (
+            <span className="text-[11px] text-fog/80">
+              Needs <code className="text-mint">VITE_YOUTUBE_API_KEY</code> — see docs/SOURCES.md.
+            </span>
+          ) : null}
+        </div>
+        {ytAdded ? (
+          <div className="rounded-xl border border-mint/30 bg-mint/5 p-3">
+            <p className="flex items-center gap-2 text-sm font-medium text-mint">
+              <CheckCircle2 className="h-4 w-4" /> “{ytAdded.playlist.name}” added — {ytAdded.total} songs
+            </p>
+            <Link
+              to={`/playlist/${toPathId(ytAdded.playlist.id)}`}
+              className="mt-2 inline-flex text-sm text-chalk underline decoration-mint/50 hover:text-mint"
+            >
+              Open the playlist
+            </Link>
+          </div>
+        ) : null}
+      </section>
+
+      <section className="space-y-4 rounded-2xl border border-line bg-surface/60 p-5">
         <div>
           <p className="flex items-center gap-2 text-sm font-medium">
             <Link2 className="h-4 w-4 text-violet" /> Shared playlist link
@@ -258,7 +345,8 @@ export function ImportPage() {
           <li>· A shared link needs no sign-in: Anniefy reads the public name and cover only.</li>
           <li>· The playlist plays inside Anniefy through Spotify's official player, never in a new tab.</li>
           <li>· With a token, each song is matched to an artist-uploaded track on Audius for full playback here.</li>
-          <li>· Anniefy never downloads, proxies or re-hosts Spotify audio.</li>
+          <li>· YouTube playlists arrive complete and play in full in YouTube’s official player.</li>
+          <li>· Anniefy never downloads, proxies or re-hosts Spotify or YouTube audio.</li>
         </ul>
         <p className="mt-3 text-[11px] text-fog/70">
           Full setup notes live in <code className="text-mint">docs/SPOTIFY.md</code>.

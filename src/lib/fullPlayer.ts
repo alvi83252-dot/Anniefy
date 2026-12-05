@@ -1,7 +1,8 @@
 import type { Playlist, Track } from '../types';
 import { spotifyEmbedUrl, spotifyPlaylistEmbedUrl } from './spotifyEmbed';
+import { youtubeVideoId } from './youtube';
 
-export type FullPlayerProvider = 'Deezer' | 'Spotify';
+export type FullPlayerProvider = 'Deezer' | 'Spotify' | 'YouTube';
 
 export interface FullPlayerTarget {
   provider: FullPlayerProvider;
@@ -22,9 +23,21 @@ function deezerId(track: Track): string | null {
  * Major-label audio cannot be streamed by Anniefy itself: no licence comes with
  * a public catalogue. Those songs play through the platform that does hold the
  * licence, which is also what gives the listener the whole track rather than a
- * clip — Deezer for its catalogue, Spotify for imports.
+ * clip — Deezer for its catalogue, Spotify for imports, YouTube for its own
+ * uploads. Every player is the platform's official embed; no audio is extracted.
  */
 export function fullPlayerFor(track: Track): FullPlayerTarget | null {
+  const video = youtubeVideoId(track);
+  if (video && deezerId(track) === null) {
+    return {
+      provider: 'YouTube',
+      // The rights holder's upload, played by YouTube — full length, ads and all.
+      url: `https://www.youtube-nocookie.com/embed/${video}?autoplay=1&rel=0&modestbranding=1&playsinline=1`,
+      openUrl: track.externalUrl ?? track.permalink ?? `https://www.youtube.com/watch?v=${video}`,
+      height: 232,
+    };
+  }
+
   const id = deezerId(track);
   if (id) {
     return {
@@ -50,6 +63,18 @@ export function fullPlayerFor(track: Track): FullPlayerTarget | null {
 
 /** The whole album/playlist in the same player, so "play all" also plays in full. */
 export function releasePlayerFor(playlist: Playlist): FullPlayerTarget | null {
+  if (playlist.id.startsWith('youtube:')) {
+    const id = playlist.id.slice('youtube:'.length);
+    if (!/^[A-Za-z0-9_-]{10,}$/.test(id)) return null;
+    return {
+      provider: 'YouTube',
+      // `videoseries` plays the playlist in order, every song in full.
+      url: `https://www.youtube-nocookie.com/embed/videoseries?list=${id}&rel=0&playsinline=1`,
+      openUrl: playlist.externalUrl ?? `https://www.youtube.com/playlist?list=${id}`,
+      height: 420,
+    };
+  }
+
   const url = spotifyPlaylistEmbedUrl(playlist);
   if (url) {
     return {

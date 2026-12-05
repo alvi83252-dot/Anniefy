@@ -56,6 +56,11 @@ export function EmbedDock() {
             Deezer gives signed-out listeners 30 seconds. Sign in to Deezer inside this player to hear the whole song.
           </p>
         ) : null}
+        {track.source === 'youtube' ? (
+          <p className="border-t border-line/60 px-3 py-2 text-[11px] leading-relaxed text-fog">
+            The whole song, played by YouTube. Ads on it pay the rights holder — Anniefy never touches the audio.
+          </p>
+        ) : null}
         <iframe
           key={url}
           title={`${provider} player — ${track.title}`}
@@ -94,7 +99,9 @@ export function PlaylistEmbed({ playlist }: { playlist: Playlist }) {
           <p className="text-[11px] leading-relaxed text-fog">
             {target.provider === 'Deezer'
               ? 'Deezer plays 30 seconds to signed-out listeners; sign in inside this player for whole songs. Songs that exist as an open upload play in full here instead.'
-              : `Full songs, streamed by ${target.provider} inside Anniefy — no new tab.`}
+              : target.provider === 'YouTube'
+                ? 'Every song in this playlist plays in full, in order, in YouTube’s official player. Ads there pay the rights holders.'
+                : `Full songs, streamed by ${target.provider} inside Anniefy — no new tab.`}
           </p>
         </div>
         <button

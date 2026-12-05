@@ -90,6 +90,9 @@ export function PlaylistPage() {
 
   const playable = playlist.tracks.filter((track) => track.playable);
   const linkedOnly = playlist.tracks.length === 0;
+  // A YouTube import already plays every song in full in YouTube's player, so
+  // "play all" hands the whole playlist to that player instead of a queue.
+  const fromYouTube = playlist.id.startsWith('youtube:');
   const totalMs = playlist.tracks.reduce((sum, track) => sum + track.durationMs, 0);
   const editable = Boolean(owned) && playlist.kind === 'user';
   const sharedOnly = Boolean(shared) && !owned;
@@ -148,15 +151,23 @@ export function PlaylistPage() {
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone={playlist.kind === 'imported' ? 'violet' : 'mint'}>
-              {playlist.kind === 'user' ? 'Your playlist' : playlist.kind === 'imported' ? 'Spotify import' : 'Catalogue'}
+              {playlist.kind === 'user'
+                ? 'Your playlist'
+                : playlist.kind === 'imported'
+                  ? fromYouTube
+                    ? 'YouTube import'
+                    : 'Spotify import'
+                  : 'Catalogue'}
             </Badge>
             <Badge>{playlist.isPublic ? 'Public' : 'Private'}</Badge>
             {sharedOnly ? <Badge tone="violet">Shared with you</Badge> : null}
             {playlist.kind === 'imported' && playlist.tracks.length > 0 ? (
               <Badge tone="mint">
-                {playable.length === playlist.tracks.length
-                  ? `All ${playlist.tracks.length} play here`
-                  : `${playable.length} of ${playlist.tracks.length} play here`}
+                {fromYouTube
+                  ? `All ${playlist.tracks.length} play in full`
+                  : playable.length === playlist.tracks.length
+                    ? `All ${playlist.tracks.length} play here`
+                    : `${playable.length} of ${playlist.tracks.length} play here`}
               </Badge>
             ) : null}
           </div>
@@ -171,12 +182,12 @@ export function PlaylistPage() {
           </p>
 
           <div className="mt-5 flex flex-wrap items-center gap-3">
-            {linkedOnly ? (
+            {linkedOnly || fromYouTube ? (
               <a
                 href="#playlist-player"
                 className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-violet via-pink to-mint px-5 py-2.5 text-sm font-semibold text-ink shadow-lg shadow-violet/25"
               >
-                Play inside Anniefy
+                {fromYouTube ? `Play all ${playlist.tracks.length} in YouTube` : 'Play inside Anniefy'}
               </a>
             ) : (
               <PlayButton
@@ -252,7 +263,9 @@ export function PlaylistPage() {
 
           {playlist.kind === 'imported' && playlist.tracks.length > 0 ? (
             <p className="mt-4 max-w-2xl rounded-xl border border-line bg-surface/70 px-3 py-2 text-[11px] leading-relaxed text-fog">
-              {playlist.id.startsWith('deezer:')
+              {fromYouTube
+                ? `${playlist.tracks.length} songs imported from YouTube with their titles, artwork and real running times. The whole playlist plays in full, in order, in YouTube's official player — Anniefy never downloads or re-hosts the audio, and the ads there pay the rights holders.`
+                : playlist.id.startsWith('deezer:')
                 ? `${playlist.tracks.length} songs from Deezer's catalogue. Pressing play first looks for each song as a full independent upload; the rest play in Deezer's own player — 30 seconds signed out, the whole song once you sign in there. Anniefy never streams or re-hosts their audio itself.`
                 : `Imported metadata from Spotify. ${playable.length} of ${playlist.tracks.length} tracks stream in full from independent uploads, and pressing play looks for a full upload for the rest before handing them to Spotify's player, which plays 30 seconds to signed-out listeners. Anniefy never re-hosts or streams Spotify's audio itself.`}
             </p>

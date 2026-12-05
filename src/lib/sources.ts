@@ -8,6 +8,7 @@ const NAMES: Record<string, string> = {
   ccmixter: 'ccMixter',
   deezer: 'Deezer',
   spotify: 'Spotify',
+  youtube: 'YouTube',
   local: 'Source',
 };
 
