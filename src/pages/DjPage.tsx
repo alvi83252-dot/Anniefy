@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Heart, History, ListMusic, Loader2, Mic2, Search, Sparkles, Square, Volume2, VolumeX } from 'lucide-react';
-import { searchAll } from '../lib/catalog';
 import { cn } from '../lib/cn';
-import { buildSources, defaultSourceId, type DjSource } from '../lib/dj';
+import { buildSources, defaultSourceId, djSearch, type DjSource } from '../lib/dj';
 import { speechAvailable, speechVoices } from '../lib/speech';
 import { topArtist, topGenres } from '../lib/recommend';
 import { fmtTime } from '../lib/format';
@@ -48,13 +47,12 @@ export function DjPage() {
     if (!value || searching) return;
     setSearching(true);
     try {
-      const result = await searchAll(value);
-      const playable = result.tracks.filter((track) => track.playable && track.audioUrl);
-      if (playable.length === 0) {
-        notify(`No playable songs matched “${value}”.`);
+      const { tracks, label } = await djSearch(value);
+      if (tracks.length === 0) {
+        notify(`Nothing that can play here matches “${value}”. Try an artist, a song, or a mood like “chill”.`);
         return;
       }
-      startTracks(playable, `“${value}”`);
+      startTracks(tracks, label);
     } catch {
       notify('Could not reach the catalogue — try again in a moment.');
     } finally {
@@ -251,7 +249,8 @@ export function DjPage() {
         <h2 className="text-lg font-semibold tracking-tight sm:text-xl">Play anything</h2>
         <p className="mt-1 max-w-2xl text-sm leading-relaxed text-fog">
           Not only your lists: name an artist, a song or a mood and the DJ digs through the catalogue for what can play
-          here.
+          here. It plays the actual recording, not a sped-up or remix upload, and widens a mood like “late night chill”
+          into a set that works.
         </p>
         <form onSubmit={playAnything} className="mt-3 flex flex-col gap-2 sm:flex-row">
           <label className="relative flex-1">

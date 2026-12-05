@@ -1,6 +1,7 @@
 import type { Track } from '../types';
 import { player } from './audio';
 import { useApp } from '../store/app';
+import { useEmbed } from '../store/embed';
 import { useJam } from '../store/jam';
 
 /**
@@ -14,6 +15,12 @@ export function queueTrack(track: Track): void {
     return;
   }
   if (!track.playable) {
+    // Anniefy holds no licence for this recording, but its own platform does,
+    // so open that player rather than dropping the request.
+    if (useEmbed.getState().open(track)) {
+      useApp.getState().notify(`“${track.title}” plays in ${'its own player'} — that song cannot join the queue.`);
+      return;
+    }
     useApp.getState().notify('That track cannot stream here yet.');
     return;
   }
@@ -29,6 +36,10 @@ export function playNext(track: Track): void {
     return;
   }
   if (!track.playable) {
+    if (useEmbed.getState().open(track)) {
+      useApp.getState().notify(`“${track.title}” plays in its own player — it cannot join the queue.`);
+      return;
+    }
     useApp.getState().notify('That track cannot stream here yet.');
     return;
   }

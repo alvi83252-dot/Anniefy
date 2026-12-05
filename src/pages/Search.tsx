@@ -73,7 +73,7 @@ export function SearchPage() {
 
   const playlists = useMemo(() => [...localPlaylists, ...results.playlists], [localPlaylists, results.playlists]);
   const hasResults = results.tracks.length + results.artists.length + playlists.length > 0;
-  const previews = results.tracks.filter((track) => track.source === 'deezer').length;
+  const fullHere = results.tracks.filter((track) => track.playable).length;
 
   return (
     <div className="space-y-8">
@@ -145,13 +145,13 @@ export function SearchPage() {
               <SectionHeader
                 title="Songs"
                 subtitle={
-                  previews > 0
-                    ? `${results.tracks.length} songs · ${previews} 30-second Deezer previews`
-                    : `${results.tracks.length} matches in the catalogue`
+                  results.tracks.length - fullHere > 0
+                    ? `${results.tracks.length} songs · ${fullHere} stream in full here, ${results.tracks.length - fullHere} in Deezer’s player`
+                    : `${results.tracks.length} full songs`
                 }
               />
               <div className="space-y-0.5">
-                {results.tracks.slice(0, tab === 'all' ? 8 : 50).map((track, index) => (
+                {results.tracks.slice(0, tab === 'all' ? 8 : 100).map((track, index) => (
                   <TrackRow
                     key={track.id}
                     track={track}

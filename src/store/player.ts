@@ -1,7 +1,5 @@
 import { create } from 'zustand';
 import { player, type PlayerSnapshot } from '../lib/audio';
-import { freshTrack } from '../lib/deezer';
-import { useApp } from './app';
 import type { Track } from '../types';
 
 interface PlayerActions {
@@ -46,23 +44,3 @@ export const usePlayer = create<PlayerStore>(() => ({
 }));
 
 player.subscribe((snapshot) => usePlayer.setState(snapshot));
-
-// Deezer preview links expire within the hour, so a song saved to a playlist
-// earlier points at a dead URL. Resolve a fresh link and keep playing instead
-// of skipping the track.
-const recovering = new Set<string>();
-player.onUnplayable((track) => {
-  if (track.source !== 'deezer' || !track.sourceId || recovering.has(track.id)) return false;
-  recovering.add(track.id);
-  void freshTrack(track.sourceId)
-    .then((fresh) => {
-      if (!fresh?.audioUrl) {
-        useApp.getState().notify(`“${track.title}” is not available right now.`);
-        return;
-      }
-      player.replaceCurrent(fresh);
-    })
-    .catch(() => useApp.getState().notify(`Could not reach Deezer for “${track.title}”.`))
-    .finally(() => recovering.delete(track.id));
-  return true;
-});

@@ -164,8 +164,13 @@ export const useDj = create<DjStore>((set, get) => ({
     handle = null;
     if (hideTimer) window.clearTimeout(hideTimer);
     unduck();
+    // Stopping the DJ stops the set it was hosting: leaving the music running
+    // would mean songs keep playing with nobody on air.
+    player.pause();
     session = null;
     previousTrack = null;
+    introduced = new Set();
+    lastTrackId = null;
     set({ enabled: false, speaking: false, line: null, lineTrack: null });
   },
 

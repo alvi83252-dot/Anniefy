@@ -3,7 +3,6 @@ import type { Track } from '../types';
 import { usePlayer } from '../store/player';
 import { useApp } from '../store/app';
 import { useEmbed } from '../store/embed';
-import { spotifyEmbedUrl } from './spotifyEmbed';
 
 /** Starts playback at `index` inside `tracks` and records it in listening history. */
 export function usePlayTracks() {
@@ -16,9 +15,9 @@ export function usePlayTracks() {
       const clicked = tracks[index];
       if (!clicked) return;
       if (!clicked.playable) {
-        // No locally licensed audio: play it in-app through Spotify's player.
-        if (spotifyEmbedUrl(clicked)) openEmbed(clicked);
-        else if (clicked.externalUrl) window.open(clicked.externalUrl, '_blank', 'noopener,noreferrer');
+        // No audio Anniefy may stream: the recording's own platform plays it.
+        if (openEmbed(clicked)) return;
+        if (clicked.externalUrl) window.open(clicked.externalUrl, '_blank', 'noopener,noreferrer');
         else useApp.getState().notify('This track has no streamable audio here.');
         return;
       }
@@ -37,8 +36,8 @@ export function usePlaySingle() {
   return useCallback(
     (track: Track, context = 'Single') => {
       if (!track.playable) {
-        if (spotifyEmbedUrl(track)) openEmbed(track);
-        else if (track.externalUrl) window.open(track.externalUrl, '_blank', 'noopener,noreferrer');
+        if (openEmbed(track)) return;
+        if (track.externalUrl) window.open(track.externalUrl, '_blank', 'noopener,noreferrer');
         else useApp.getState().notify('This track has no streamable audio here.');
         return;
       }

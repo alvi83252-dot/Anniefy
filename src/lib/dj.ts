@@ -1,5 +1,5 @@
 import type { LibraryData, Track } from '../types';
-import { SEED, dedupe } from './catalog';
+import { SEED, dedupe, isVersionUpload, searchAll } from './catalog';
 import { CAFE } from './system';
 
 /**
@@ -194,14 +194,14 @@ export interface OpeningContext {
 export function buildOpening({ sourceLabel, first, now = Date.now(), rng = Math.random }: OpeningContext): string {
   const hello = pick(
     [
-      `${capitalise(partOfDay(now))}. I'm your Anniefy DJ, and ${sourceLabel} is my set.`,
-      `${capitalise(partOfDay(now))}. I'm taking over with ${sourceLabel}.`,
-      `${capitalise(partOfDay(now))}. Here's ${sourceLabel}, picked around what you actually play.`,
+      `${capitalise(partOfDay(now))} on Anniefy. I'm your DJ, and this is ${sourceLabel}.`,
+      `Hey, it's ${partOfDay(now)}. You're on Anniefy, and I've got ${sourceLabel} lined up.`,
+      `${capitalise(partOfDay(now))} here. I'm taking over with ${sourceLabel}, picked around what you actually play.`,
     ],
     rng,
   );
   if (!first) return hello;
-  return `${hello} Opening with ${first.artist} — ${first.title}.`;
+  return `${hello} Let's open with ${first.artist}, and ${first.title}.`;
 }
 
 export interface IntroContext {
@@ -218,17 +218,24 @@ export function buildIntro({ track, previous, sourceLabel, lib, rng = Math.rando
 
   if (previous) {
     lines.push(
-      pick([`That was ${previous.title}.`, `${previous.title}, done.`, `Good one — ${previous.title}.`], rng),
+      pick(
+        [
+          `That was ${previous.title}, from ${previous.artist}.`,
+          `${previous.title}, by ${previous.artist}. Done.`,
+          `Good one, that was ${previous.title}.`,
+        ],
+        rng,
+      ),
     );
   }
 
   lines.push(
     pick(
       [
-        `Here's ${track.title} by ${track.artist}.`,
-        `Next up: ${track.artist} with ${track.title}.`,
-        `${track.title}, from ${track.artist}.`,
-        `Keeping it going with ${track.title} — ${track.artist}.`,
+        `Here's ${track.title}, from ${track.artist}.`,
+        `Next up, ${track.artist} with ${track.title}.`,
+        `This one's ${track.title}, by ${track.artist}.`,
+        `Keeping it moving with ${track.artist}, and ${track.title}.`,
       ],
       rng,
     ),
@@ -236,14 +243,59 @@ export function buildIntro({ track, previous, sourceLabel, lib, rng = Math.rando
 
   const colour: string[] = [];
   const plays = lib.history.filter((entry) => entry.track.id === track.id).length;
-  if (plays >= 3) colour.push(`You've come back to this ${plays} times.`);
+  if (plays >= 3) colour.push(`You've come back to this one ${plays} times, so you know it.`);
   else if (lib.liked.some((entry) => entry.id === track.id)) colour.push('This is one you saved.');
-  if (track.year) colour.push(`From ${track.year}.`);
+  if (track.year) colour.push(`This goes back to ${track.year}.`);
   if (rng() < 0.22) colour.push(`Still inside ${sourceLabel}.`);
 
   const notes = colour.filter(() => rng() < 0.6).slice(0, 2);
   if (notes.length > 0) lines.push(...notes);
-  else if (rng() < 0.25) lines.push(pick(['Settle in.', 'Turn it up a little.', 'This is the good part.'], rng));
+  else if (rng() < 0.25) {
+    lines.push(pick(['Settle in.', 'Turn it up a little.', 'This is the good part.'], rng));
+  }
 
   return lines.join(' ');
+}
+
+/** Mood words a listener types, mapped onto a catalogue search that works. */
+const MOOD_HINTS: { words: string[]; query: string }[] = [
+  { words: ['chill', 'relax', 'calm', 'easy', 'study', 'focus', 'lofi', 'lo-fi', 'sleep', 'quiet'], query: 'lo-fi' },
+  { words: ['party', 'hype', 'energy', 'energetic', 'workout', 'gym', 'dance', 'club'], query: 'Electronic' },
+  { words: ['sad', 'heartbreak', 'melancholy', 'cry', 'rain'], query: 'R&B/Soul' },
+  { words: ['romantic', 'love', 'date', 'slow'], query: 'R&B/Soul' },
+  { words: ['happy', 'sunny', 'feel good', 'good vibes'], query: 'Pop' },
+  { words: ['rap', 'hip hop', 'hip-hop', 'bars'], query: 'Hip-Hop/Rap' },
+  { words: ['rock', 'guitar', 'loud'], query: 'Rock' },
+  { words: ['jazz', 'swing', 'late set'], query: 'Jazz' },
+  { words: ['classical', 'strings'], query: 'Classical' },
+  { words: ['afrobeats', 'afro', 'amapiano'], query: 'Afrobeats' },
+];
+
+export function moodQuery(value: string): string | null {
+  const needle = value.toLowerCase();
+  return MOOD_HINTS.find((hint) => hint.words.some((word) => needle.includes(word)))?.query ?? null;
+}
+
+/**
+ * The set for whatever a listener names: an artist or song the catalogue knows
+ * is used as-is, a mood word widens into a catalogue search so a set can still
+ * start, and reworks only fill in when no actual recording can be played.
+ */
+export async function djSearch(value: string): Promise<{ tracks: Track[]; label: string }> {
+  const term = value.trim();
+  const label = `“${term}”`;
+  if (!term) return { tracks: [], label };
+
+  const direct = await searchAll(term);
+  let tracks = dedupe(direct.tracks.filter(canStream));
+  const originals = tracks.filter((track) => !isVersionUpload(track));
+  if (originals.length >= 3) tracks = originals;
+  if (tracks.length >= 3) return { tracks, label };
+
+  const mood = moodQuery(term);
+  if (!mood) return { tracks, label };
+
+  const widened = await searchAll(mood);
+  const extra = dedupe(widened.tracks.filter(canStream)).filter((track) => !isVersionUpload(track));
+  return { tracks: dedupe([...tracks, ...extra]), label: `${label} · ${mood.toLowerCase()}` };
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { PREVIEW_MS, toTrack } from '../src/lib/deezer';
+import { toTrack } from '../src/lib/deezer';
+import { fullPlayerFor } from '../src/lib/fullPlayer';
 import { mergeTracks } from '../src/lib/catalog';
 import type { Track } from '../src/types';
 
@@ -9,7 +10,6 @@ const base = {
   title: 'Blinding Lights',
   duration: 200,
   rank: 984_833,
-  preview: 'https://cdnt-preview.dzcdn.net/api/1/1/1/b/2/0/preview.mp3',
   link: 'https://www.deezer.com/track/908604612',
   artist: { id: 4050205, name: 'The Weeknd' },
   album: {
@@ -20,9 +20,10 @@ const base = {
 };
 
 function fixture(id: string, title: string, artist: string, popularity?: number): Track {
+  const isDeezer = id.startsWith('deezer:');
   return {
     id,
-    source: id.startsWith('deezer:') ? 'deezer' : 'audius',
+    source: isDeezer ? 'deezer' : 'audius',
     sourceId: id,
     title,
     artist,
@@ -30,7 +31,7 @@ function fixture(id: string, title: string, artist: string, popularity?: number)
     album: null,
     albumId: null,
     art: null,
-    durationMs: 30_000,
+    durationMs: 200_000,
     genre: null,
     mood: null,
     year: null,
@@ -38,22 +39,49 @@ function fixture(id: string, title: string, artist: string, popularity?: number)
     attribution: null,
     permalink: null,
     externalUrl: null,
-    audioUrl: id.startsWith('deezer:') ? 'https://example.com/preview.mp3' : 'https://example.com/full.mp3',
-    playable: true,
+    // Deezer songs carry no stream of their own; Audius uploads do.
+    audioUrl: isDeezer ? null : 'https://example.com/full.mp3',
+    playable: !isDeezer,
     popularity,
   };
 }
 
 describe('Deezer catalogue', () => {
-  it('maps a search hit onto a playable preview track', () => {
+  it('maps a search hit with its real running time and no stream of its own', () => {
     const mapped = toTrack(base);
     expect(mapped?.source).toBe('deezer');
     expect(mapped?.id).toBe('deezer:908604612');
-    expect(mapped?.audioUrl).toBe(base.preview);
-    expect(mapped?.playable).toBe(true);
-    expect(mapped?.durationMs).toBe(PREVIEW_MS);
-    expect(mapped?.license).toContain('preview');
+    expect(mapped?.audioUrl).toBeNull();
+    expect(mapped?.playable).toBe(false);
+    expect(mapped?.durationMs).toBe(200_000);
     expect(mapped?.albumId).toBe('deezer:131157652');
+    expect(mapped?.license).toContain('Deezer');
+  });
+
+  it('hands the song to Deezer’s own player, which serves the whole track', () => {
+    const mapped = toTrack(base);
+    const target = mapped ? fullPlayerFor(mapped) : null;
+    expect(target?.provider).toBe('Deezer');
+    expect(target?.url).toBe('https://widget.deezer.com/widget/dark/track/908604612?autoplay=true');
+    expect(target?.openUrl).toBe(base.link);
+  });
+
+  it('plays a Spotify import through Spotify’s player', () => {
+    const id = '4cOdK2wGLETKBW3PvgPWqT';
+    const track: Track = {
+      ...fixture('audius:1', 'Blinding Lights', 'The Weeknd'),
+      id: `spotify:${id}`,
+      source: 'spotify',
+      sourceId: id,
+      externalUrl: `https://open.spotify.com/track/${id}`,
+    };
+    const target = fullPlayerFor(track);
+    expect(target?.provider).toBe('Spotify');
+    expect(target?.url).toContain(`/embed/track/${id}`);
+  });
+
+  it('has no player for a link that belongs to neither platform', () => {
+    expect(fullPlayerFor(fixture('audius:1', 'One', 'A'))).toBeNull();
   });
 
   it('normalises the popularity rank used for ordering', () => {
@@ -61,10 +89,10 @@ describe('Deezer catalogue', () => {
     expect(toTrack({ ...base, rank: 2_000_000 })?.popularity).toBe(1);
   });
 
-  it('keeps a track without a preview visible but not playable', () => {
-    const mapped = toTrack({ ...base, preview: undefined });
+  it('keeps every readable song, playable here or not', () => {
+    const mapped = toTrack({ ...base, duration: undefined });
     expect(mapped?.playable).toBe(false);
-    expect(mapped?.audioUrl).toBeNull();
+    expect(mapped?.durationMs).toBe(0);
     expect(mapped?.externalUrl).toBe(base.link);
   });
 
@@ -112,10 +140,30 @@ describe('mergeTracks', () => {
   });
 
   it('floats the exact title above a version of it', () => {
-    const cover = fixture('deezer:1', 'Blinding Lights (Piano Version)', 'Flying Fingers', 0.9);
+    const remix = fixture('deezer:1', 'Blinding Lights (Remix)', 'Flying Fingers', 0.9);
     const original = fixture('deezer:2', 'Blinding Lights', 'The Weeknd', 0.5);
 
-    expect(mergeTracks([], [cover, original], 'blinding lights').map((entry) => entry.id)).toEqual([
+    expect(mergeTracks([], [remix, original], 'blinding lights').map((entry) => entry.id)).toEqual([
+      'deezer:2',
+      'deezer:1',
+    ]);
+  });
+
+  it('sinks a sped-up or remixed upload even when it is the more popular one', () => {
+    const original = fixture('audius:1', 'Blinding Lights', 'The Weeknd', 0.1);
+    const spedUp = fixture('audius:2', 'Blinding Lights (Sped Up)', 'Nightcore Edits', 0.99);
+
+    expect(mergeTracks([spedUp, original], [], 'blinding lights').map((entry) => entry.id)).toEqual([
+      'audius:1',
+      'audius:2',
+    ]);
+  });
+
+  it('still finds the remix when that is what was asked for', () => {
+    const original = fixture('deezer:1', 'Blinding Lights', 'The Weeknd', 0.9);
+    const remix = fixture('deezer:2', 'Blinding Lights (Remix)', 'The Weeknd', 0.4);
+
+    expect(mergeTracks([], [original, remix], 'blinding lights remix').map((entry) => entry.id)).toEqual([
       'deezer:2',
       'deezer:1',
     ]);

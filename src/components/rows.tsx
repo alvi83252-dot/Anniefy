@@ -17,8 +17,10 @@ import { cn } from '../lib/cn';
 import { fmtCount, fmtTime } from '../lib/format';
 import { toPathId } from '../lib/ids';
 import { playNext, queueTrack } from '../lib/queue';
+import { fullPlayerFor } from '../lib/fullPlayer';
 import type { Artist, Playlist, Track } from '../types';
 import { useApp } from '../store/app';
+import { useEmbed } from '../store/embed';
 import { usePlayer } from '../store/player';
 import { Badge, Cover, EqBars, LikeButton, Modal, PlayButton } from './ui';
 
@@ -142,10 +144,6 @@ export function TrackRow({
                   <Badge>
                     <ExternalLink className="h-3 w-3" /> {sourceName(track)}
                   </Badge>
-                </span>
-              ) : track.source === 'deezer' ? (
-                <span className="hidden shrink-0 sm:inline-flex">
-                  <Badge>30s preview</Badge>
                 </span>
               ) : null}
             </div>
@@ -435,11 +433,25 @@ export function PlayAllButtons({
   const playing = usePlayer((state) => state.playing);
   const current = usePlayer((state) => state.current);
   const recordPlay = useApp((state) => state.recordPlay);
+  const openEmbed = useEmbed((state) => state.open);
   const playable = tracks.filter((track) => track.playable);
 
   const isThisContext = usePlayer((state) => state.context === context);
   if (playable.length === 0) {
-    return <span className="text-sm text-fog">No streamable tracks here yet</span>;
+    // A release with nothing Anniefy may stream still plays in full: its own
+    // platform has the licence, so send the listener straight there.
+    const first = tracks[0];
+    const target = first ? fullPlayerFor(first) : null;
+    if (!first || !target) return <span className="text-sm text-fog">Nothing here to play yet</span>;
+    return (
+      <button
+        type="button"
+        onClick={() => openEmbed(first)}
+        className="inline-flex h-14 items-center gap-2 rounded-full bg-chalk px-6 text-sm font-semibold text-ink transition hover:scale-[1.02]"
+      >
+        <Play className="h-4 w-4 fill-ink" /> Play in {target.provider}
+      </button>
+    );
   }
 
   return (

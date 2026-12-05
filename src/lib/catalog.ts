@@ -122,10 +122,65 @@ function trackKey(track: Track): string {
   );
 }
 
+function tokens(value: string): string[] {
+  return normalise(value).split(' ').filter(Boolean);
+}
+
+/** Words that mark an upload as a version of a song, not the song itself. */
+const VERSION_WORDS = [
+  'remix',
+  'remixed',
+  'rmx',
+  'rework',
+  'bootleg',
+  'mashup',
+  'edit',
+  'flip',
+  'slowed',
+  'reverb',
+  'nightcore',
+  'sped',
+  'extended',
+  'instrumental',
+  'karaoke',
+  'cover',
+  'tribute',
+  'version',
+  'live',
+  'session',
+  'demo',
+  'stripped',
+  'acoustic',
+  'piano',
+  '8d',
+  'remake',
+];
+
+/** True for reworks, covers and other uploads that are not the recording asked for. */
+export function isVersionUpload(track: Track): boolean {
+  return tokens(`${track.title} ${track.album ?? ''}`).some((word) => VERSION_WORDS.includes(word));
+}
+
+/**
+ * A listener who asks for a song wants that song, so an upload tagged as a
+ * remix, cover, live take or sped-up edit sits below the original recording —
+ * unless they asked for that version by name.
+ */
+function versionPenalty(track: Track, needle: string): number {
+  const asked = tokens(needle);
+  let penalty = 0;
+  for (const word of tokens(`${track.title} ${track.album ?? ''}`)) {
+    if (!VERSION_WORDS.includes(word) || asked.includes(word)) continue;
+    penalty -= 2.4;
+    if (penalty <= -4.8) break;
+  }
+  return penalty;
+}
+
 /**
  * Deezer's own ranking still puts covers and remixes near the real recording,
- * so results are re-scored on how well the title and artist match the query
- * plus how popular the recording is.
+ * so results are re-scored on how well the title and artist match the query,
+ * how popular the recording is, and whether it is the recording at all.
  */
 function relevance(track: Track, needle: string): number {
   const title = normalise(track.title);
@@ -141,7 +196,7 @@ function relevance(track: Track, needle: string): number {
     const hay = `${title} ${artist}`;
     score += (words.filter((word) => hay.includes(word)).length / words.length) * 2;
   }
-  return score + (track.popularity ?? 0) * 3;
+  return score + (track.popularity ?? 0) * 3 + versionPenalty(track, needle);
 }
 
 /**
@@ -173,7 +228,7 @@ export async function searchAll(query: string): Promise<{ tracks: Track[]; artis
   // like real search results, so an outage now reads as an outage.
   const [tracks, catalogue, artists, playlists] = await Promise.all([
     guarded(() => audius.searchTracks(query, 40), []),
-    guarded(() => deezer.searchTracks(query, 50), []),
+    guarded(() => deezer.searchTracks(query, 100), []),
     guarded(() => audius.searchArtists(query), []),
     guarded(() => audius.searchPlaylists(query), []),
   ]);

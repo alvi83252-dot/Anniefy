@@ -24,7 +24,7 @@ import { Player } from './player';
 import { RightRail } from './rightRail';
 import { InstallBanner } from './installPrompt';
 import { AmbientGlow } from './ambientGlow';
-import { SpotifyEmbedDock } from './spotifyEmbed';
+import { EmbedDock } from './embedPlayer';
 import { DjCaption } from './dj';
 import { Cover } from './ui';
 import { hideNativeSplash } from '../lib/nativeShell';
@@ -332,7 +332,7 @@ export function AppShell() {
       <Player />
       <DjCaption />
       <InstallBanner />
-      <SpotifyEmbedDock />
+      <EmbedDock />
       <MobileNav />
       <Toast />
     </div>

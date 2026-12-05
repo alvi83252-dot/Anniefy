@@ -6,16 +6,14 @@ import type { Playlist, Track } from '../types';
  *
  *  - The API sends no CORS header, so requests go through its documented
  *    `output=jsonp` mode (a temporary callback script) instead of fetch.
- *  - Playback is a 30-second MP3 preview, which every browser can decode, so
- *    these results are labelled as previews and queue/jam like any track.
+ *  - Its terms do not allow handing out full audio files, so a Deezer result
+ *    has no stream of its own: pressing play hands the recording to Deezer's
+ *    official player, which serves the whole song (see `fullPlayerFor`).
  *  - Every result carries a `rank`, Deezer's popularity score. It is the only
  *    relevance signal available, and it keeps covers below the real song.
  */
 
 const API = 'https://api.deezer.com';
-
-/** Deezer previews are 30 seconds; the audio element corrects this on load. */
-export const PREVIEW_MS = 30_000;
 
 interface DeezerArtist {
   id?: number;
@@ -36,7 +34,6 @@ export interface DeezerTrack {
   title?: string;
   duration?: number;
   rank?: number;
-  preview?: string;
   link?: string;
   release_date?: string;
   artist?: DeezerArtist;
@@ -102,8 +99,7 @@ function jsonp<T>(path: string, ttl = TTL): Promise<T> {
 
 export function toTrack(input: DeezerTrack | undefined | null): Track | null {
   if (!input?.id || !input.title || input.readable === false) return null;
-  const preview = input.preview ?? null;
-  const page = input.link ?? null;
+  const page = input.link ?? `https://www.deezer.com/track/${input.id}`;
   const rank = typeof input.rank === 'number' ? Math.min(1, Math.max(0, input.rank / 1_000_000)) : null;
   return {
     id: `deezer:${input.id}`,
@@ -115,22 +111,25 @@ export function toTrack(input: DeezerTrack | undefined | null): Track | null {
     album: input.album?.title?.trim() ?? null,
     albumId: input.album?.id ? `deezer:${input.album.id}` : null,
     art: input.album?.cover_xl ?? input.album?.cover_big ?? input.album?.cover_medium ?? null,
-    durationMs: preview ? PREVIEW_MS : Math.round((input.duration ?? 0) * 1000),
+    // The real running time, so a Deezer song is not shown as a 30s clip.
+    durationMs: Math.max(0, Math.round((input.duration ?? 0) * 1000)),
     genre: null,
     mood: null,
     year: (input.release_date ?? '').slice(0, 4) || null,
-    license: preview ? '30-second preview · Deezer' : 'Deezer · not streamable here',
+    license: 'Full song in Deezer’s player',
     attribution: input.artist?.name ?? null,
     permalink: page,
     externalUrl: page,
-    audioUrl: preview,
-    playable: Boolean(preview),
+    // Deezer does not license third-party streaming, so there is no direct
+    // audio URL: the song plays in Deezer's own player instead.
+    audioUrl: null,
+    playable: false,
     popularity: rank,
   };
 }
 
 /** Searches the mainstream catalogue; Deezer returns the most popular first. */
-export async function searchTracks(query: string, limit = 50): Promise<Track[]> {
+export async function searchTracks(query: string, limit = 100): Promise<Track[]> {
   const term = query.trim();
   if (!term) return [];
   const size = Math.min(100, Math.max(1, limit));
@@ -138,17 +137,6 @@ export async function searchTracks(query: string, limit = 50): Promise<Track[]> 
     `/search?q=${encodeURIComponent(term)}&limit=${size}`,
   );
   return (body.data ?? []).map(toTrack).filter((track): track is Track => Boolean(track));
-}
-
-/**
- * Re-reads one track to get a fresh preview link. Deezer's preview URLs carry
- * a token that expires, so a track saved to a playlist months ago needs this
- * before it can play again.
- */
-export async function freshTrack(id: string): Promise<Track | null> {
-  if (!id.trim()) return null;
-  const body = await jsonp<DeezerTrack>(`/track/${encodeURIComponent(id)}`, 0);
-  return toTrack(body);
 }
 
 /** Resolves an album id into a release page with every track listed. */
@@ -162,7 +150,7 @@ export async function getAlbum(id: string): Promise<Playlist | null> {
   return {
     id: `deezer:${id}`,
     name: album.title?.trim() || 'Album',
-    description: `${artist} · ${tracks.length} songs from Deezer. Anniefy plays 30-second previews of these recordings; open the album for the full songs.`,
+    description: `${artist} · ${tracks.length} songs from Deezer. Every one plays in full inside Deezer’s own player.`,
     cover: album.cover_xl ?? album.cover_big ?? album.cover_medium ?? tracks.find((track) => track.art)?.art ?? null,
     tracks,
     isPublic: true,

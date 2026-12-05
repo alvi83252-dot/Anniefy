@@ -28,7 +28,7 @@ interface Persisted {
 
 const STORE_KEY = 'anniefy.player.v1';
 
-/** Rescues a failed stream (e.g. by handing it to Spotify's embed). */
+/** Rescues a failed stream (e.g. by handing it to the platform's own player). */
 export type UnplayableHandler = (track: Track) => boolean;
 
 function shuffleArray<T>(items: readonly T[]): T[] {
@@ -254,30 +254,6 @@ class AudioEngine {
       ? [playable[anchor], ...shuffleArray(playable.filter((_, i) => i !== anchor))]
       : playable;
     this.start(ordered, this.state.shuffle ? 0 : anchor, context);
-  }
-
-  /**
-   * Swaps the current track for a refreshed copy, keeping its place in the
-   * queue. Used when a stream link expired and the provider issued a new one.
-   */
-  replaceCurrent(track: Track): void {
-    const queue = [...this.state.queue];
-    if (this.state.index >= 0 && this.state.index < queue.length) queue[this.state.index] = track;
-    this.baseQueue = this.baseQueue.map((entry) => (entry.id === track.id ? track : entry));
-    this.emit({ queue, current: track, error: null });
-    if (!track.audioUrl) return;
-    if (nativePlayback.available) {
-      this.pushNativeQueue(true, 0);
-      this.persist();
-      return;
-    }
-    this.restorePending = false;
-    this.pendingSeek = null;
-    this.audio.src = track.audioUrl;
-    this.audio.currentTime = 0;
-    void this.audio.play().catch(() => this.emit({ playing: false }));
-    this.syncMediaSession();
-    this.persist();
   }
 
   playTrack(track: Track, context: string | null): void {

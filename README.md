@@ -49,10 +49,11 @@ The deployed build is the `dist/` output of `npm run build:pages`; see
 - Live Audius catalogue: trending, underground, 11 genres, search across tracks, artists
   and playlists, artist pages with top tracks and releases, album/release pages.
 - **Global search across Deezer too**, so songs people look for by name are found even when
-  no independent artist uploaded them. Deezer needs no key or account; its results play a
-  30-second MP3 preview and can be queued, liked and saved to playlists like any track.
-  Results from both catalogues are merged, de-duplicated and ranked by title/artist match
-  plus Deezer's popularity score, and Audius keeps its full upload where both have the song.
+  no independent artist uploaded them. Deezer needs no key or account; its songs come with no
+  stream Anniefy may host, so they play in full inside Deezer's own player (the dock above the
+  mini player) and can be liked and saved to playlists like any track. Results from both
+  catalogues are merged, de-duplicated and ranked by title/artist match plus Deezer's
+  popularity score, with the original recording ahead of remixes and sped-up uploads.
 - Bundled snapshot (`src/data/catalog.json`, 320 tracks / 28 artists / 8 playlists) so the
   home feed is instant and still works if the API is unreachable.
 - Your imported Spotify playlist **Cafe** (`src/data/cafe.json`, 98 tracks). All 98 play:

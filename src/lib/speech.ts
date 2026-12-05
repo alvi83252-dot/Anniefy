@@ -25,13 +25,36 @@ export function speechAvailable(): boolean {
   );
 }
 
-/** English voices only: the DJ's lines are written in English. */
-export function speechVoices(): SpeechSynthesisVoice[] {
-  if (!speechAvailable()) return [];
-  return window.speechSynthesis.getVoices().filter((voice) => voice.lang.toLowerCase().startsWith('en'));
+/**
+ * A browser usually offers a dozen English voices and the default one is often
+ * the most robotic of them. Neural/"Natural" voices read like a person, so they
+ * are ranked first, everyday voices next, and novelty or eSpeak voices last.
+ */
+const NATURAL = /\b(natural|neural|premium|enhanced|siri)\b/i;
+const FAMILIAR =
+  /google|microsoft|samantha|ava|allison|serena|karen|moira|tessa|aria|jenny|sonia|libby|emma|nicky|joanna|daniel|matthew|oliver|amy|brian|guy|ryan|nathan/i;
+const ROBOTIC =
+  /espeak|compact|novelty|albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|fred|kathy|ralph|grandma|grandpa|rocko|shelley|sandy|flo|eddy|reed/i;
+
+function scoreVoice(voice: SpeechSynthesisVoice): number {
+  let score = 0;
+  if (NATURAL.test(voice.name)) score += 12;
+  if (FAMILIAR.test(voice.name)) score += 5;
+  if (ROBOTIC.test(voice.name)) score -= 25;
+  const lang = voice.lang.toLowerCase();
+  if (lang === 'en-us' || lang === 'en-gb') score += 2;
+  if (/\ben[-_]/.test(lang)) score += 1;
+  return score;
 }
 
-const PREFERRED = /female|aria|samantha|zira|serena|karen|moira|tessa|google uk english/i;
+/** English voices only: the DJ's lines are written in English, best first. */
+export function speechVoices(): SpeechSynthesisVoice[] {
+  if (!speechAvailable()) return [];
+  return window.speechSynthesis
+    .getVoices()
+    .filter((voice) => voice.lang.toLowerCase().startsWith('en'))
+    .sort((a, b) => scoreVoice(b) - scoreVoice(a));
+}
 
 function chooseVoice(voiceUri: string | null | undefined): SpeechSynthesisVoice | null {
   if (!speechAvailable()) return null;
@@ -43,11 +66,23 @@ function chooseVoice(voiceUri: string | null | undefined): SpeechSynthesisVoice 
   }
   const english = voices.filter((voice) => voice.lang.toLowerCase().startsWith('en'));
   const pool = english.length > 0 ? english : voices;
-  return pool.find((voice) => PREFERRED.test(voice.name)) ?? pool[0];
+  return [...pool].sort((a, b) => scoreVoice(b) - scoreVoice(a))[0] ?? null;
+}
+
+/**
+ * Speech engines read punctuation as pauses, so the written em dash becomes a
+ * comma and the line lands with the timing a presenter would use.
+ */
+function spokenForm(text: string): string {
+  return text
+    .replace(/\s*[—–-]\s+/g, ', ')
+    .replace(/\s*\/\s*/g, ' and ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 export function speak(text: string, options: SpeakOptions = {}): SpeechHandle {
-  const line = text.trim();
+  const line = spokenForm(text);
   if (!line || !speechAvailable()) return SILENT;
 
   const synth = window.speechSynthesis;
@@ -67,9 +102,10 @@ export function speak(text: string, options: SpeakOptions = {}): SpeechHandle {
   } else {
     utterance.lang = 'en-US';
   }
-  utterance.rate = options.rate ?? 1.02;
+  // A slightly under-natural pace and a flat pitch keep it sounding like a
+  // person talking, not a device reading a list.
+  utterance.rate = options.rate ?? 0.97;
   utterance.pitch = options.pitch ?? 1;
-  utterance.volume = 1;
 
   let finished = false;
   let watchdog = 0;

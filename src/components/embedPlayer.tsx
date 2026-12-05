@@ -1,20 +1,24 @@
 import { useState } from 'react';
 import { ExternalLink, X } from 'lucide-react';
 import { useEmbed } from '../store/embed';
-import { spotifyPlaylistEmbedUrl } from '../lib/spotifyEmbed';
+import { releasePlayerFor } from '../lib/fullPlayer';
 import type { Playlist } from '../types';
 import { Cover } from './ui';
 
 /**
- * Tracks imported from Spotify that have no independent upload play here
- * through Spotify's official embed, so nothing in the playlist is locked.
+ * A recording Anniefy is not licensed to stream plays inside the platform that
+ * owns it. The dock keeps that player next to the app's own, so pressing play
+ * on any song in the catalogue plays the whole song without leaving the page.
  */
-export function SpotifyEmbedDock() {
+export function EmbedDock() {
   const track = useEmbed((state) => state.track);
   const url = useEmbed((state) => state.url);
+  const provider = useEmbed((state) => state.provider);
+  const openUrl = useEmbed((state) => state.openUrl);
+  const height = useEmbed((state) => state.height);
   const close = useEmbed((state) => state.close);
 
-  if (!track || !url) return null;
+  if (!track || !url || !provider) return null;
 
   return (
     <div className="fixed inset-x-0 bottom-[calc(136px+env(safe-area-inset-bottom))] z-[55] px-3 lg:bottom-[calc(104px+env(safe-area-inset-bottom))]">
@@ -23,21 +27,25 @@ export function SpotifyEmbedDock() {
           <Cover src={track.art} alt={track.title} className="h-8 w-8" rounded="rounded-md" />
           <div className="min-w-0 flex-1">
             <p className="truncate text-xs font-medium">{track.title}</p>
-            <p className="truncate text-[11px] text-fog">{track.artist} · Spotify player</p>
+            <p className="truncate text-[11px] text-fog">
+              {track.artist} · {provider} player
+            </p>
           </div>
-          <a
-            href={track.externalUrl ?? 'https://open.spotify.com'}
-            target="_blank"
-            rel="noreferrer"
-            aria-label="Open in Spotify"
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-fog transition hover:text-chalk"
-          >
-            <ExternalLink className="h-3.5 w-3.5" />
-          </a>
+          {openUrl ? (
+            <a
+              href={openUrl}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={`Open in ${provider}`}
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-fog transition hover:text-chalk"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          ) : null}
           <button
             type="button"
             onClick={close}
-            aria-label="Close Spotify player"
+            aria-label={`Close ${provider} player`}
             className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-fog transition hover:text-chalk"
           >
             <X className="h-4 w-4" />
@@ -45,9 +53,9 @@ export function SpotifyEmbedDock() {
         </div>
         <iframe
           key={url}
-          title={`Spotify player — ${track.title}`}
+          title={`${provider} player — ${track.title}`}
           src={url}
-          height={152}
+          height={height}
           width="100%"
           loading="lazy"
           allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
@@ -59,26 +67,27 @@ export function SpotifyEmbedDock() {
 }
 
 /**
- * The whole imported playlist in Spotify's official player, so every song is
- * playable in full — including the ones with no independent upload to stream.
+ * The whole imported release in the platform's player, so every song is
+ * playable in full — including the ones Anniefy has no licence to stream.
  */
-export function SpotifyPlaylistEmbed({ playlist }: { playlist: Playlist }) {
-  const url = spotifyPlaylistEmbedUrl(playlist);
+export function PlaylistEmbed({ playlist }: { playlist: Playlist }) {
+  const target = releasePlayerFor(playlist);
   const [open, setOpen] = useState(true);
-  // Two Spotify players would play over each other, so this one steps aside
+  // Two platform players would play over each other, so this one steps aside
   // whenever the floating dock has a track.
   const docked = useEmbed((state) => state.track !== null);
-  if (!url) return null;
+  const dockedProvider = useEmbed((state) => state.provider);
+  if (!target) return null;
 
   return (
     <section id="playlist-player" className="scroll-mt-20 rounded-2xl border border-line bg-surface/60 p-3">
       <div className="flex flex-wrap items-center justify-between gap-3 px-1 pb-3">
         <div>
           <p className="text-sm font-medium">
-            {playlist.tracks.length > 0 ? `Play all ${playlist.tracks.length} songs` : 'Play this playlist'}
+            {playlist.tracks.length > 0 ? `Play all ${playlist.tracks.length} songs` : 'Play this release'}
           </p>
           <p className="text-[11px] leading-relaxed text-fog">
-            Full songs, streamed by Spotify inside Anniefy — no sign-in, no new tab.
+            Full songs, streamed by {target.provider} inside Anniefy — no new tab.
           </p>
         </div>
         <button
@@ -91,15 +100,16 @@ export function SpotifyPlaylistEmbed({ playlist }: { playlist: Playlist }) {
       </div>
       {docked ? (
         <p className="rounded-xl border border-line bg-ink/40 px-3 py-4 text-xs text-fog">
-          Spotify is playing a single song in the mini player — close it to go back to the whole playlist.
+          {dockedProvider ?? 'The platform'} is playing a single song in the mini player — close it to go back to the
+          whole release.
         </p>
       ) : open ? (
         <iframe
-          key={url}
-          title={`Spotify playlist — ${playlist.name}`}
-          src={url}
+          key={target.url}
+          title={`${target.provider} — ${playlist.name}`}
+          src={target.url}
           width="100%"
-          height={380}
+          height={target.height}
           loading="lazy"
           allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
           className="block w-full rounded-xl border-0"

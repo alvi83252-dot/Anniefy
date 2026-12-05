@@ -74,10 +74,10 @@ export function DiscoverPage() {
         <section className="rounded-3xl border border-line bg-surface/60 p-5 sm:p-6">
           <h2 className="font-display text-lg font-semibold">How the catalogue works</h2>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-fog">
-            Every full track is uploaded by an independent artist and streamed through the Audius open network.
-            Search also reaches Deezer's catalogue, so a song that lives on a major label can still be found by
-            name and plays as a 30-second preview. Playlists imported from Spotify keep their metadata and link
-            back to Spotify; only tracks with a playable stream play here.
+            Every song Anniefy streams itself is uploaded by an independent artist and played through the Audius
+            open network. Search also reaches Deezer's catalogue, so a song that lives on a major label can still be
+            found by name — it plays in full inside Deezer's own player, because Anniefy holds no licence to stream
+            it. Playlists imported from Spotify keep their metadata and play through Spotify's player.
           </p>
         </section>
       </div>

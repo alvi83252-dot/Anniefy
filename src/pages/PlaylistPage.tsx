@@ -12,7 +12,7 @@ import { useApp } from '../store/app';
 import { usePlayer } from '../store/player';
 import { usePlayTracks } from '../lib/usePlay';
 import { TrackRow } from '../components/rows';
-import { SpotifyPlaylistEmbed } from '../components/spotifyEmbed';
+import { PlaylistEmbed } from '../components/embedPlayer';
 import { Badge, Cover, Empty, Modal, PlayButton } from '../components/ui';
 
 export function PlaylistPage() {
@@ -246,10 +246,9 @@ export function PlaylistPage() {
 
           {playlist.kind === 'imported' && playlist.tracks.length > 0 ? (
             <p className="mt-4 max-w-2xl rounded-xl border border-line bg-surface/70 px-3 py-2 text-[11px] leading-relaxed text-fog">
-              Imported metadata from Spotify. {playable.length} of {playlist.tracks.length} tracks stream in full
-              from independent uploads, and the other {playlist.tracks.length - playable.length} play in full through
-              Spotify's official player — every song is audible. Anniefy never re-hosts or streams Spotify's audio
-              itself.
+              {playlist.id.startsWith('deezer:')
+                ? `${playlist.tracks.length} songs from Deezer's catalogue. Every one plays in full inside Deezer's own player — Anniefy never streams or re-hosts their audio itself.`
+                : `Imported metadata from Spotify. ${playable.length} of ${playlist.tracks.length} tracks stream in full from independent uploads, and the other ${playlist.tracks.length - playable.length} play in full through Spotify's official player — every song is audible. Anniefy never re-hosts or streams Spotify's audio itself.`}
             </p>
           ) : null}
           {playlist.kind === 'audius' ? (
@@ -260,7 +259,7 @@ export function PlaylistPage() {
         </div>
       </header>
 
-      {playlist.kind === 'imported' ? <SpotifyPlaylistEmbed playlist={playlist} /> : null}
+      {playlist.kind === 'imported' ? <PlaylistEmbed playlist={playlist} /> : null}
 
       {playlist.tracks.length === 0 && playlist.kind !== 'imported' ? (
         <Empty
