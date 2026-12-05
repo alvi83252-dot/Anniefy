@@ -1,5 +1,4 @@
-import { useState } from 'react';
-import { ExternalLink, X } from 'lucide-react';
+import { ExternalLink, Play, X } from 'lucide-react';
 import { useEmbed } from '../store/embed';
 import { releasePlayerFor } from '../lib/fullPlayer';
 import type { Playlist } from '../types';
@@ -79,45 +78,46 @@ export function EmbedDock() {
 /**
  * The whole imported release in the platform's player, so every song is
  * playable in full — including the ones Anniefy has no licence to stream.
+ *
+ * It never plays by itself: mounting the frame starts its own audio, so it is
+ * only mounted when the listener asks for it, and it is unmounted the moment
+ * Anniefy's own player starts. One song sounds at a time, like a single player.
  */
 export function PlaylistEmbed({ playlist }: { playlist: Playlist }) {
   const target = releasePlayerFor(playlist);
-  const [open, setOpen] = useState(true);
-  // Two platform players would play over each other, so this one steps aside
-  // whenever the floating dock has a track.
-  const docked = useEmbed((state) => state.track !== null);
-  const dockedProvider = useEmbed((state) => state.provider);
+  const releaseId = useEmbed((state) => state.releaseId);
+  const showRelease = useEmbed((state) => state.showRelease);
+  const closeRelease = useEmbed((state) => state.closeRelease);
   if (!target) return null;
+
+  const open = releaseId === playlist.id;
+  const count = playlist.tracks.length;
 
   return (
     <section id="playlist-player" className="scroll-mt-20 rounded-2xl border border-line bg-surface/60 p-3">
       <div className="flex flex-wrap items-center justify-between gap-3 px-1 pb-3">
         <div>
-          <p className="text-sm font-medium">
-            {playlist.tracks.length > 0 ? `Play all ${playlist.tracks.length} songs` : 'Play this release'}
-          </p>
+          <p className="text-sm font-medium">{count > 0 ? `Play all ${count} songs` : 'Play this release'}</p>
           <p className="text-[11px] leading-relaxed text-fog">
             {target.provider === 'Deezer'
               ? 'Deezer plays 30 seconds to signed-out listeners; sign in inside this player for whole songs. Songs that exist as an open upload play in full here instead.'
               : target.provider === 'YouTube'
                 ? 'Every song in this playlist plays in full, in order, in YouTube’s official player. Ads there pay the rights holders.'
-                : `Full songs, streamed by ${target.provider} inside Anniefy — no new tab.`}
+                : `Full songs, streamed by ${target.provider} inside Anniefy — no new tab.`}{' '}
+            Only one player sounds at a time, so starting this one pauses Anniefy’s own player.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setOpen((value) => !value)}
-          className="rounded-full border border-line px-4 py-1.5 text-xs text-fog transition hover:text-chalk"
-        >
-          {open ? 'Hide player' : 'Show player'}
-        </button>
+        {open ? (
+          <button
+            type="button"
+            onClick={closeRelease}
+            className="rounded-full border border-line px-4 py-1.5 text-xs text-fog transition hover:text-chalk"
+          >
+            Hide player
+          </button>
+        ) : null}
       </div>
-      {docked ? (
-        <p className="rounded-xl border border-line bg-ink/40 px-3 py-4 text-xs text-fog">
-          {dockedProvider ?? 'The platform'} is playing a single song in the mini player — close it to go back to the
-          whole release.
-        </p>
-      ) : open ? (
+      {open ? (
         <iframe
           key={target.url}
           title={`${target.provider} — ${playlist.name}`}
@@ -128,7 +128,16 @@ export function PlaylistEmbed({ playlist }: { playlist: Playlist }) {
           allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
           className="block w-full rounded-xl border-0"
         />
-      ) : null}
+      ) : (
+        <button
+          type="button"
+          onClick={() => showRelease(playlist.id)}
+          className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-line bg-ink/40 px-4 py-8 text-sm font-medium text-chalk transition hover:border-violet/40 hover:bg-raised"
+        >
+          <Play className="h-4 w-4 fill-chalk" />
+          {count > 0 ? `Play all ${count} in ${target.provider}` : `Play this release in ${target.provider}`}
+        </button>
+      )}
     </section>
   );
 }

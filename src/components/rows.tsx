@@ -476,7 +476,9 @@ export function PlayAllButtons({
         playing={Boolean(isThisContext && playing && current)}
         onClick={() => {
           if (recordPlay && playable[0]) recordPlay(playable[0]);
-          playQueue(playable, 0, context);
+          // Every track is queued, including the ones only their own platform
+          // can stream: those are played there when they come up.
+          playQueue(tracks, 0, context);
         }}
         label={`Play ${context}`}
       />

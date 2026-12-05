@@ -15,6 +15,7 @@ interface PlayerActions {
   cycleRepeat: () => void;
   enqueue: (track: Track) => void;
   enqueueLast: (track: Track) => void;
+  replace: (id: string, track: Track) => void;
   removeAt: (index: number) => void;
   clearQueue: () => void;
   dismissError: () => void;
@@ -38,6 +39,7 @@ export const usePlayer = create<PlayerStore>(() => ({
   cycleRepeat: () => player.cycleRepeat(),
   enqueue: (track) => player.enqueue(track),
   enqueueLast: (track) => player.enqueueLast(track),
+  replace: (id, track) => player.replace(id, track),
   removeAt: (index) => player.removeAt(index),
   clearQueue: () => player.clearQueue(),
   dismissError: () => player.dismissError(),

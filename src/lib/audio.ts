@@ -31,6 +31,9 @@ const STORE_KEY = 'anniefy.player.v1';
 /** Rescues a failed stream (e.g. by handing it to the platform's own player). */
 export type UnplayableHandler = (track: Track) => boolean;
 
+/** Opens a song Anniefy may not stream in the platform that owns it. */
+export type PlatformHandler = (track: Track) => boolean;
+
 function shuffleArray<T>(items: readonly T[]): T[] {
   const copy = [...items];
   for (let i = copy.length - 1; i > 0; i -= 1) {
@@ -51,6 +54,7 @@ class AudioEngine {
   private persistTimer: number | undefined;
   private consecutiveErrors = 0;
   private unplayableHandlers = new Set<UnplayableHandler>();
+  private platformHandlers = new Set<PlatformHandler>();
   private pendingSeek: number | null = null;
   /** A restored queue stays silent until the listener presses play. */
   private restorePending = false;
@@ -156,7 +160,9 @@ class AudioEngine {
       const raw = localStorage.getItem(STORE_KEY);
       if (!raw) return;
       const saved = JSON.parse(raw) as Partial<Persisted>;
-      const queue = Array.isArray(saved.queue) ? saved.queue.filter((track) => track?.playable && track.audioUrl) : [];
+      // Every queued song is restored, including the ones only their platform
+      // can stream: pressing play on one reopens that platform's player.
+      const queue = Array.isArray(saved.queue) ? saved.queue.filter((track) => Boolean(track?.id)) : [];
       if (queue.length === 0) return;
       const index = Math.min(Math.max(0, saved.index ?? 0), queue.length - 1);
       this.baseQueue = [...queue];
@@ -186,6 +192,23 @@ class AudioEngine {
   onUnplayable(handler: UnplayableHandler): () => void {
     this.unplayableHandlers.add(handler);
     return () => this.unplayableHandlers.delete(handler);
+  }
+
+  /**
+   * Where a song goes when Anniefy has no licence to stream it. The handler
+   * that opens the platform's player returns true; nothing is left playing
+   * here first, so the two can never sound at once.
+   */
+  onNeedsPlatform(handler: PlatformHandler): () => void {
+    this.platformHandlers.add(handler);
+    return () => this.platformHandlers.delete(handler);
+  }
+
+  private handOff(track: Track): void {
+    for (const handler of this.platformHandlers) {
+      if (handler(track)) return;
+    }
+    this.emit({ error: `“${track.title}” only plays on its own platform — open it from the track menu.` });
   }
 
   private handleFailure(): void {
@@ -240,27 +263,25 @@ class AudioEngine {
     }
   }
 
-  /** Starts a queue. Non-playable entries are shown in the playlist, not queued. */
+  /**
+   * Starts a queue with every song in it, in order. A song Anniefy may not
+   * stream stays queued and is handed to its platform's own player when it
+   * comes up, so a release is never trimmed down to the songs with audio here.
+   */
   playQueue(tracks: readonly Track[], startIndex: number, context: string | null): void {
-    const playable = tracks.filter((track) => track.playable && track.audioUrl);
-    if (playable.length === 0) {
+    if (tracks.length === 0) {
       this.emit({ error: 'Nothing in here can be streamed yet — try an independent artist.' });
       return;
     }
-    const clicked = tracks[startIndex];
-    const anchor = clicked ? Math.max(0, playable.findIndex((track) => track.id === clicked.id)) : 0;
-    this.baseQueue = playable;
+    const anchor = Math.min(Math.max(0, startIndex), tracks.length - 1);
+    this.baseQueue = [...tracks];
     const ordered = this.state.shuffle
-      ? [playable[anchor], ...shuffleArray(playable.filter((_, i) => i !== anchor))]
-      : playable;
+      ? [tracks[anchor], ...shuffleArray(tracks.filter((_, i) => i !== anchor))]
+      : [...tracks];
     this.start(ordered, this.state.shuffle ? 0 : anchor, context);
   }
 
   playTrack(track: Track, context: string | null): void {
-    if (!track.playable || !track.audioUrl) {
-      this.emit({ error: 'This track has no streamable audio here. Open it on its source platform.' });
-      return;
-    }
     this.baseQueue = [track];
     this.start([track], 0, context);
   }
@@ -280,7 +301,18 @@ class AudioEngine {
       error: null,
       buffering: Boolean(this.state.playing),
     });
-    if (!current?.audioUrl) return;
+    if (!current) return;
+    if (!current.playable || !current.audioUrl) {
+      // Only the platform that owns this recording may stream it. The local
+      // engine stops before that player opens, so one song plays at a time.
+      this.audio.pause();
+      this.audio.removeAttribute('src');
+      if (nativePlayback.available) void nativePlayback.stop();
+      this.emit({ playing: false, buffering: false });
+      this.handOff(current);
+      this.persist();
+      return;
+    }
     if (nativePlayback.available) {
       this.pushNativeQueue(true, 0);
       this.persist();
@@ -321,6 +353,11 @@ class AudioEngine {
       return;
     }
 
+    if (!current.playable || !current.audioUrl) {
+      this.handOff(current);
+      return;
+    }
+
     // A restored queue has no media loaded yet: load it on the first gesture so
     // page load does not fire network or autoplay errors.
     if (this.restorePending && current.audioUrl) {
@@ -357,6 +394,10 @@ class AudioEngine {
       return;
     }
     if (auto && repeat === 'one') {
+      if (!this.state.current?.audioUrl) {
+        this.start(queue, index, this.state.context);
+        return;
+      }
       this.audio.currentTime = 0;
       void this.audio.play().catch(() => undefined);
       return;
@@ -448,15 +489,24 @@ class AudioEngine {
     this.insert(track, this.state.queue.length);
   }
 
+  /**
+   * Swaps a queued song for its playable version without moving it in line.
+   * That is how a whole release stays complete and in order while the songs
+   * without audio here are still being matched.
+   */
+  replace(id: string, track: Track): void {
+    if (!this.state.queue.some((entry) => entry.id === id)) return;
+    this.baseQueue = this.baseQueue.map((entry) => (entry.id === id ? track : entry));
+    this.emit({ queue: this.state.queue.map((entry) => (entry.id === id ? track : entry)) });
+    if (nativePlayback.available) this.pushNativeQueue(this.state.playing, this.state.progressMs);
+    this.persist();
+  }
+
   playNext(track: Track): void {
     this.enqueue(track);
   }
 
   private insert(track: Track, at: number): void {
-    if (!track.playable) {
-      this.emit({ error: 'That track is not streamable here.' });
-      return;
-    }
     const queue = [...this.state.queue];
     const exists = queue.findIndex((entry) => entry.id === track.id);
     if (exists >= 0) queue.splice(exists, 1);
@@ -503,9 +553,17 @@ class AudioEngine {
   }
 
   private pushNativeQueue(autoplay: boolean, positionMs: number): void {
+    const current = this.state.current;
+    // Media3 can only play files. When the current song belongs to a platform
+    // player, the service is stopped rather than handed a silent entry.
+    if (current && (!current.playable || !current.audioUrl)) {
+      void nativePlayback.stop();
+      return;
+    }
+    const tracks = this.state.queue.filter((track) => track.playable && track.audioUrl);
     void nativePlayback.setQueue({
-      tracks: this.state.queue.map(toNativeTrack),
-      index: Math.max(0, this.state.index),
+      tracks: tracks.map(toNativeTrack),
+      index: Math.max(0, tracks.findIndex((track) => track.id === current?.id)),
       positionMs: Math.max(0, positionMs),
       autoplay,
       volume: this.state.volume,

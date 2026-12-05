@@ -8,7 +8,9 @@ import { fmtLong } from '../lib/format';
 import { decodePlaylistShare, encodePlaylistShare, playlistShareUrl } from '../lib/share';
 import { fromPathId, toPathId } from '../lib/ids';
 import { findPlaylist } from '../lib/system';
+import { releasePlayerFor } from '../lib/fullPlayer';
 import { useApp } from '../store/app';
+import { useEmbed } from '../store/embed';
 import { useFullStream } from '../store/fullStream';
 import { usePlayer } from '../store/player';
 import { usePlayTracks } from '../lib/usePlay';
@@ -35,6 +37,7 @@ export function PlaylistPage() {
   const notify = useApp((state) => state.notify);
   const playTracks = usePlayTracks();
   const playRelease = useFullStream((state) => state.playRelease);
+  const showRelease = useEmbed((state) => state.showRelease);
   const toggleShuffle = usePlayer((state) => state.toggleShuffle);
   const shuffle = usePlayer((state) => state.shuffle);
 
@@ -90,6 +93,7 @@ export function PlaylistPage() {
 
   const playable = playlist.tracks.filter((track) => track.playable);
   const linkedOnly = playlist.tracks.length === 0;
+  const releaseTarget = releasePlayerFor(playlist);
   // A YouTube import already plays every song in full in YouTube's player, so
   // "play all" hands the whole playlist to that player instead of a queue.
   const fromYouTube = playlist.id.startsWith('youtube:');
@@ -192,7 +196,15 @@ export function PlaylistPage() {
             ) : (
               <PlayButton
                 size="lg"
-                onClick={() => void playRelease(playlist.tracks, playlist.name)}
+                onClick={() => {
+                  // Nothing in the import streams here: its own platform plays
+                  // the whole release, every song, in that player.
+                  if (playlist.kind === 'imported' && playable.length === 0 && releaseTarget) {
+                    showRelease(playlist.id);
+                    return;
+                  }
+                  void playRelease(playlist.tracks, playlist.name);
+                }}
                 label={`Play ${playlist.name}`}
               />
             )}
@@ -201,7 +213,7 @@ export function PlaylistPage() {
                 type="button"
                 onClick={() => {
                   if (!shuffle) toggleShuffle();
-                  playTracks(playable.length > 0 ? playable : playlist.tracks, 0, playlist.name);
+                  playTracks(playlist.tracks, 0, playlist.name);
                 }}
                 className="grid h-11 w-11 place-items-center rounded-full border border-line text-fog transition hover:border-mint/40 hover:text-mint"
                 aria-label="Shuffle play"
