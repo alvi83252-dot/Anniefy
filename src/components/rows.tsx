@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { cn } from '../lib/cn';
 import { fmtCount, fmtTime } from '../lib/format';
+import { toPathId } from '../lib/ids';
 import type { Artist, Playlist, Track } from '../types';
 import { useApp } from '../store/app';
 import { usePlayer } from '../store/player';
@@ -97,7 +98,7 @@ export function TrackRow({
         {showAlbum && track.album ? (
           <p className="hidden w-40 shrink-0 truncate text-xs text-fog xl:block">
             {track.albumId ? (
-              <Link to={`/album/${encodeURIComponent(track.albumId)}`} className="hover:text-chalk hover:underline">
+              <Link to={`/album/${toPathId(track.albumId)}`} className="hover:text-chalk hover:underline">
                 {track.album}
               </Link>
             ) : (
@@ -302,7 +303,7 @@ export function PlaylistCard({
   onPlay?: () => void;
   fluid?: boolean;
 }) {
-  const href = `/playlist/${encodeURIComponent(playlist.id)}`;
+  const href = `/playlist/${toPathId(playlist.id)}`;
   return (
     <div className={cn('group', fluid ? 'w-full' : 'w-40 shrink-0 snap-start sm:w-44')}>
       <div className="relative aspect-square overflow-hidden rounded-2xl bg-raised shadow-lg shadow-black/20">
@@ -330,7 +331,7 @@ export function PlaylistCard({
 export function ArtistCard({ artist }: { artist: Artist }) {
   return (
     <Link
-      to={`/artist/${encodeURIComponent(artist.id)}`}
+      to={`/artist/${toPathId(artist.id)}`}
       className="group w-36 shrink-0 snap-start text-center sm:w-40"
     >
       <div className="relative mx-auto aspect-square w-full overflow-hidden rounded-full bg-raised shadow-lg shadow-black/20">

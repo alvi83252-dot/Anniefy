@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { BadgeCheck, ExternalLink, Shuffle } from 'lucide-react';
 import { artistPage } from '../lib/catalog';
 import { fmtCount } from '../lib/format';
+import { fromPathId } from '../lib/ids';
 import { useApp } from '../store/app';
 import { usePlayer } from '../store/player';
 import { usePlayTracks } from '../lib/usePlay';
@@ -12,12 +13,13 @@ import type { Artist, Playlist, Track } from '../types';
 
 export function ArtistPage() {
   const { id = '' } = useParams();
+  const artistId = fromPathId(id);
   const [artist, setArtist] = useState<Artist | null>(null);
   const [tracks, setTracks] = useState<Track[]>([]);
   const [albums, setAlbums] = useState<Playlist[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const following = useApp((state) => state.lib.following.some((entry) => entry.id === id));
+  const following = useApp((state) => state.lib.following.some((entry) => entry.id === artistId));
   const toggleFollow = useApp((state) => state.toggleFollow);
   const playTracks = usePlayTracks();
   const toggleShuffle = usePlayer((state) => state.toggleShuffle);
@@ -26,7 +28,7 @@ export function ArtistPage() {
   useEffect(() => {
     let alive = true;
     setLoading(true);
-    artistPage(id)
+    artistPage(artistId)
       .then((value) => {
         if (!alive) return;
         setArtist(value.artist);
@@ -39,7 +41,7 @@ export function ArtistPage() {
     return () => {
       alive = false;
     };
-  }, [id]);
+  }, [artistId]);
 
   if (loading) {
     return (

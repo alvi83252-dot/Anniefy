@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { ExternalLink } from 'lucide-react';
 import { SEED } from '../lib/catalog';
+import { toPathId } from '../lib/ids';
 import { relatedTracks } from '../lib/recommend';
 import type { Track } from '../types';
 import { usePlayer } from '../store/player';
@@ -33,7 +34,7 @@ export function RightRail() {
           <Cover src={current.art} alt={current.title} className="aspect-square w-full" rounded="rounded-2xl" />
           <p className="mt-3 truncate font-display text-lg font-semibold">{current.title}</p>
           <Link
-            to={current.artistId ? `/artist/${encodeURIComponent(current.artistId)}` : '/search'}
+            to={current.artistId ? `/artist/${toPathId(current.artistId)}` : '/search'}
             className="truncate text-sm text-fog hover:text-chalk"
           >
             {current.artist}

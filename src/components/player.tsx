@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { cn } from '../lib/cn';
 import { fmtTime } from '../lib/format';
+import { toPathId } from '../lib/ids';
 import { usePlayer } from '../store/player';
 import { Cover, LikeButton } from './ui';
 
@@ -391,7 +392,7 @@ export function Player() {
               <div className="min-w-0">
                 <p className="truncate font-display text-2xl font-semibold">{current.title}</p>
                 <Link
-                  to={current.artistId ? `/artist/${encodeURIComponent(current.artistId)}` : '/search'}
+                  to={current.artistId ? `/artist/${toPathId(current.artistId)}` : '/search'}
                   className="mt-1 block truncate text-sm text-fog hover:text-chalk"
                 >
                   {current.artist}

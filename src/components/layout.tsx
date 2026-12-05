@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { cn } from '../lib/cn';
+import { toPathId } from '../lib/ids';
 import { useApp } from '../store/app';
 import { Player } from './player';
 import { RightRail } from './rightRail';
@@ -109,7 +110,7 @@ function Sidebar() {
           type="button"
           onClick={() => {
             const id = createPlaylist();
-            navigate(`/playlist/${encodeURIComponent(id)}`);
+            navigate(`/playlist/${toPathId(id)}`);
           }}
           aria-label="Create playlist"
           className="grid h-6 w-6 place-items-center rounded-full text-fog transition hover:text-chalk"
@@ -127,7 +128,7 @@ function Sidebar() {
           playlists.map((playlist) => (
             <Link
               key={playlist.id}
-              to={`/playlist/${encodeURIComponent(playlist.id)}`}
+              to={`/playlist/${toPathId(playlist.id)}`}
               className="flex items-center gap-2 rounded-lg px-2 py-1.5 transition hover:bg-raised"
             >
               <Cover src={playlist.cover} alt={playlist.name} className="h-8 w-8" rounded="rounded-md" />
@@ -272,7 +273,7 @@ function MobileNav() {
         type="button"
         onClick={() => {
           const id = useApp.getState().createPlaylist();
-          navigate(`/playlist/${encodeURIComponent(id)}`);
+          navigate(`/playlist/${toPathId(id)}`);
         }}
         className="flex h-16 flex-col items-center justify-center gap-1 text-[10px] text-fog"
       >

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ExternalLink, Pencil, Share2, Shuffle, Trash2 } from 'lucide-react';
 import { fmtLong } from '../lib/format';
+import { fromPathId, toPathId } from '../lib/ids';
 import { findPlaylist } from '../lib/system';
 import { useApp } from '../store/app';
 import { usePlayer } from '../store/player';
@@ -13,7 +14,8 @@ export function PlaylistPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const lib = useApp((state) => state.lib);
-  const playlist = useMemo(() => findPlaylist(id, lib), [id, lib]);
+  const playlistId = fromPathId(id);
+  const playlist = useMemo(() => findPlaylist(playlistId, lib), [playlistId, lib]);
   const updatePlaylist = useApp((state) => state.updatePlaylist);
   const deletePlaylist = useApp((state) => state.deletePlaylist);
   const removeTrack = useApp((state) => state.removeTrackFromPlaylist);
@@ -56,7 +58,7 @@ export function PlaylistPage() {
   };
 
   const share = () => {
-    const url = `${window.location.origin}${import.meta.env.BASE_URL}playlist/${encodeURIComponent(playlist.id)}`;
+    const url = `${window.location.origin}${import.meta.env.BASE_URL}playlist/${toPathId(playlist.id)}`;
     void navigator.clipboard?.writeText(url);
     notify('Playlist link copied');
   };

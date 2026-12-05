@@ -14,6 +14,19 @@ const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
 const page = await context.newPage();
 
+/** CDN resets happen; retry navigation twice before failing. */
+async function goto(target, onPage = page) {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      await onPage.goto(target, { waitUntil: 'domcontentloaded' });
+      return;
+    } catch (error) {
+      if (attempt === 2) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+    }
+  }
+}
+
 const consoleErrors = [];
 const pageErrors = [];
 const media = [];
@@ -26,10 +39,12 @@ page.on('response', (response) => {
   if (response.request().resourceType() === 'media') {
     media.push({ status: response.status(), url: response.url().slice(0, 80) });
   }
-  if (response.status() >= 400) failedResponses.push(response.url());
+  if (response.status() >= 400) {
+    failedResponses.push({ url: response.url(), type: response.request().resourceType() });
+  }
 });
 
-await page.goto(BASE, { waitUntil: 'domcontentloaded' });
+await goto(BASE);
 await page.getByRole('heading', { name: /Cafe is on repeat/i }).waitFor({ timeout: 30_000 });
 check('home renders', true);
 
@@ -60,7 +75,7 @@ const stillPaused = Number(await page.locator('input[aria-label="Seek"]').first(
 check('pause stops progress', stillPaused - paused < 300, `${paused} → ${stillPaused}`);
 
 // --- likes persist across reload -----------------------------------------
-await page.goto(`${BASE}liked`, { waitUntil: 'domcontentloaded' });
+await goto(`${BASE}liked`);
 await page.getByRole('heading', { name: 'Liked Songs' }).waitFor();
 check('liked page renders', true);
 
@@ -69,7 +84,7 @@ if (await firstLike.count()) {
   await firstLike.click();
   await page.waitForTimeout(500);
 }
-await page.goto(`${BASE}library`, { waitUntil: 'domcontentloaded' });
+await goto(`${BASE}library`);
 await page.waitForTimeout(800);
 await page.getByRole('button', { name: /^Liked/ }).click();
 const likedRows = await page.locator('p.truncate.text-sm.font-medium').count();
@@ -81,7 +96,7 @@ const likedAfterReload = await page.locator('p.truncate.text-sm.font-medium').co
 check('library persists after reload', likedAfterReload > 0, `${likedAfterReload} rows`);
 
 // --- signup + playlist ----------------------------------------------------
-await page.goto(`${BASE}signup`, { waitUntil: 'domcontentloaded' });
+await goto(`${BASE}signup`);
 await page.getByPlaceholder('Annemari').fill('Annemari Test');
 await page.getByPlaceholder('you@example.com').fill(`smoke${Date.now()}@anniefy.test`);
 await page.getByPlaceholder('At least 8 characters').fill('smoke1234');
@@ -95,13 +110,13 @@ check('playlist created', true);
 const playlistHeading = await page.locator('h1').first().textContent();
 check('playlist page opens', Boolean(playlistHeading), playlistHeading?.trim());
 
-await page.goto(`${BASE}admin`, { waitUntil: 'domcontentloaded' });
+await goto(`${BASE}admin`);
 const adminHeading = await page.getByRole('heading', { name: /Catalogue control/i }).count();
 check('first account is the administrator', adminHeading === 1);
 
 // --- mobile layout --------------------------------------------------------
 const mobile = await browser.newPage({ viewport: { width: 390, height: 844 } });
-await mobile.goto(BASE, { waitUntil: 'domcontentloaded' });
+await goto(BASE, mobile);
 await mobile.getByRole('heading', { name: /Cafe is on repeat/i }).waitFor({ timeout: 30_000 });
 const overflow = await mobile.evaluate(
   () => document.documentElement.scrollWidth - window.innerWidth,
@@ -110,17 +125,37 @@ check('mobile has no horizontal overflow', overflow <= 1, `${overflow}px`);
 const mobileNav = await mobile.locator('nav.fixed.inset-x-0.bottom-0').count();
 check('mobile navigation is present', mobileNav > 0);
 
+// --- deep link on a static host ------------------------------------------
+const deep = await context.newPage();
+await goto(`${BASE}discover`, deep);
+await deep.getByRole('heading', { name: 'Discover' }).waitFor({ timeout: 25_000 });
+check('deep links open on a static host', true);
+await deep.close();
+
+// A shared link to the imported playlist must open with every track listed.
+const cafe = await context.newPage();
+await goto(`${BASE}playlist/spotify~3HI23UgK9Vnp085nnHh8jt`, cafe);
+await cafe.getByRole('heading', { name: 'Cafe', exact: true }).waitFor({ timeout: 25_000 });
+const cafeRows = await cafe.getByRole('button', { name: /^More options for/ }).count();
+const cafeBadge = await cafe.getByText(/\d+ of \d+ play free/).count();
+check('shared playlist link lists the whole import', cafeRows === 98 && cafeBadge === 1, `${cafeRows} tracks`);
+await cafe.close();
+
 // Third-party artwork or fonts can 5xx independently of the app; the UI falls
 // back to a gradient. Only failures from the app origin are treated as bugs.
 const origin = new URL(BASE).origin;
-const appFailures = failedResponses.filter((url) => url.startsWith(origin));
+// Document 404s are the static-host SPA fallback: 404.html redirects deep links
+// into the app. They are verified separately by the deep-link check above.
+const appFailures = failedResponses
+  .filter((entry) => entry.url.startsWith(origin) && entry.type !== 'document')
+  .map((entry) => entry.url);
 const relevantErrors = consoleErrors.filter(
   (text) => !/Failed to load resource|favicon|autoplay|NotAllowedError|play\(\) failed/i.test(text),
 );
 check('no failed app requests', appFailures.length === 0, appFailures.slice(0, 2).join(' | '));
 check('no console errors', relevantErrors.length === 0, relevantErrors.slice(0, 3).join(' | '));
 check('no uncaught page errors', pageErrors.length === 0, pageErrors.slice(0, 2).join(' | '));
-const external = failedResponses.filter((url) => !url.startsWith(origin));
+const external = failedResponses.filter((entry) => !entry.url.startsWith(origin));
 if (external.length > 0) console.log(`  (ignored ${external.length} third-party resource failures)`);
 await mobile.close();
 

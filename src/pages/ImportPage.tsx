@@ -10,6 +10,7 @@ import {
   storeSpotifyToken,
   type ImportResult,
 } from '../lib/spotify';
+import { toPathId } from '../lib/ids';
 import { useApp } from '../store/app';
 import { Badge } from '../components/ui';
 
@@ -89,7 +90,7 @@ export function ImportPage() {
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             <Link
-              to={`/playlist/${encodeURIComponent(result.playlist.id)}`}
+              to={`/playlist/${toPathId(result.playlist.id)}`}
               className="rounded-full bg-chalk px-5 py-2 text-sm font-semibold text-ink"
             >
               Open the playlist

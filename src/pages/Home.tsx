@@ -5,6 +5,7 @@ import { SEED, homeFeed, type HomeFeed } from '../lib/catalog';
 import { buildSections } from '../lib/recommend';
 import { CAFE, CAFE_MATCHED, CAFE_TOTAL, allTracks, curatedPlaylists } from '../lib/system';
 import { greeting } from '../lib/format';
+import { toPathId } from '../lib/ids';
 import { useApp } from '../store/app';
 import { usePlayTracks } from '../lib/usePlay';
 import { Shelf } from '../components/shelf';
@@ -81,7 +82,7 @@ export function HomePage() {
                 Play {cafePlayable.length} free tracks
               </button>
               <Link
-                to={`/playlist/${encodeURIComponent(CAFE.id)}`}
+                to={`/playlist/${toPathId(CAFE.id)}`}
                 className="inline-flex items-center gap-2 rounded-full border border-line px-5 py-2.5 text-sm font-medium text-chalk transition hover:border-violet/50"
               >
                 Open the playlist <ArrowRight className="h-4 w-4" />

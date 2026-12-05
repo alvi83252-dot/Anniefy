@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { Disc3, ExternalLink, Shuffle } from 'lucide-react';
 import { albumPage } from '../lib/catalog';
 import { fmtLong } from '../lib/format';
+import { fromPathId } from '../lib/ids';
 import { usePlayTracks } from '../lib/usePlay';
 import { usePlayer } from '../store/player';
 import { TrackRow } from '../components/rows';
@@ -11,6 +12,7 @@ import type { Playlist } from '../types';
 
 export function AlbumPage() {
   const { id = '' } = useParams();
+  const albumId = fromPathId(id);
   const [album, setAlbum] = useState<Playlist | null>(null);
   const [loading, setLoading] = useState(true);
   const playTracks = usePlayTracks();
@@ -20,7 +22,7 @@ export function AlbumPage() {
   useEffect(() => {
     let alive = true;
     setLoading(true);
-    albumPage(id)
+    albumPage(albumId)
       .then((value) => {
         if (alive) setAlbum(value);
       })
@@ -30,7 +32,7 @@ export function AlbumPage() {
     return () => {
       alive = false;
     };
-  }, [id]);
+  }, [albumId]);
 
   if (loading) {
     return (
