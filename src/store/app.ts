@@ -62,7 +62,10 @@ export interface AppState {
   clearHistory: () => void;
 
   createPlaylist: (name?: string, tracks?: Track[]) => string;
-  updatePlaylist: (id: string, patch: Partial<Pick<Playlist, 'name' | 'description' | 'isPublic' | 'cover'>>) => void;
+  updatePlaylist: (
+    id: string,
+    patch: Partial<Pick<Playlist, 'name' | 'description' | 'isPublic' | 'cover'>> & { tracks?: Track[] },
+  ) => void;
   deletePlaylist: (id: string) => void;
   addTracksToPlaylist: (id: string, tracks: Track[]) => number;
   removeTrackFromPlaylist: (id: string, trackId: string) => void;
@@ -594,6 +597,12 @@ export const useApp = create<AppState>((set, get) => {
           if (patch.description !== undefined) playlist.description = patch.description.slice(0, 400);
           if (patch.isPublic !== undefined) playlist.isPublic = patch.isPublic;
           if (patch.cover !== undefined) playlist.cover = patch.cover;
+          // Saving the songs that were matched to open uploads makes the next
+          // press instant and keeps the playlist page honest about what plays.
+          if (patch.tracks !== undefined) {
+            playlist.tracks = patch.tracks;
+            playlist.updatedAt = Date.now();
+          }
           playlist.updatedAt = Date.now();
         }),
       );

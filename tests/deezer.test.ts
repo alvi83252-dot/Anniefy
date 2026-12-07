@@ -66,7 +66,7 @@ describe('Deezer catalogue', () => {
     expect(target?.openUrl).toBe(base.link);
   });
 
-  it('plays a Spotify import through Spotify’s player', () => {
+  it('never hands a Spotify import to a Spotify player', () => {
     const id = '4cOdK2wGLETKBW3PvgPWqT';
     const track: Track = {
       ...fixture('audius:1', 'Blinding Lights', 'The Weeknd'),
@@ -75,9 +75,9 @@ describe('Deezer catalogue', () => {
       sourceId: id,
       externalUrl: `https://open.spotify.com/track/${id}`,
     };
-    const target = fullPlayerFor(track);
-    expect(target?.provider).toBe('Spotify');
-    expect(target?.url).toContain(`/embed/track/${id}`);
+    // Spotify's embed stops at 30 seconds for a signed-out listener, so an
+    // import is matched to an open upload and played by Anniefy instead.
+    expect(fullPlayerFor(track)).toBeNull();
   });
 
   it('has no player for a link that belongs to neither platform', () => {

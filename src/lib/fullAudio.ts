@@ -162,7 +162,7 @@ export function fullAudioFor(track: Track): Promise<Track | null> {
 }
 
 /** Songs are looked up a few at a time so a release cannot flood the APIs. */
-const RELEASE_CHUNK = 4;
+export const RELEASE_CHUNK = 4;
 
 export interface ReleaseLookup {
   /** Called with each match, in track order, once its chunk has answered. */
@@ -198,6 +198,62 @@ export async function resolveRelease(
   }
 
   return found;
+}
+
+export interface PlaylistResolution {
+  /** Songs that play here, in the order they were asked for. */
+  tracks: Track[];
+  /** Songs with no open upload of the same recording. */
+  missing: Track[];
+}
+
+/**
+ * Turns an imported playlist into a set Anniefy can play itself. Every song is
+ * matched to a full independent upload of the same recording, the playlist's
+ * own order is kept, and songs with no open upload come back in `missing`
+ * instead of being handed to another app's player.
+ */
+export async function resolvePlaylist(
+  tracks: readonly Track[],
+  options: ReleaseLookup & { onProgress?: (done: number, total: number) => void } = {},
+): Promise<PlaylistResolution> {
+  const limit = Math.max(0, options.limit ?? 40);
+  const wanted = tracks.filter(needsFullAudio).slice(0, limit);
+  const total = wanted.length;
+  const found = new Map<string, Track>();
+
+  // Songs already playable keep their place and cost no lookup.
+  for (const track of tracks) {
+    if (!needsFullAudio(track)) found.set(track.id, track);
+  }
+
+  let done = 0;
+  options.onProgress?.(0, total);
+  for (let index = 0; index < wanted.length; index += RELEASE_CHUNK) {
+    if (options.stillWanted && !options.stillWanted()) break;
+    const chunk = wanted.slice(index, index + RELEASE_CHUNK);
+    const matches = await Promise.all(chunk.map((track) => fullAudioFor(track)));
+    for (const match of matches) {
+      if (!match) continue;
+      found.set(match.id, match);
+      options.onMatch?.(match);
+    }
+    done += chunk.length;
+    options.onProgress?.(Math.min(done, total), total);
+  }
+
+  const playable: Track[] = [];
+  const missing: Track[] = [];
+  const seen = new Set<string>();
+  for (const track of tracks) {
+    if (seen.has(track.id)) continue;
+    seen.add(track.id);
+    const resolved = found.get(track.id) ?? track;
+    if (resolved.playable && resolved.audioUrl) playable.push(resolved);
+    else missing.push(track);
+  }
+
+  return { tracks: playable, missing };
 }
 
 /** Tests and a hard refresh need a clean slate. */

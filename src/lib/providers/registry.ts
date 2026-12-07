@@ -168,7 +168,7 @@ export const PROVIDERS: MusicProvider[] = [
     docsUrl: 'https://api.audiometa.io/v1/docs',
     catalogue: '9.6M+ tracks, 850k artists, 1.1M albums (provider figure)',
     access: 'Free API key. Anniefy calls it through its own function, so AUDIOMETA_API_KEY stays on the server.',
-    playback: 'No audio of its own. Each result opens in the platform that owns the recording — Spotify, or a full independent upload when one matches.',
+    playback: 'No audio of its own. A result plays when a full open upload of the same recording exists — otherwise it is listed with nothing to play.',
     cost: 'Free. It is still seeding its catalogue, so small independent artists can be missing.',
     licence: 'Aggregated public metadata; audio rights stay with each platform',
     fullLength: 'provider-player',
@@ -176,7 +176,7 @@ export const PROVIDERS: MusicProvider[] = [
     status: () => audiometa.audiometaStatus(),
     summary: 'BPM, key, ISRC, play counts and cross-platform metadata for million of tracks, played by the platform that owns them.',
     notes: [
-      'It is a metadata catalogue: it never streams audio, so a result plays through Spotify’s official player unless a full upload of the same recording exists.',
+      'It is a metadata catalogue: it never streams audio, so a result plays when a full open upload of the same recording exists — otherwise it is listed with nothing to play.',
       'Each search is cached for five minutes, and the top results are read in full once so every row has artwork and a platform link.',
       'The key has no VITE_ prefix — it is read by api/audiometa.ts, never bundled into the app.',
       'Needs a server: on GitHub Pages there is no function, so the source reports itself unavailable rather than failing every search.',

@@ -2,18 +2,18 @@
 
 Anniefy can bring a Spotify playlist into your library. This is an **import**, not a
 streaming bridge: Spotify's Web API does not license third-party apps to stream its
-catalogue. So Anniefy imports metadata and matches each song to a playable,
-artist-uploaded version on Audius. Songs with no full upload play in full through
-Spotify's official embed player, and imported playlist pages embed the whole playlist —
-nothing is left locked.
+catalogue. So Anniefy imports metadata and matches each song to a full, honestly licensed
+upload of the same recording. The songs play in Anniefy's own player: there is no Spotify
+player inside the app at all, so nothing stops at a 30-second preview and no ad interrupts
+a set.
 
 ```
 Spotify playlist ──▶ titles, artists, artwork, links
                               │
                      match (title + artist)
                               ▼
-        playable independent upload ──▶ in-app full playback
-        no independent upload        ──▶ Spotify embed player
+        playable independent upload ──▶ Anniefy's own player, full song
+        no open upload of that song  ──▶ left out of the set, never swapped
 ```
 
 The matcher lives in `src/lib/match.ts`. It requires **both** a strong title overlap and
@@ -25,20 +25,18 @@ original.
 
 Open **Import**, paste any public playlist link and press **Add playlist**. Nothing is
 signed in: Anniefy reads only the playlist's public name and cover from Spotify's
-CORS-enabled oEmbed endpoint, saves it to your library, and the playlist page plays the
-whole thing through Spotify's official player. Every song is audible inside Anniefy and
-no new tab opens.
+CORS-enabled oEmbed endpoint and saves it to your library.
 
 A link alone cannot read the track list — Spotify's Web API requires a token for that, and
-its embed HTML is not readable cross-origin. That is what the advanced option below is for:
-with a token each song is matched to an independent upload and streams in full from
-Anniefy itself.
+its embed HTML is not readable cross-origin. A link-only playlist therefore opens as a name
+and a cover; the advanced option below reads every song and matches it to an open upload,
+which is what makes it play here.
 
 ```
 shared link ──▶ oEmbed (name + cover only)
                       │
                       ▼
-        playlist page ──▶ Spotify's official player, in-app
+        playlist page ──▶ "Import its songs" → advanced import
 ```
 
 ## Option A — paste an access token (works immediately)
@@ -89,6 +87,21 @@ PKCE keeps the client secret out of the browser, which is exactly what a static 
 The flow is implemented in `src/lib/spotify.ts` (`beginSpotifyLogin` /
 `completeSpotifyLogin`) and the callback route is `src/pages/Misc.tsx`.
 
+## Playing an import
+
+Pressing play on an imported playlist plays it inside Anniefy, in its own order:
+
+1. The opening songs are matched first, four at a time, so playback starts in a few seconds
+   rather than after a hundred lookups.
+2. The rest are matched while the set plays and join the queue in playlist order.
+3. Songs with no open upload of the same recording are left out. There is no fallback to
+   Spotify's player: its embed stops at 30 seconds for a signed-out listener.
+4. The matches are saved back into the playlist, so the next press is instant and the page
+   shows what really plays.
+
+The DJ offers the same playlist as a set and asks first: **Play it in order**, or **Mix it
+with my taste**, which weaves in what the listener already likes and plays.
+
 ## Limits and behaviour
 
 - The whole playlist is read — every song up to Spotify's 10,000-item limit, 100 per
@@ -100,9 +113,9 @@ The flow is implemented in `src/lib/spotify.ts` (`beginSpotifyLogin` /
   of passing silently.
 - Matching runs four lookups at a time with progress shown in the UI.
 - Re-importing the same playlist replaces the previous copy (the playlist id is stable).
-- A failed match is **not** an error: the track keeps its Spotify link and a "Spotify"
-  badge, and pressing it opens Spotify's official embed player inside Anniefy instead of
-  pretending to stream.
+- A failed match is **not** an error and never a substitute: the song keeps its Spotify link
+  for attribution, and the playlist leaves it out of the set instead of playing a different
+  recording or opening another app's player.
 - Private playlists require the token to belong to an account that can read them.
 
 ## What Anniefy will not do
@@ -114,7 +127,9 @@ The flow is implemented in `src/lib/spotify.ts` (`beginSpotifyLogin` /
 The bundled **Cafe** playlist (`src/data/cafe.json`, built with
 `npm run seed:cafe`) is an example of the import output: 98 tracks imported with the
 listener's permission, 34 of them matched to independent uploads that stream in full. The
-other 64 play in full in-app through Spotify's official player, so every song is audible.
+other 64 are offered to the lookup again whenever a set starts, and stay out of the set
+until an open upload of the same recording exists — Anniefy never plays a different
+recording in their place.
 
 ## Rebuilding the bundled import
 

@@ -175,10 +175,11 @@ original song's artwork and links; everything else falls back to the platform
 player. `src/lib/fullAudio.ts`, `src/lib/usePlay.ts`.
 
 The same lookup runs across a whole album or imported playlist. Pressing play
-on a Deezer release or an imported Spotify playlist starts with the songs that
-already stream, then appends each newly matched song to the queue as it is
-found, in track order, up to 30 lookups per press. A release with no open
-uploads at all still falls back to Deezer's player.
+on an imported playlist matches its opening songs first, starts the set, then
+keeps matching in playlist order while it plays, up to 60 lookups per press. A
+Deezer release with no open uploads still falls back to Deezer's player; a
+Spotify import has no player to fall back to, so a song that never matches is
+left out of the set instead of being played by anyone else.
 
 ### Audiometa
 
@@ -196,11 +197,10 @@ BPM, key, ISRC, play counts across Spotify/YouTube/SoundCloud, artwork, release
 data and links to the platforms that hold the audio — and no playable file.
 
 That shapes the integration. Search results are mapped onto the app's track
-shape, and the Spotify link in the record is what makes a song playable: it
-becomes a `spotify:` track and plays in Spotify's official player through the
-same dock as an import, with the usual lookup for a full independent upload
-first. A record with no Spotify link is kept as metadata and honestly shows no
-player. The list endpoint returns no artwork, so the top hits are read in full
+shape, and the Spotify link in the record is what points at the recording: it
+becomes a `spotify:` track, and pressing play looks for a full independent
+upload of the same song. There is no Spotify player to fall back to, so a
+record with no matching upload honestly shows nothing to play. The list endpoint returns no artwork, so the top hits are read in full
 once — a row with no cover and nothing to play is worse than no row.
 
 Its key is a secret, so `api/audiometa.ts` holds it: a tiny function that

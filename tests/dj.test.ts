@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { buildIntro, buildOpening, buildSources, defaultSourceId, planDjQueue } from '../src/lib/dj';
+import { buildIntro, buildOpening, buildSetQuestion, buildSources, defaultSourceId, planDjQueue } from '../src/lib/dj';
 import { CAFE } from '../src/lib/system';
-import type { LibraryData, Track } from '../src/types';
+import type { LibraryData, Playlist, Track } from '../src/types';
 
 function track(overrides: Partial<Track>): Track {
   return {
@@ -73,6 +73,40 @@ describe('buildSources', () => {
     expect(cafe).toBeDefined();
     expect(cafe?.tracks.every((entry) => entry.playable && entry.audioUrl)).toBe(true);
     expect(defaultSourceId(sources)).toBe(`playlist:${CAFE.id}`);
+  });
+
+  it('offers an imported playlist before its songs are matched to open uploads', () => {
+    const imported: Playlist = {
+      id: 'spotify:abc',
+      name: 'Late night',
+      description: '',
+      cover: null,
+      tracks: [
+        track({ id: 'spotify:1', source: 'spotify', sourceId: '1', playable: false, audioUrl: null }),
+        track({ id: 'spotify:2', source: 'spotify', sourceId: '2', playable: false, audioUrl: null }),
+      ],
+      isPublic: false,
+      ownerId: null,
+      kind: 'imported',
+      provider: 'Spotify import',
+      externalUrl: null,
+      createdAt: 0,
+      updatedAt: 0,
+    };
+
+    const source = buildSources(library({ playlists: [imported] })).find(
+      (entry) => entry.id === 'playlist:spotify:abc',
+    );
+    expect(source?.imported).toBe(true);
+    expect(source?.tracks).toHaveLength(2);
+    expect(source?.detail).toContain('matched when the set starts');
+  });
+
+  it('asks whether an imported playlist runs in order or mixed', () => {
+    const line = buildSetQuestion({ sourceLabel: 'Late night', count: 12, rng: () => 0.1 });
+    expect(line).toContain('Late night');
+    expect(line).toContain('12');
+    expect(line.toLowerCase()).toContain('order');
   });
 });
 

@@ -13,7 +13,7 @@ vi.mock('../src/lib/providers/archive', () => ({ search: heard.archive }));
 vi.mock('../src/lib/providers/wikimedia', () => ({ search: heard.commons }));
 vi.mock('../src/lib/providers/jamendo', () => ({ search: heard.jamendo }));
 
-import { clearFullAudioCache, fullAudioFor, needsFullAudio, resolveRelease } from '../src/lib/fullAudio';
+import { clearFullAudioCache, fullAudioFor, needsFullAudio, resolvePlaylist, resolveRelease } from '../src/lib/fullAudio';
 
 function song(overrides: Partial<Track> = {}): Track {
   return {
@@ -191,6 +191,46 @@ describe('filling a whole release', () => {
   it('caps how many songs one press looks up', async () => {
     await resolveRelease([slide(), stay()], { limit: 1 });
     expect(heard.audius).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('turning an imported playlist into a set that plays here', () => {
+  const slide = () => song({ id: 'deezer:200', title: 'Slide', artist: 'Connor Price', durationMs: 127_000 });
+  const stay = () => song({ id: 'deezer:201', title: 'Stay', artist: 'The Kid LAROI', durationMs: 141_000 });
+
+  it('keeps the playlist’s order, drops songs with no open upload, and reports progress', async () => {
+    heard.audius.mockImplementation(async (query: string) =>
+      query.startsWith('Slide')
+        ? [
+            upload({
+              id: 'audius:slide',
+              sourceId: 'slide',
+              title: 'Slide',
+              artist: 'Connor Price',
+              durationMs: 127_000,
+              audioUrl: 'https://api.audius.co/v1/tracks/slide/stream',
+            }),
+          ]
+        : [],
+    );
+
+    const seen: string[] = [];
+    const played: string[] = [];
+    const result = await resolvePlaylist([stay(), upload(), slide()], {
+      onProgress: (done, total) => seen.push(`${done}/${total}`),
+      onMatch: (track) => played.push(track.title),
+    });
+
+    expect(result.tracks.map((track) => track.title)).toEqual(['Blinding Lights', 'Slide']);
+    expect(result.missing.map((track) => track.title)).toEqual(['Stay']);
+    expect(played).toEqual(['Slide']);
+    expect(seen[seen.length - 1]).toBe('2/2');
+  });
+
+  it('returns nothing playable when no song has an open upload', async () => {
+    const result = await resolvePlaylist([slide(), stay()]);
+    expect(result.tracks).toEqual([]);
+    expect(result.missing.map((track) => track.title)).toEqual(['Slide', 'Stay']);
   });
 });
 

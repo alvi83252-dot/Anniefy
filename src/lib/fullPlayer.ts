@@ -1,8 +1,7 @@
 import type { Playlist, Track } from '../types';
-import { spotifyEmbedUrl, spotifyPlaylistEmbedUrl } from './spotifyEmbed';
 import { youtubeVideoId } from './youtube';
 
-export type FullPlayerProvider = 'Deezer' | 'Spotify' | 'YouTube';
+export type FullPlayerProvider = 'Deezer' | 'YouTube';
 
 export interface FullPlayerTarget {
   provider: FullPlayerProvider;
@@ -22,9 +21,13 @@ function deezerId(track: Track): string | null {
 /**
  * Major-label audio cannot be streamed by Anniefy itself: no licence comes with
  * a public catalogue. Those songs play through the platform that does hold the
- * licence, which is also what gives the listener the whole track rather than a
- * clip — Deezer for its catalogue, Spotify for imports, YouTube for its own
- * uploads. Every player is the platform's official embed; no audio is extracted.
+ * licence — Deezer for its catalogue, YouTube for its own uploads — full length,
+ * in that platform's official player, one song at a time.
+ *
+ * Spotify is deliberately not one of them. Its embed plays a 30-second preview
+ * to a signed-out listener and then stops, so a Spotify import is never handed
+ * to a Spotify player: the import's songs are matched to open uploads of the
+ * same recording and played by Anniefy itself (see `store/fullStream.ts`).
  */
 export function fullPlayerFor(track: Track): FullPlayerTarget | null {
   const video = youtubeVideoId(track);
@@ -48,16 +51,6 @@ export function fullPlayerFor(track: Track): FullPlayerTarget | null {
     };
   }
 
-  const spotify = spotifyEmbedUrl(track);
-  if (spotify) {
-    return {
-      provider: 'Spotify',
-      url: spotify,
-      openUrl: track.externalUrl ?? track.permalink ?? 'https://open.spotify.com',
-      height: 152,
-    };
-  }
-
   return null;
 }
 
@@ -75,16 +68,6 @@ export function releasePlayerFor(playlist: Playlist): FullPlayerTarget | null {
     };
   }
 
-  const url = spotifyPlaylistEmbedUrl(playlist);
-  if (url) {
-    return {
-      provider: 'Spotify',
-      url,
-      openUrl: playlist.externalUrl ?? 'https://open.spotify.com',
-      height: 380,
-    };
-  }
-
   if (playlist.id.startsWith('deezer:')) {
     const id = playlist.id.slice('deezer:'.length);
     if (!/^\d+$/.test(id)) return null;
@@ -96,5 +79,6 @@ export function releasePlayerFor(playlist: Playlist): FullPlayerTarget | null {
     };
   }
 
+  // A Spotify playlist has no player here at all: it is played by Anniefy.
   return null;
 }

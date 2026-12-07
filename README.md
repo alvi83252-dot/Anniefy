@@ -9,7 +9,8 @@ subscription.
 >
 > **What it is not:** a Spotify ripper. Spotify's API does not license third-party
 > streaming, so Anniefy imports playlist *metadata* and matches each song to a legally
-> playable independent upload, or Spotify's own embed player.
+> playable independent upload. Its songs play in Anniefy's own player; Spotify's player is
+> never embedded.
 
 ---
 
@@ -84,9 +85,9 @@ The deployed build is the `dist/` output of `npm run build:pages`; see
   searches are cached and budgeted because the API charges 100 of its 10,000 daily units each.
 - Bundled snapshot (`src/data/catalog.json`, 320 tracks / 28 artists / 8 playlists) so the
   home feed is instant and still works if the API is unreachable.
-- Your imported Spotify playlist **Cafe** (`src/data/cafe.json`, 98 tracks). All 98 play:
-  34 stream in full from matched independent uploads, and the other 64 play in full through
-  Spotify's official player — including a playlist player built into the playlist page.
+- Your imported Spotify playlist **Cafe** (`src/data/cafe.json`, 98 tracks). 34 are
+  matched to independent uploads and stream in full; the rest are matched again whenever a
+  set starts and are never swapped for a different recording. No Spotify player is embedded.
 
 **Library**
 
@@ -340,14 +341,14 @@ which is where the Spotify import keeps them.
 See [docs/SPOTIFY.md](docs/SPOTIFY.md). Short version:
 
 1. **Shared link, no token:** paste a playlist link and press *Add playlist*. The playlist
-   is saved and plays in full inside Anniefy through Spotify's official player — no
-   sign-in, no token, no new tab.
+   is saved with its public name and cover — no sign-in, no token, no new tab.
 2. **Advanced:** paste an access token with `playlist-read-private`, or connect with PKCE
    when `VITE_SPOTIFY_CLIENT_ID` and a matching redirect URI are configured. All tracks
    (every song, up to Spotify's 10,000-item limit) are read and matched to playable independent uploads with a conservative
    title + artist matcher.
-3. Matched tracks play in full; every other song plays in-app through Spotify's official
-   embed player, and the playlist page embeds the whole Spotify playlist.
+3. Matched tracks play in full in Anniefy's own player; the rest are matched as the set
+   runs, and a song with no open upload of the same recording is left out. No Spotify
+   player is embedded.
 
 ## Music sources, licensing and credits
 
@@ -374,7 +375,7 @@ in **[docs/SOURCES.md](docs/SOURCES.md)** and shown in the app at `/sources`.
   times; Anniefy never downloads or re-hosts that audio. The API key lives in
   `VITE_YOUTUBE_API_KEY` and should be restricted to the site's address.
 - **Spotify** (<https://spotify.com>) — playlist metadata only, with the listener's
-  authorisation; songs without any other source play through Spotify's own embed player.
+  authorisation; its songs are matched to open uploads and played by Anniefy itself.
 - **Artist submissions** — reviewed by an administrator with a licence record before
   publishing; admins link to audio hosted elsewhere rather than re-hosting it.
 
@@ -390,13 +391,14 @@ touch.
 
 ## Known limitations
 
-- The DJ only queues songs Anniefy can stream itself, so tracks that exist only in the
-  Spotify player stay on the playlist page's embedded player.
+- The DJ only queues songs Anniefy can stream itself. An imported playlist is matched to
+  open uploads when its set starts, and tracks with no open upload are left out.
 
-- Spotify audio cannot be streamed by third-party apps, so Anniefy never touches it. In the
-  bundled Cafe import, 34 of 98 tracks match an independent upload and stream in full; the
-  other 64 play inside Anniefy through Spotify's official player (per track, or the whole
-  playlist on the playlist page).
+- Spotify audio cannot be streamed by third-party apps, so Anniefy never touches it and
+  never embeds Spotify's player — that player stops at 30 seconds for a signed-out listener
+  and interrupts a set with ads. In the bundled Cafe import, 34 of 98 tracks match an
+  independent upload and stream in full; the rest are offered to the lookup again on the
+  next play.
 - The bundled catalogue is a snapshot; live results need network access.
 - Audiometa carries no audio: its results play in the platform that owns the song, so it
   widens search and metadata rather than adding a stream of its own. Its catalogue is still

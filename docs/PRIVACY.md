@@ -31,7 +31,6 @@ services that provide music and artwork:
 | --- | --- | --- |
 | `api.audius.co` and Audius content nodes | Catalogue search and audio streaming | Your IP address and the request (search terms, track ids) |
 | Artist/artwork CDNs | Album art and audio files | Your IP address |
-| `open.spotify.com` | Official Spotify embed for imported tracks that have no independent upload | Your IP address; Spotify's player may set its own cookies in that frame |
 | `api.spotify.com` (optional import) | Reads playlist metadata with the token you provide | Your token and the playlist id |
 | Google Fonts | Typography | Your IP address |
 

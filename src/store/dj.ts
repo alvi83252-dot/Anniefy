@@ -1,12 +1,17 @@
 import { create } from 'zustand';
 import type { Track } from '../types';
 import { player, type PlayerSnapshot } from '../lib/audio';
+import { dedupe } from '../lib/catalog';
+import { resolvePlaylist } from '../lib/fullAudio';
 import {
   buildOpening,
   buildSources,
   buildWelcome,
+  canStream,
   composeTrackLine,
+  MAX_QUEUE,
   planDjQueue,
+  spins,
   type AnnouncementKind,
   type AnnouncementPrefs,
   type DjFrequency,
@@ -41,6 +46,9 @@ const DEFAULT_ANNOUNCE: AnnouncementPrefs = {
   playlists: true,
 };
 
+/** How a set runs: mixed around the listener's taste, or in the list's own order. */
+export type DjSetMode = 'mix' | 'order';
+
 interface DjStore extends Prefs {
   enabled: boolean;
   speaking: boolean;
@@ -50,7 +58,9 @@ interface DjStore extends Prefs {
   history: DjLine[];
   sourceId: string;
   sourceLabel: string;
-  start: (sourceId: string) => void;
+  /** Text while an imported playlist is being matched to open uploads. */
+  preparing: string | null;
+  start: (sourceId: string, mode?: DjSetMode) => void;
   /** Starts a set from any tracks — search results, an artist, a queue. */
   startTracks: (tracks: Track[], label: string) => void;
   stop: () => void;
@@ -198,9 +208,34 @@ function clearCaptionSoon(): void {
   }, 3200);
 }
 
-function begin(source: DjSource): void {
+const MATCH_LIMIT = 60;
+
+async function begin(source: DjSource, mode: DjSetMode = 'mix'): Promise<void> {
   const lib = useApp.getState().lib;
-  const queue = planDjQueue(source.tracks, lib);
+  let pool = source.tracks;
+
+  // An imported playlist arrives as titles and links. It becomes a set only
+  // once each song is matched to an open upload of the same recording, which
+  // is what lets it play here instead of in another app's player.
+  if (pool.some((track) => !canStream(track))) {
+    useDj.setState({ preparing: `Matching ${source.label}…` });
+    const resolved = await resolvePlaylist(pool, {
+      limit: MATCH_LIMIT,
+      onProgress: (done, total) =>
+        useDj.setState({ preparing: total > 0 ? `Matching ${done} of ${total} songs…` : 'Matching songs…' }),
+    });
+    useDj.setState({ preparing: null });
+    if (resolved.tracks.length === 0) {
+      useApp.getState().notify(`No song in “${source.label}” has an open upload of the same recording yet.`);
+      return;
+    }
+    pool = resolved.tracks;
+  }
+
+  // "In order" is the playlist as it was saved; the mix weaves the songs the
+  // listener already plays around the ones they have not heard yet.
+  const queue =
+    mode === 'order' ? dedupe(pool.filter(spins)).slice(0, MAX_QUEUE) : planDjQueue(pool, lib);
   if (queue.length === 0) {
     useApp.getState().notify('Nothing in there can stream here yet.');
     return;
@@ -209,7 +244,7 @@ function begin(source: DjSource): void {
   runId += 1;
   const token = runId;
   useDj.getState().skipLine();
-  session = source;
+  session = { ...source, tracks: pool };
   previousTrack = null;
   lastTrackId = null;
   introduced = new Set([queue[0].id]);
@@ -245,8 +280,9 @@ export const useDj = create<DjStore>((set, get) => ({
   history: [],
   sourceId: '',
   sourceLabel: '',
+  preparing: null,
 
-  start: (sourceId) => {
+  start: (sourceId, mode = 'mix') => {
     const lib = useApp.getState().lib;
     const sources = buildSources(lib);
     const source = sources.find((entry) => entry.id === sourceId) ?? sources[0];
@@ -254,11 +290,11 @@ export const useDj = create<DjStore>((set, get) => ({
       useApp.getState().notify('The DJ needs music first — play a track or add a playlist.');
       return;
     }
-    begin(source);
+    void begin(source, mode);
   },
 
   startTracks: (tracks, label) => {
-    begin({
+    void begin({
       id: `dj:${Date.now()}`,
       label,
       detail: `${tracks.length} songs`,
@@ -270,6 +306,7 @@ export const useDj = create<DjStore>((set, get) => ({
   stop: () => {
     runId += 1;
     after = null;
+    set({ preparing: null });
     handle?.cancel();
     handle = null;
     if (hideTimer) window.clearTimeout(hideTimer);

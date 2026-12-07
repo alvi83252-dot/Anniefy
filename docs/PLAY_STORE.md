@@ -120,7 +120,7 @@ artists.
 | Does your app collect or share any required user data types? | No, not with the developer. Accounts, playlists, likes and history are stored **locally on the device** and never sent to an Anniefy server. |
 | Is all user data encrypted in transit? | Yes — all network calls are HTTPS. |
 | Do you provide a way to request data deletion? | Yes — in-app (Settings → Delete account) and on the privacy page. |
-| Third parties | Streams and artwork are requested directly from Audius and the artist CDNs, and matched Spotify tracks play through Spotify's official embed. Those providers see the device's IP and standard request headers. Disclose them in the privacy policy (already done). |
+| Third parties | Streams and artwork are requested directly from Audius and the artist CDNs, and an imported Spotify playlist is matched to open uploads of the same recording and played by the app itself. Those providers see the device's IP and standard request headers. Disclose them in the privacy policy (already done). |
 
 If you later add the Supabase backend for cross-device sync, the answers change:
 email, name and user content become “collected”, and you must declare purpose and
@@ -132,12 +132,13 @@ Play requires that you have the rights to the content you distribute. In this ap
 
 - Tracks marked “Artist-uploaded · Audius” are streamed from Audius, licensed by
   the uploading artist. Attribution and a link to the original upload are shown.
-- Songs with no independent upload play in full through Spotify's official embed
-  player, with the original linked on Spotify. Spotify's terms do not permit
-  third-party streaming, so the app never re-hosts or proxies that audio.
+- An imported Spotify playlist is matched to full, openly licensed uploads of the
+  same recording; a song with no open upload is left out rather than played from
+  another service. Spotify's terms do not permit third-party streaming, so the
+  app never re-hosts, proxies or embeds that audio.
 - Administrator-published uploads require a licence record before publishing.
-- No Spotify audio is downloaded, cached or re-hosted. The Spotify embed is
-  Spotify's own player.
+- No Spotify audio is downloaded, cached or re-hosted, and Spotify's player is not
+  embedded anywhere in the app.
 
 Before submitting, decide whether your catalogue is defensible: an app that
 aggregates other platforms' embeds can be removed if a rights holder

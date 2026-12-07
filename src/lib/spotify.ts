@@ -9,8 +9,8 @@ import { bestMatch } from './match';
  *    apps.
  *  - So Anniefy imports a playlist's titles, artists, artwork and links, then
  *    matches each track to a *legitimately playable* independent upload on
- *    Audius. Tracks with no honest match stay in the playlist and play through
- *    Spotify's official embed player.
+ *    Audius. Tracks with no honest match stay in the playlist as metadata and
+ *    are left out of a set — there is no Spotify player inside Anniefy.
  */
 
 const TOKEN_KEY = 'anniefy.spotify.token';
@@ -322,7 +322,7 @@ export async function importPlaylist({ playlistId, token, onProgress, signal }: 
       name: meta.name,
       description:
         meta.description ||
-        `Imported from Spotify${meta.owner?.display_name ? ` · ${meta.owner.display_name}` : ''}. Every song plays: full independent uploads where they exist, otherwise through Spotify's official player.`,
+        `Imported from Spotify${meta.owner?.display_name ? ` · ${meta.owner.display_name}` : ''}. Every song plays in Anniefy's own player once it is matched to an open upload of the same recording.`,
       cover: meta.images?.[0]?.url ?? stubs.find((s) => s.art)?.art ?? null,
       tracks: matched,
       isPublic: false,

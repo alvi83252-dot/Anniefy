@@ -14,7 +14,15 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { cn } from '../lib/cn';
-import { buildSources, defaultSourceId, djSearch, type AnnouncementPrefs, type DjFrequency, type DjSource } from '../lib/dj';
+import {
+  buildSetQuestion,
+  buildSources,
+  defaultSourceId,
+  djSearch,
+  type AnnouncementPrefs,
+  type DjFrequency,
+  type DjSource,
+} from '../lib/dj';
 import {
   clonedVoice,
   djVoices,
@@ -62,6 +70,7 @@ export function DjPage() {
   const speaking = useDj((state) => state.speaking);
   const activeSourceId = useDj((state) => state.sourceId);
   const activeSourceLabel = useDj((state) => state.sourceLabel);
+  const preparing = useDj((state) => state.preparing);
   const history = useDj((state) => state.history);
   const voiceOn = useDj((state) => state.voiceOn);
   const voiceUri = useDj((state) => state.voiceUri);
@@ -218,6 +227,7 @@ export function DjPage() {
               {enabled ? <Badge tone="mint">On air</Badge> : <Badge>Off air</Badge>}
               <Badge>{enabled ? activeSourceLabel : chosen.label}</Badge>
               {enabled && speaking ? <Badge tone="violet">Speaking</Badge> : null}
+              {preparing ? <Badge tone="violet">{preparing}</Badge> : null}
             </div>
             <p className="mt-3 text-sm leading-relaxed text-fog">
               {enabled
@@ -227,12 +237,38 @@ export function DjPage() {
                 : `Ready with ${chosen.label}. ${chosen.detail}.`}
             </p>
 
+            {!enabled && chosen.imported ? (
+              <p className="mt-3 rounded-xl border border-violet/25 bg-violet/5 px-3 py-2 text-[13px] italic leading-relaxed text-chalk">
+                “{buildSetQuestion({ sourceLabel: chosen.label, count: chosen.tracks.length })}”
+              </p>
+            ) : null}
+
             <div className="mt-4 flex flex-wrap items-center gap-3">
+              {!enabled && chosen.imported ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={Boolean(preparing)}
+                    onClick={() => start(chosen.id, 'order')}
+                    className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-violet via-pink to-mint px-5 py-2.5 text-sm font-semibold text-ink shadow-lg shadow-violet/25 transition hover:scale-[1.02] disabled:opacity-50"
+                  >
+                    <ListMusic className="h-4 w-4" /> Play it in order
+                  </button>
+                  <button
+                    type="button"
+                    disabled={Boolean(preparing)}
+                    onClick={() => start(chosen.id, 'mix')}
+                    className="inline-flex items-center gap-2 rounded-full border border-line px-5 py-2.5 text-sm font-semibold text-chalk transition hover:border-violet/40 disabled:opacity-50"
+                  >
+                    <Sparkles className="h-4 w-4" /> Mix it with my taste
+                  </button>
+                </>
+              ) : (
               <button
                 type="button"
+                disabled={Boolean(preparing)}
                 onClick={() => {
-                  if (!enabled) start(chosen.id);
-                  else if (sameSet) stop();
+                  if (enabled && sameSet) stop();
                   else start(chosen.id);
                 }}
                 className={cn(
@@ -245,6 +281,7 @@ export function DjPage() {
                 {enabled && sameSet ? <Square className="h-4 w-4" /> : <Mic2 className="h-4 w-4" />}
                 {!enabled ? 'Start the DJ' : sameSet ? 'Stop the DJ' : `Switch to ${chosen.label}`}
               </button>
+              )}
               {enabled ? (
                 <button
                   type="button"

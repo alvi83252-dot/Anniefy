@@ -147,9 +147,11 @@ stored in `localStorage` under `anniefy.dj.v1`.
 
 ## Limits
 
-- The DJ only queues songs Anniefy can stream itself. Songs that only exist in the Spotify
-  player (64 of the 98 Cafe tracks) stay on the playlist page's embedded player and are not
-  part of a DJ set.
+- The DJ only queues songs Anniefy can stream itself. An imported playlist is offered as a
+  set anyway: its songs are matched to open uploads when the set starts, and any that never
+  match stay out. Spotify's player is never embedded to cover the gap.
+- For an imported playlist the DJ asks first — **Play it in order** or **Mix it with my
+  taste** — and says the question out loud as its opening line.
 - Without a key the speech depends on the platform's installed voices: desktop Chrome and
   Edge, Android and iOS all ship one; a bare WebView without a TTS engine shows captions.
 - ElevenLabs' TTS is billed per character ($15 per 1M characters at the time of writing),

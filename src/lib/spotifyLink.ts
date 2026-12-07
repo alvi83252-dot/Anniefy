@@ -4,8 +4,8 @@ import { parsePlaylistId } from './spotify';
 /**
  * A shared link is enough to add a playlist. Spotify's Web API needs a token
  * to list tracks, but its public oEmbed endpoint does not, so Anniefy stores
- * the playlist's name and cover and plays the whole thing through Spotify's
- * official player inside the app — no new tab, no sign-in, no token.
+ * the playlist's name and cover — no new tab, no sign-in, no token. Importing
+ * it again with a token reads the songs and makes them playable here.
  */
 
 export const SPOTIFY_LINK_PROVIDER = 'Spotify link · plays in Anniefy';
@@ -25,7 +25,7 @@ export function linkedPlaylist(
     id: `spotify:${id}`,
     name: raw || 'Spotify playlist',
     description:
-      'Added from a shared Spotify link. Every track plays here through Spotify’s official player — no sign-in, no token and no new tab.',
+      'Added from a shared Spotify link: its public name and cover only. Import it again with a token to read its songs and play them here.',
     cover: meta.cover ?? null,
     tracks: [],
     isPublic: false,

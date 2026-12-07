@@ -73,9 +73,9 @@ function spotifyTrackId(link: string | undefined): string | null {
 
 /**
  * One Audiometa record as an app track. The Spotify link is the important part:
- * with it the song plays in Spotify's official player through the same dock as
- * any other import, and it deduplicates against a Spotify or Deezer copy of the
- * same recording.
+ * with it the song can be matched to a full open upload of the same recording
+ * and played by Anniefy, and it deduplicates against a Spotify or Deezer copy
+ * of the same recording.
  */
 export function toTrack(input: AmTrack | null | undefined): Track | null {
   if (!input?.id || !input.name) return null;

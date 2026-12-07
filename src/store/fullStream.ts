@@ -1,12 +1,23 @@
 import { create } from 'zustand';
 import type { Playlist, Track } from '../types';
-import { fullAudioFor, needsFullAudio, resolveRelease } from '../lib/fullAudio';
+import { fullAudioFor, needsFullAudio, resolveRelease, RELEASE_CHUNK } from '../lib/fullAudio';
 import { useApp } from './app';
 import { useEmbed } from './embed';
 import { usePlayer } from './player';
 
 /** Opening songs checked before a release is handed to its platform's player. */
 const PROBE = 3;
+/** Songs matched before an imported playlist starts playing. */
+const OPENING = 6;
+/** Most songs one press will look up, so a long playlist cannot spin forever. */
+const MATCH_LIMIT = 60;
+
+export interface PlaylistSet {
+  /** Songs of the playlist that play here, in the playlist's own order. */
+  tracks: Track[];
+  /** Songs with no open upload of the same recording. */
+  missing: Track[];
+}
 
 /** True for a song Anniefy can stream itself right now. */
 function streamable(track: Track): boolean {
@@ -16,6 +27,8 @@ function streamable(track: Track): boolean {
 interface FullStreamStore {
   /** Id of the song currently being matched to a full upload, if any. */
   resolving: string | null;
+  /** Progress while an imported playlist is being matched to open uploads. */
+  preparing: { name: string; done: number; total: number } | null;
   /** Upgrades already found, so pressing play again is instant. */
   upgrades: Record<string, Track>;
   /** Returns the playable version, or null when only the platform has the song. */
@@ -23,15 +36,24 @@ interface FullStreamStore {
   /**
    * Plays a whole release in its own order, with every song in the queue.
    * Songs Anniefy streams start immediately; the others are matched to a full
-   * upload while it plays, and any that stay platform-only are handed to that
-   * platform's player when they come up. Pass the release itself so a set with
-   * nothing streamable opens the platform's whole-playlist player in the app.
+   * upload while it plays. A release whose platform has a player of its own
+   * (YouTube, Deezer) is handed to that player when nothing streams here.
    */
   playRelease: (tracks: readonly Track[], context: string, release?: Playlist) => Promise<void>;
+  /**
+   * Plays an imported playlist inside Anniefy, in its own order. Each song is
+   * matched to a full independent upload of the same recording; the opening
+   * songs are matched first so playback starts in seconds, the rest are matched
+   * while it plays, and songs with no open upload are left out rather than
+   * handed to another app's player. Resolves with what actually plays, so the
+   * caller can save the matches into the playlist.
+   */
+  playPlaylist: (playlist: Playlist) => Promise<PlaylistSet>;
 }
 
 export const useFullStream = create<FullStreamStore>((set, get) => ({
   resolving: null,
+  preparing: null,
   upgrades: {},
 
   resolve: async (track) => {
@@ -51,56 +73,46 @@ export const useFullStream = create<FullStreamStore>((set, get) => ({
   playRelease: async (tracks, context, release) => {
     if (tracks.length === 0) return;
 
-    const external = tracks.filter(needsFullAudio);
+    const known = tracks.map((track) => get().upgrades[track.id] ?? track);
+    const external = known.filter(needsFullAudio);
     if (external.length === 0) {
-      usePlayer.getState().playQueue(tracks, 0, context);
+      usePlayer.getState().playQueue(known, 0, context);
+      useApp.getState().recordPlay(known[0]);
       return;
     }
 
-    // Nothing in this release streams from Anniefy at all, so play starts now:
-    // the platform's whole-playlist player opens in the app. There is no match
-    // left to wait for, and making the listener sit through a search that
-    // cannot change the answer is what made "play" feel broken.
-    if (release && !tracks.some(streamable) && useEmbed.getState().showRelease(release)) return;
+    // Nothing here streams from Anniefy, but the release's own platform has a
+    // player (YouTube, Deezer) that plays it whole: open that player instead.
+    // Spotify has no player here, so a Spotify import always resolves below.
+    if (!known.some(streamable) && release && useEmbed.getState().showRelease(release)) return;
 
-    // Nothing in this release streams yet. Check the opening songs, so a
-    // mainstream album still falls back as quickly as a single song would.
+    // Check the opening songs, so a mainstream album falls back as quickly as
+    // a single song would.
     const probe = (await Promise.all(external.slice(0, PROBE).map((track) => fullAudioFor(track)))).filter(
       (track): track is Track => Boolean(track),
     );
-    if (probe.length === 0 && !tracks.some(streamable)) {
-      // Nothing here streams from Anniefy itself, so the release plays whole in
-      // the platform's own player, inside the app — every song, in order, and
-      // no new tab to get lost in.
-      if (release && useEmbed.getState().showRelease(release)) return;
-      const first = tracks[0];
-      if (first && useEmbed.getState().open(first)) return;
-      if (first?.externalUrl) {
-        window.open(first.externalUrl, '_blank', 'noopener,noreferrer');
-        return;
-      }
-      useApp.getState().notify('No full version of this release is available here.');
-      return;
-    }
-
     const found = new Map(probe.map((track) => [track.id, track]));
-    const queue = tracks.map((track) => found.get(track.id) ?? track);
+    const queue = known.map((track) => found.get(track.id) ?? track);
     if (probe.length > 0) {
       set((state) => ({
         upgrades: { ...state.upgrades, ...Object.fromEntries(probe.map((track) => [track.id, track] as const)) },
       }));
     }
 
-    // The whole release goes into the queue, in its own order: nothing is
-    // dropped because Anniefy cannot stream it, and playback starts at the
-    // first song that does stream here.
     const start = queue.findIndex(streamable);
-    usePlayer.getState().playQueue(queue, start < 0 ? 0 : start, context);
-    const started = queue[start];
-    if (started) useApp.getState().recordPlay(started);
+    if (start < 0) {
+      useApp.getState().notify('No full version of this release has an open upload yet — try again in a moment.');
+      return;
+    }
+
+    // The whole release goes into the queue, in its own order: nothing is
+    // dropped because Anniefy cannot stream it yet.
+    usePlayer.getState().playQueue(queue, start, context);
+    useApp.getState().recordPlay(queue[start]);
 
     // Fill the rest of the release while it plays, in track order, replacing
-    // each song in place so the queue and the album stay aligned.
+    // each song in place so the queue and the album stay aligned. Songs that
+    // never match are skipped by the engine instead of opening another player.
     const remaining = external.filter((track) => !found.has(track.id));
     if (remaining.length === 0) return;
 
@@ -113,5 +125,79 @@ export const useFullStream = create<FullStreamStore>((set, get) => ({
         set((state) => ({ upgrades: { ...state.upgrades, [track.id]: track } }));
       },
     });
+  },
+
+  playPlaylist: async (playlist) => {
+    const label = playlist.name;
+    const ordered = playlist.tracks.map((track) => get().upgrades[track.id] ?? track);
+
+    if (ordered.length === 0) {
+      useApp.getState().notify('This playlist has no songs yet — import it with its track list to play it here.');
+      return { tracks: [], missing: [] };
+    }
+
+    // Everything plays here already: no lookup, straight into the player.
+    const ready = ordered.filter(streamable);
+    if (ready.length === ordered.length) {
+      usePlayer.getState().playQueue(ordered, 0, label);
+      useApp.getState().recordPlay(ordered[0]);
+      return { tracks: ordered, missing: [] };
+    }
+
+    set({ preparing: { name: label, done: ready.length, total: ordered.length } });
+
+    // Match the opening songs before pressing anything: the set starts in a
+    // few seconds instead of after a hundred lookups.
+    const opening = ordered.filter(needsFullAudio).slice(0, OPENING);
+    const openingMatches = (await Promise.all(opening.map((track) => fullAudioFor(track)))).filter(
+      (track): track is Track => Boolean(track),
+    );
+    if (openingMatches.length > 0) {
+      set((state) => ({
+        upgrades: {
+          ...state.upgrades,
+          ...Object.fromEntries(openingMatches.map((track) => [track.id, track] as const)),
+        },
+      }));
+    }
+
+    const queue = ordered.map((track) => get().upgrades[track.id] ?? track).filter(streamable);
+    if (queue.length === 0) {
+      set({ preparing: null });
+      useApp.getState().notify(`No song in “${label}” has an open upload of the same recording yet.`);
+      return { tracks: [], missing: ordered };
+    }
+
+    usePlayer.getState().playQueue(queue, 0, label);
+    useApp.getState().recordPlay(queue[0]);
+
+    // Keep matching the rest while it plays. A song the queue already holds is
+    // swapped in place; a later one joins the end, so the playlist's order is
+    // kept. Playback never waits for this.
+    const rest = ordered.filter(needsFullAudio).slice(OPENING, MATCH_LIMIT);
+    let done = ready.length + opening.length;
+    for (let index = 0; index < rest.length; index += RELEASE_CHUNK) {
+      if (usePlayer.getState().context !== label) break;
+      const chunk = rest.slice(index, index + RELEASE_CHUNK);
+      const matches = (await Promise.all(chunk.map((track) => fullAudioFor(track)))).filter(
+        (track): track is Track => Boolean(track),
+      );
+      for (const match of matches) {
+        set((state) => ({ upgrades: { ...state.upgrades, [match.id]: match } }));
+        usePlayer.getState().replace(match.id, match);
+        const queued = usePlayer.getState().queue.some((track) => track.id === match.id && streamable(track));
+        if (!queued) usePlayer.getState().enqueueLast(match);
+      }
+      done += chunk.length;
+      set({ preparing: { name: label, done: Math.min(done, ordered.length), total: ordered.length } });
+    }
+
+    set({ preparing: null });
+
+    const final = ordered.map((track) => get().upgrades[track.id] ?? track);
+    return {
+      tracks: final.filter(streamable),
+      missing: final.filter((track) => !streamable(track)),
+    };
   },
 }));

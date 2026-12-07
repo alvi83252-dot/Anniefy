@@ -35,6 +35,9 @@ export function PlaylistPage() {
   const notify = useApp((state) => state.notify);
   const playTracks = usePlayTracks();
   const playRelease = useFullStream((state) => state.playRelease);
+  const playPlaylist = useFullStream((state) => state.playPlaylist);
+  const preparing = useFullStream((state) => state.preparing);
+  const [matching, setMatching] = useState(false);
   const toggleShuffle = usePlayer((state) => state.toggleShuffle);
   const shuffle = usePlayer((state) => state.shuffle);
 
@@ -124,6 +127,23 @@ export function PlaylistPage() {
     }
   };
 
+  /**
+   * Plays the playlist here. Each imported song is matched to a full open
+   * upload of the same recording (the opening songs first), and anything with
+   * no open upload is left out rather than handed to Spotify's player. The
+   * matches are saved into the playlist, so the next press is instant.
+   */
+  const playHere = async () => {
+    if (matching) return;
+    setMatching(true);
+    try {
+      const set = await playPlaylist(playlist);
+      if (owned && set.tracks.length > 0) updatePlaylist(playlist.id, { tracks: set.tracks });
+    } finally {
+      setMatching(false);
+    }
+  };
+
   const saveShared = () => {
     if (!playlist) return;
     const copy: Playlist = {
@@ -182,20 +202,31 @@ export function PlaylistPage() {
           </p>
 
           <div className="mt-5 flex flex-wrap items-center gap-3">
-            {linkedOnly || fromYouTube ? (
+            {linkedOnly ? (
+              <Link
+                to="/import"
+                className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-violet via-pink to-mint px-5 py-2.5 text-sm font-semibold text-ink shadow-lg shadow-violet/25"
+              >
+                Import its songs
+              </Link>
+            ) : fromYouTube ? (
               <a
                 href="#playlist-player"
                 className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-violet via-pink to-mint px-5 py-2.5 text-sm font-semibold text-ink shadow-lg shadow-violet/25"
               >
-                {fromYouTube ? `Play all ${playlist.tracks.length} in YouTube` : 'Play inside Anniefy'}
+                Play all {playlist.tracks.length} in YouTube
               </a>
             ) : (
               <PlayButton
                 size="lg"
-                // Nothing in the import streams here: the release's own player
-                // opens in the app and plays every song, in order.
-                onClick={() => void playRelease(playlist.tracks, playlist.name, playlist)}
-                label={`Play ${playlist.name}`}
+                playing={matching}
+                // An import is played by Anniefy: each song is matched to a full
+                // open upload of the same recording, in the playlist's order.
+                onClick={() => {
+                  if (playlist.kind === 'imported') void playHere();
+                  else void playRelease(playlist.tracks, playlist.name, playlist);
+                }}
+                label={matching ? `Matching ${playlist.name}` : `Play ${playlist.name}`}
               />
             )}
             {linkedOnly ? null : (
@@ -203,7 +234,8 @@ export function PlaylistPage() {
                 type="button"
                 onClick={() => {
                   if (!shuffle) toggleShuffle();
-                  playTracks(playlist.tracks, 0, playlist.name);
+                  if (playlist.kind === 'imported') void playHere();
+                  else playTracks(playlist.tracks, 0, playlist.name);
                 }}
                 className="grid h-11 w-11 place-items-center rounded-full border border-line text-fog transition hover:border-mint/40 hover:text-mint"
                 aria-label="Shuffle play"
@@ -269,7 +301,23 @@ export function PlaylistPage() {
                 ? `${playlist.tracks.length} songs imported from YouTube with their titles, artwork and real running times. The whole playlist plays in full, in order, in YouTube's official player — Anniefy never downloads or re-hosts the audio, and the ads there pay the rights holders.`
                 : playlist.id.startsWith('deezer:')
                 ? `${playlist.tracks.length} songs from Deezer's catalogue. Pressing play first looks for each song as a full independent upload; the rest play in Deezer's own player — 30 seconds signed out, the whole song once you sign in there. Anniefy never streams or re-hosts their audio itself.`
-                : `Imported metadata from Spotify. ${playable.length} of ${playlist.tracks.length} tracks stream in full from independent uploads, and pressing play looks for a full upload for the rest before handing them to Spotify's player, which plays 30 seconds to signed-out listeners. Anniefy never re-hosts or streams Spotify's audio itself.`}
+                : `Imported from Spotify. ${playable.length} of ${playlist.tracks.length} songs already have a full open upload. Press play and Anniefy matches the rest to the same recording, in the playlist's order, and plays them here — no Spotify player, no 30-second cutoff, no ads. A song with no open upload of the same recording is left out rather than handed elsewhere.`}
+            </p>
+          ) : null}
+          {preparing && preparing.name === playlist.name ? (
+            <p className="mt-2 text-[11px] text-mint">
+              Matching {preparing.done} of {preparing.total} songs to open uploads — the ones already found are
+              playing.
+            </p>
+          ) : null}
+          {linkedOnly ? (
+            <p className="mt-4 max-w-2xl rounded-xl border border-line bg-surface/70 px-3 py-2 text-[11px] leading-relaxed text-fog">
+              This link carried the playlist&apos;s name and cover only — Spotify lists its songs only to a signed-in
+              request. Import it from{' '}
+              <Link to="/import" className="text-mint hover:underline">
+                Import → Advanced
+              </Link>{' '}
+              and every song is matched to an open upload and plays here.
             </p>
           ) : null}
           {playlist.kind === 'audius' ? (
@@ -280,7 +328,9 @@ export function PlaylistPage() {
         </div>
       </header>
 
-      {playlist.kind === 'imported' ? <PlaylistEmbed playlist={playlist} /> : null}
+      {/* A YouTube import is the one release whose own player is still used: it
+          plays every song in full. A Spotify import is played by Anniefy. */}
+      {fromYouTube ? <PlaylistEmbed playlist={playlist} /> : null}
 
       {playlist.tracks.length === 0 && playlist.kind !== 'imported' ? (
         <Empty

@@ -10,7 +10,7 @@ import { CAFE } from './system';
 
 export type Rng = () => number;
 
-const MAX_QUEUE = 60;
+export const MAX_QUEUE = 60;
 const MIX_ID = 'mix';
 
 export interface DjSource {
@@ -19,6 +19,8 @@ export interface DjSource {
   detail: string;
   cover?: string | null;
   tracks: Track[];
+  /** An imported playlist: its songs are matched to open uploads when it starts. */
+  imported?: boolean;
 }
 
 export function canStream(track: Track): boolean {
@@ -54,7 +56,7 @@ function spreadArtists(queue: Track[]): Track[] {
  * The DJ only plays the recording, never a rework of it: a remix, a cover, a
  * live take or a sped-up edit is a different song, so it stays out of the set.
  */
-function spins(track: Track): boolean {
+export function spins(track: Track): boolean {
   return canStream(track) && !isVersionUpload(track);
 }
 
@@ -100,14 +102,23 @@ export function buildSources(lib: LibraryData): DjSource[] {
   }
 
   for (const playlist of lib.playlists) {
-    const streamable = playlist.tracks.filter(spins);
-    if (streamable.length === 0) continue;
+    const playable = playlist.tracks.filter(spins);
+    const imported = playlist.kind === 'imported';
+    if (playlist.tracks.length === 0) continue;
+    // An imported playlist is offered even before its songs are matched: the
+    // set matches them when it starts instead of hiding the listener's own list.
+    if (playable.length === 0 && !imported) continue;
     sources.push({
       id: `playlist:${playlist.id}`,
       label: playlist.name,
-      detail: `${streamable.length} songs · ${playlist.provider}`,
+      detail: imported
+        ? playable.length === playlist.tracks.length
+          ? `${playlist.tracks.length} songs · ${playlist.provider}`
+          : `${playlist.tracks.length} songs — ${playable.length} play here now, the rest are matched when the set starts`
+        : `${playable.length} songs · ${playlist.provider}`,
       cover: playlist.cover,
-      tracks: streamable,
+      tracks: imported ? playlist.tracks : playable,
+      imported,
     });
   }
 
@@ -296,6 +307,27 @@ export function shouldSpeak(kind: AnnouncementKind, frequency: DjFrequency, spok
   if (frequency === 'quiet') return false;
   if (frequency === 'balanced') return spokenCount % 2 === 0;
   return true;
+}
+
+export interface SetQuestionContext {
+  sourceLabel: string;
+  count: number;
+  rng?: Rng;
+}
+
+/**
+ * The DJ asking before an imported playlist starts: straight through in the
+ * order it was saved, or a set built around what this listener already plays.
+ */
+export function buildSetQuestion({ sourceLabel, count, rng = Math.random }: SetQuestionContext): string {
+  return pick(
+    [
+      `${sourceLabel} is loaded — ${count} songs. Want them in the order you saved them, or shall I mix it around what you already play?`,
+      `I've got ${sourceLabel}, ${count} tracks. Straight through in order, or a set built from your own history?`,
+      `${sourceLabel}, ${count} songs. Say the word: in order, or mixed with what you keep coming back to.`,
+    ],
+    rng,
+  );
 }
 
 export function buildWelcome({ now = Date.now() }: { now?: number } = {}): string {
