@@ -115,6 +115,9 @@ Rules:
 - **Background playback** — the service is a foreground service with
   `foregroundServiceType="mediaPlayback"`; audio continues while the app is
   backgrounded or killed from Recents while playing.
+- **Screen off** — the player holds a partial wake lock
+  (`setWakeMode(C.WAKE_MODE_NETWORK)`), so locking the phone does not let the
+  CPU or the radio sleep under a stream that is still arriving.
 - **Notification + lock screen** — Media3 derives both from the `MediaSession`:
   title, artist, album art, play/pause, previous/next, seek.
 - **Audio focus** — ExoPlayer handles audio focus (`setAudioAttributes(..., true)`);
@@ -205,5 +208,13 @@ Capacitor-shaped so it can be added later without touching the website:
   that battery optimisation is not restricting the app.
 - **Playback stops when the app is swiped away** — expected only when paused;
   while playing the foreground service keeps the session alive.
+- **Audio stops when the screen locks** — that is the wake mode at work; make
+  sure the phone has a build made after `setWakeMode` was added (an older APK
+  reinstalls the old behaviour). On Xiaomi/Redmi, OnePlus, Samsung and Huawei,
+  also set Anniefy's battery usage to **Unrestricted** (Settings → Apps →
+  Anniefy → Battery); those power savers freeze media services on lock.
+- **A song from the Tate McRae or car-mix lists stops on lock** — expected:
+  those play in YouTube's iframe, which has no background playback. Only songs
+  Anniefy streams itself (or downloaded ones) keep going with the screen off.
 - **White screen after update** — run `npm run android:sync` so the WebView
   bundle matches the native code, then reinstall.

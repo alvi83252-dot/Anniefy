@@ -188,7 +188,8 @@ track, and turning shuffle off restores the original order at the same track.
 
 On Android the same engine delegates to the native Media3 service instead: the queue is
 handed to ExoPlayer, which keeps the MediaSession (notification + lock screen), audio
-focus and noisy-headphone handling. The WebView only mirrors the state it reports.
+focus and noisy-headphone handling. The player holds a wake lock, so a song keeps playing
+after the phone is locked. The WebView only mirrors the state it reports.
 
 A downloaded song plays from its saved copy — a `blob:` URL in the browser, a `file://`
 URL on Android — so the engine, the Media Session and the lock screen behave the same

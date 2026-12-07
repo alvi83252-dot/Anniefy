@@ -89,7 +89,13 @@ public class PlaybackService extends MediaSessionService {
       }
       PENDING.add(action);
     }
-    app.startService(new Intent(app, PlaybackService.class));
+    try {
+      app.startService(new Intent(app, PlaybackService.class));
+    } catch (RuntimeException ignored) {
+      // Android 12+ refuses to start a service from the background. The command
+      // is already queued, so it runs the next time the app starts the service
+      // instead of taking the app down with it.
+    }
   }
 
   public static void setStateListener(@Nullable StateListener value) {
@@ -127,6 +133,13 @@ public class PlaybackService extends MediaSessionService {
       // Pause when headphones are unplugged or a Bluetooth device disconnects.
       .setHandleAudioBecomingNoisy(true)
       .build();
+
+    // Keep playing with the screen off. Without a wake mode the device sleeps
+    // as soon as it is locked: the decoder thread stops being scheduled and a
+    // stream that is still arriving stalls until the phone is unlocked again.
+    // WAKE_MODE_NETWORK holds a partial wake lock and keeps the radio up, which
+    // is what a network-backed music queue needs.
+    player.setWakeMode(C.WAKE_MODE_NETWORK);
 
     PendingIntent openApp = PendingIntent.getActivity(
       this,

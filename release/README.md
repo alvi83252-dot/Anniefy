@@ -28,9 +28,14 @@ sha256sum anniefy-1.0.0.apk anniefy-1.0.0.aab
 ```
 
 ```
-77935916d30c9277a91876e46f7a94a9bb85956d700144101bc88083ccd1acaf  anniefy-1.0.0.apk
-b2a5c4cc688180cfd1609be4b5099127099158563d7bc6d335ee7610219ce857  anniefy-1.0.0.aab
+04a447b158f6b4f888fe556c2a5c86cd69756ca5f42365d375bd45ce928fed8a  anniefy-1.0.0.apk
+d4292088fd2b711fb61643a8f51a8679785b232da849dd2c7768a5b30ede811a  anniefy-1.0.0.aab
 ```
+
+These binaries were rebuilt after the screen-off fix: the Media3 player now holds
+a wake lock (`C.WAKE_MODE_NETWORK`), so a song keeps playing once the phone is
+locked. If the app was installed from a different signing key (for example a
+debug build), uninstall it first — Android refuses the update.
 
 ## Notes
 
