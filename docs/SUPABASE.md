@@ -106,6 +106,12 @@ working offline. On sign-in the cloud copy and the device copy are **merged**
    pages. Without any database role there is nothing a signed-in listener can
    promote themselves to.
 
+## Starting over
+
+Paste [`supabase/wipe.sql`](../supabase/wipe.sql) into the SQL Editor and press Run to empty the project: it deletes every `user_state` row and every account (identities, sessions and refresh tokens cascade with them), and drops leftovers from earlier drafts. The table, its policy, `delete_own_account()` and the real-time publication stay, so signing up again works straight away. Running it twice is harmless.
+
+If the editor's role may not delete accounts, the script says so and finishes; remove them in **Authentication → Users** (select all, then Delete) instead.
+
 ## "That email and password do not match"
 
 That message means Supabase Auth has no account for that email and password. In
