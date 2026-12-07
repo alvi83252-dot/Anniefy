@@ -1,5 +1,6 @@
 import type { RepeatMode, Track } from '../types';
 import { nativePlayback, toNativeTrack, type NativeState } from './nativePlayback';
+import { offlineUrl } from './offline';
 
 export interface PlayerSnapshot {
   queue: Track[];
@@ -56,6 +57,8 @@ class AudioEngine {
   private unplayableHandlers = new Set<UnplayableHandler>();
   private platformHandlers = new Set<PlatformHandler>();
   private pendingSeek: number | null = null;
+  /** Media Session position is refreshed at most once a second. */
+  private positionSyncedAt = 0;
   /** A restored queue stays silent until the listener presses play. */
   private restorePending = false;
   private restorePositionMs = 0;
@@ -80,7 +83,10 @@ class AudioEngine {
     this.audio = new Audio();
     this.audio.preload = 'metadata';
     this.audio.volume = this.state.volume;
-    this.audio.addEventListener('timeupdate', () => this.emit({ progressMs: this.audio.currentTime * 1000 }));
+    this.audio.addEventListener('timeupdate', () => {
+      this.emit({ progressMs: this.audio.currentTime * 1000 });
+      this.syncPositionState();
+    });
     this.audio.addEventListener('durationchange', () => {
       if (Number.isFinite(this.audio.duration)) this.emit({ durationMs: this.audio.duration * 1000 });
     });
@@ -91,8 +97,14 @@ class AudioEngine {
         this.pendingSeek = null;
       }
     });
-    this.audio.addEventListener('play', () => this.emit({ playing: true }));
-    this.audio.addEventListener('pause', () => this.emit({ playing: false }));
+    this.audio.addEventListener('play', () => {
+      this.emit({ playing: true });
+      this.syncMediaSession();
+    });
+    this.audio.addEventListener('pause', () => {
+      this.emit({ playing: false });
+      this.syncMediaSession();
+    });
     this.audio.addEventListener('waiting', () => this.emit({ buffering: true }));
     this.audio.addEventListener('playing', () => {
       this.consecutiveErrors = 0;
@@ -211,6 +223,14 @@ class AudioEngine {
     this.emit({ error: `“${track.title}” only plays on its own platform — open it from the track menu.` });
   }
 
+  /**
+   * The URL a song plays from: its saved copy when it has one, so a downloaded
+   * song needs no connection at all (`file://` on Android, `blob:` on the web).
+   */
+  private sourceFor(track: Track): string | null {
+    return offlineUrl(track.id) ?? track.audioUrl;
+  }
+
   private handleFailure(): void {
     const current = this.state.current;
     this.consecutiveErrors += 1;
@@ -221,10 +241,15 @@ class AudioEngine {
       this.emit({ buffering: false, playing: false, error: null });
       return;
     }
+    const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
     this.emit({
       buffering: false,
       playing: false,
-      error: current ? `Could not stream “${current.title}”. Trying the next track.` : 'Playback failed.',
+      error: current
+        ? offline
+          ? `“${current.title}” is not downloaded — connect once to play or save it.`
+          : `Could not stream “${current.title}”. Trying the next track.`
+        : 'Playback failed.',
     });
     if (this.consecutiveErrors > 3 || this.state.queue.length <= 1) return;
     window.setTimeout(() => this.next(true), 900);
@@ -241,25 +266,59 @@ class AudioEngine {
 
     try {
       session.metadata = new MediaMetadata({
-      title: current.title,
-      artist: current.artist,
-      album: current.album ?? 'Anniefy',
-      artwork: current.art
-        ? [
-            { src: current.art, sizes: '480x480', type: 'image/jpeg' },
-            { src: current.art, sizes: '512x512', type: 'image/jpeg' },
-          ]
-        : undefined,
+        title: current.title,
+        artist: current.artist,
+        album: current.album ?? 'Anniefy',
+        artwork: current.art
+          ? [
+              { src: current.art, sizes: '480x480', type: 'image/jpeg' },
+              { src: current.art, sizes: '512x512', type: 'image/jpeg' },
+            ]
+          : undefined,
       });
+      // The lock screen, headset and car controls all drive these handlers.
+      session.playbackState = this.state.playing ? 'playing' : 'paused';
       session.setActionHandler('play', () => this.play());
       session.setActionHandler('pause', () => this.pause());
       session.setActionHandler('previoustrack', () => this.prev());
       session.setActionHandler('nexttrack', () => this.next());
+      session.setActionHandler('stop', () => this.pause());
+      session.setActionHandler('seekbackward', (details) => {
+        this.seek(Math.max(0, this.state.progressMs - (details.seekOffset ?? 10) * 1000));
+      });
+      session.setActionHandler('seekforward', (details) => {
+        this.seek(this.state.progressMs + (details.seekOffset ?? 10) * 1000);
+      });
       session.setActionHandler('seekto', (details) => {
         if (typeof details.seekTime === 'number') this.seek(details.seekTime * 1000);
       });
     } catch {
       // Some browsers reject individual actions; playback still works.
+    }
+    this.syncPositionState();
+  }
+
+  /**
+   * Keeps the lock-screen scrubber truthful without writing on every tick.
+   * A saved song reports the same way it does online, so controls do not
+   * change shape when the connection goes away.
+   */
+  private syncPositionState(): void {
+    if (nativePlayback.available) return;
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
+    const duration = this.state.durationMs;
+    if (!duration || !Number.isFinite(duration)) return;
+    const now = Date.now();
+    if (now - this.positionSyncedAt < 1000) return;
+    this.positionSyncedAt = now;
+    try {
+      navigator.mediaSession.setPositionState({
+        duration: duration / 1000,
+        position: Math.min(duration, Math.max(0, this.state.progressMs)) / 1000,
+        playbackRate: 1,
+      });
+    } catch {
+      // Browsers without position support still show metadata and controls.
     }
   }
 
@@ -302,7 +361,8 @@ class AudioEngine {
       buffering: Boolean(this.state.playing),
     });
     if (!current) return;
-    if (!current.playable || !current.audioUrl) {
+    const source = current.playable ? this.sourceFor(current) : null;
+    if (!current.playable || !source) {
       // Only the platform that owns this recording may stream it. The local
       // engine stops before that player opens, so one song plays at a time.
       this.audio.pause();
@@ -318,7 +378,7 @@ class AudioEngine {
       this.persist();
       return;
     }
-    this.audio.src = current.audioUrl;
+    this.audio.src = source;
     this.audio.currentTime = 0;
     void this.audio.play().catch(() => {
       this.emit({ playing: false, buffering: false });
@@ -353,16 +413,17 @@ class AudioEngine {
       return;
     }
 
-    if (!current.playable || !current.audioUrl) {
+    const source = current.playable ? this.sourceFor(current) : null;
+    if (!source) {
       this.handOff(current);
       return;
     }
 
     // A restored queue has no media loaded yet: load it on the first gesture so
     // page load does not fire network or autoplay errors.
-    if (this.restorePending && current.audioUrl) {
+    if (this.restorePending) {
       this.restorePending = false;
-      this.audio.src = current.audioUrl;
+      this.audio.src = source;
       this.pendingSeek = this.restorePositionMs / 1000;
       this.emit({ progressMs: this.restorePositionMs, durationMs: current.durationMs });
     }
@@ -556,14 +617,18 @@ class AudioEngine {
     const current = this.state.current;
     // Media3 can only play files. When the current song belongs to a platform
     // player, the service is stopped rather than handed a silent entry.
-    if (current && (!current.playable || !current.audioUrl)) {
+    if (current && (!current.playable || !this.sourceFor(current))) {
       void nativePlayback.stop();
       return;
     }
-    const tracks = this.state.queue.filter((track) => track.playable && track.audioUrl);
+    // A downloaded song is handed to the service as its local file, so the
+    // notification and lock screen keep working with no connection at all.
+    const tracks = this.state.queue
+      .map((track) => ({ track, source: track.playable ? this.sourceFor(track) : null }))
+      .filter((entry): entry is { track: Track; source: string } => Boolean(entry.source));
     void nativePlayback.setQueue({
-      tracks: tracks.map(toNativeTrack),
-      index: Math.max(0, tracks.findIndex((track) => track.id === current?.id)),
+      tracks: tracks.map((entry) => toNativeTrack({ ...entry.track, audioUrl: entry.source })),
+      index: Math.max(0, tracks.findIndex((entry) => entry.track.id === current?.id)),
       positionMs: Math.max(0, positionMs),
       autoplay,
       volume: this.state.volume,

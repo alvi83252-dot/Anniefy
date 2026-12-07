@@ -90,6 +90,11 @@ The deployed build is the `dist/` output of `npm run build:pages`; see
   quota: `api/ytmusic.ts` asks the same endpoint the Music web app uses, so mainstream songs
   are found even when no Data API key is set. Every result plays in full in YouTube's own
   player, and the Data API source stays as the supported fallback.
+- **Songs you save play with no connection.** Any recording Anniefy streams itself can be
+  downloaded from its ⋯ menu and then plays offline — the browser keeps the file in
+  IndexedDB, Android keeps it in app-private storage so Media3 still drives the
+  notification and lock-screen controls. Songs that belong to YouTube's or Deezer's own
+  catalogue are never copied or extracted: they stay in the player that holds the licence.
 - Bundled snapshot (`src/data/catalog.json`, 320 tracks / 28 artists / 8 playlists) so the
   home feed is instant and still works if the API is unreachable.
 - Your imported Spotify playlist **Cafe** (`src/data/cafe.json`, 98 tracks). 34 are
@@ -184,6 +189,12 @@ track, and turning shuffle off restores the original order at the same track.
 On Android the same engine delegates to the native Media3 service instead: the queue is
 handed to ExoPlayer, which keeps the MediaSession (notification + lock screen), audio
 focus and noisy-headphone handling. The WebView only mirrors the state it reports.
+
+A downloaded song plays from its saved copy — a `blob:` URL in the browser, a `file://`
+URL on Android — so the engine, the Media Session and the lock screen behave the same
+with the network off. `src/lib/offline.ts` owns the library; `src/store/offline.ts` is
+what Settings and the track menu read. Songs Anniefy may not stream itself are never
+offered for download, because their audio is not Anniefy's to copy.
 
 ## Installable PWA
 

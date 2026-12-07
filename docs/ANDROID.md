@@ -132,6 +132,22 @@ Permissions requested: `INTERNET`, `ACCESS_NETWORK_STATE`, `WAKE_LOCK`,
 `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `POST_NOTIFICATIONS`.
 No storage, contacts, location or microphone access.
 
+## Offline downloads
+
+A song Anniefy streams itself can be saved to the device from its ⋯ menu. The
+`OfflineAudio` plugin (`OfflineAudioPlugin.java`) downloads it to
+`filesDir/offline/` — app-private, no storage permission — and the JS library
+keeps only the metadata. Playback then hands Media3 the `file://` URI instead of
+the network URL, so with no connection the notification, lock-screen controls,
+headset buttons and Bluetooth skip all keep working exactly as they do online.
+
+- A song that belongs to YouTube's or Deezer's own catalogue is never offered for
+download: its audio is not Anniefy's to copy.
+- Files are named after the track id plus a real extension (`.mp3`, `.m4a`, …) so
+  Media3 picks the right extractor without a MIME hint.
+- Removing a download deletes the file and its metadata; Settings shows the count
+  and total size and can clear everything.
+
 ## Testing
 
 Automated checks in this repository cover the web app (`npm test`, `npm run

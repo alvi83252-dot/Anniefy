@@ -9,6 +9,7 @@ import { initNativeShell } from './lib/nativeShell';
 import { warmProviders } from './lib/providers/registry';
 import { applyBackground, savedBackground } from './lib/theme';
 import { useApp } from './store/app';
+import { useOffline } from './store/offline';
 
 // The chosen backdrop is applied before the first render so nothing flashes.
 applyBackground(savedBackground());
@@ -21,6 +22,8 @@ initNativeShell();
 warmProviders();
 // Restores a saved Supabase session, so signing in survives closing the app.
 void useApp.getState().initAuth();
+// Reads the songs saved on this device, so they play without a connection.
+void useOffline.getState().init();
 
 // GitHub Pages serves 404.html for deep links. That page stores the requested
 // path and redirects to the app root; restore it before the router mounts.

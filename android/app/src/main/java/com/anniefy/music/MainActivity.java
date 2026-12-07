@@ -14,6 +14,7 @@ public class MainActivity extends BridgeActivity {
   @Override
   public void onCreate(Bundle savedInstanceState) {
     registerPlugin(NativePlaybackPlugin.class);
+    registerPlugin(OfflineAudioPlugin.class);
     super.onCreate(savedInstanceState);
 
     // The media notification is a foreground-service notification. Android 13+

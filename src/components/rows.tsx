@@ -3,7 +3,9 @@ import { Link } from 'react-router-dom';
 import {
   ArrowDown,
   ArrowUp,
+  CheckCircle2,
   Copy,
+  Download,
   ExternalLink,
   Heart,
   ListPlus,
@@ -15,7 +17,9 @@ import {
   Trash2,
 } from 'lucide-react';
 import { cn } from '../lib/cn';
-import { fmtCount, fmtTime } from '../lib/format';
+import { fmtBytes, fmtCount, fmtTime } from '../lib/format';
+import { canDownload } from '../lib/offline';
+import { useOffline } from '../store/offline';
 import { toPathId } from '../lib/ids';
 import { playNext, queueTrack } from '../lib/queue';
 import { fullPlayerFor } from '../lib/fullPlayer';
@@ -241,6 +245,10 @@ export function TrackOptions({ track, open, onClose }: { track: Track; open: boo
   const addTracks = useApp((state) => state.addTracksToPlaylist);
   const createPlaylist = useApp((state) => state.createPlaylist);
   const notify = useApp((state) => state.notify);
+  const downloaded = useOffline((state) => state.entries[track.id]);
+  const saving = useOffline((state) => state.progress[track.id]);
+  const saveOffline = useOffline((state) => state.save);
+  const removeDownload = useOffline((state) => state.remove);
 
   const external = track.permalink ?? track.externalUrl;
   const shareUrl = track.permalink ?? track.externalUrl ?? window.location.href;
@@ -283,6 +291,45 @@ export function TrackOptions({ track, open, onClose }: { track: Track; open: boo
         >
           <Play className="h-4 w-4 text-fog" /> Play next
         </button>
+        {canDownload(track) ? (
+          downloaded ? (
+            <button
+              type="button"
+              onClick={() => {
+                void removeDownload(track.id);
+                notify('Download removed from this device');
+                onClose();
+              }}
+              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition hover:bg-raised"
+            >
+              <CheckCircle2 className="h-4 w-4 text-mint" /> Saved · {fmtBytes(downloaded.bytes)} — remove from device
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={typeof saving === 'number'}
+              onClick={() => {
+                void saveOffline(track);
+                onClose();
+              }}
+              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition hover:bg-raised disabled:opacity-70"
+            >
+              {typeof saving === 'number' ? (
+                <Loader2 className="h-4 w-4 animate-spin text-fog" />
+              ) : (
+                <Download className="h-4 w-4 text-fog" />
+              )}
+              {typeof saving === 'number'
+                ? `Saving… ${Math.round(saving * 100)}%`
+                : 'Download for offline'}
+            </button>
+          )
+        ) : (
+          <p className="px-3 py-1.5 text-[11px] leading-relaxed text-fog">
+            {sourceLabel(track)} streams this from its own player, so it stays online — Anniefy never copies another
+            platform’s audio.
+          </p>
+        )}
         <button
           type="button"
           onClick={() => {

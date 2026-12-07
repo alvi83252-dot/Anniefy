@@ -7,7 +7,8 @@ import { usePwa } from '../store/pwa';
 import { getSpotifyToken, clearSpotifyToken } from '../lib/spotify';
 import { hasVoiceKey, setVoiceKey } from '../lib/speech';
 import { VoiceStudio } from '../components/voiceStudio';
-import { fmtCount } from '../lib/format';
+import { fmtBytes, fmtCount } from '../lib/format';
+import { useOffline } from '../store/offline';
 import { cn } from '../lib/cn';
 import { BACKGROUNDS, applyBackground, savedBackground, type BackgroundId } from '../lib/theme';
 import { Badge } from '../components/ui';
@@ -63,6 +64,10 @@ export function SettingsPage() {
   const [keyDraft, setKeyDraft] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
   const spotify = getSpotifyToken();
+  const savedSongs = useOffline((state) => state.entries);
+  const removeDownload = useOffline((state) => state.remove);
+  const clearDownloads = useOffline((state) => state.clear);
+  const offline = Object.values(savedSongs);
   const canInstall = usePwa((state) => state.canInstall);
   const installed = usePwa((state) => state.installed);
   const install = usePwa((state) => state.install);
@@ -160,6 +165,57 @@ export function SettingsPage() {
         <p className="mt-3 text-xs leading-relaxed text-fog">
           The Android build ships as a signed APK, with the same account and library as the website.
         </p>
+      </Section>
+
+      <Section
+        title="Offline songs"
+        description="Saved on this device. They keep playing with no connection, and the lock screen, headset and car controls keep working."
+      >
+        {offline.length === 0 ? (
+          <p className="text-sm leading-relaxed text-fog">
+            Nothing saved yet. Open a song’s ⋯ menu and choose{' '}
+            <span className="text-chalk">Download for offline</span>. Songs that belong to YouTube’s own player stay
+            online: Anniefy never copies another platform’s audio.
+          </p>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center gap-3">
+              <Badge tone="mint">
+                {offline.length} saved · {fmtBytes(offline.reduce((total, entry) => total + entry.bytes, 0))}
+              </Badge>
+              <button
+                type="button"
+                onClick={() => {
+                  void clearDownloads();
+                  notify('Downloads removed from this device');
+                }}
+                className="rounded-full border border-line px-4 py-2 text-sm text-fog transition hover:border-pink/40 hover:text-pink"
+              >
+                Remove all downloads
+              </button>
+            </div>
+            <div className="mt-3 space-y-1">
+              {offline.slice(0, 8).map((entry) => (
+                <div key={entry.id} className="flex items-center gap-3 rounded-xl px-2 py-1.5 hover:bg-raised">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm">{entry.title}</span>
+                    <span className="block truncate text-xs text-fog">
+                      {entry.artist} · {fmtBytes(entry.bytes)}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void removeDownload(entry.id)}
+                    aria-label={`Remove ${entry.title} from this device`}
+                    className="grid h-8 w-8 place-items-center rounded-full text-fog hover:text-pink"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
       </Section>
 
       {user ? (
