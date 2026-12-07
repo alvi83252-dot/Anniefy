@@ -10,8 +10,8 @@
  *   GET /api/audiometa?path=/tracks/amtrk_fTNhDjezRfBA81la
  *
  * Only two shapes are forwarded: a track search, and one record by id. Every
- * other path, and every parameter not in the allow-list below, is refused, so
- * this cannot be used as an open proxy for the key.
+ * other path is refused, and only q, type, limit and offset are ever passed
+ * upstream, so this cannot be used as an open proxy for the key.
  */
 
 const API = 'https://api.audiometa.io/v1';
@@ -20,8 +20,6 @@ const TIMEOUT_MS = 9_000;
 
 const RECORD = /^\/(tracks\/amtrk|artists\/amart|albums\/amalb)_[A-Za-z0-9]{6,40}$/;
 const TYPES = new Set(['track', 'artist', 'album']);
-/** Audiometa's own limit is 100 requests a minute per key. */
-const ALLOWED = new Set(['q', 'type', 'limit', 'offset']);
 
 interface HandlerRequest {
   method?: string;

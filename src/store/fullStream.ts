@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { Track } from '../types';
+import type { Playlist, Track } from '../types';
 import { fullAudioFor, needsFullAudio, resolveRelease } from '../lib/fullAudio';
 import { useApp } from './app';
 import { useEmbed } from './embed';
@@ -24,9 +24,10 @@ interface FullStreamStore {
    * Plays a whole release in its own order, with every song in the queue.
    * Songs Anniefy streams start immediately; the others are matched to a full
    * upload while it plays, and any that stay platform-only are handed to that
-   * platform's player when they come up.
+   * platform's player when they come up. Pass the release itself so a set with
+   * nothing streamable opens the platform's whole-playlist player in the app.
    */
-  playRelease: (tracks: readonly Track[], context: string) => Promise<void>;
+  playRelease: (tracks: readonly Track[], context: string, release?: Playlist) => Promise<void>;
 }
 
 export const useFullStream = create<FullStreamStore>((set, get) => ({
@@ -47,7 +48,7 @@ export const useFullStream = create<FullStreamStore>((set, get) => ({
     }
   },
 
-  playRelease: async (tracks, context) => {
+  playRelease: async (tracks, context, release) => {
     if (tracks.length === 0) return;
 
     const external = tracks.filter(needsFullAudio);
@@ -56,12 +57,22 @@ export const useFullStream = create<FullStreamStore>((set, get) => ({
       return;
     }
 
+    // Nothing in this release streams from Anniefy at all, so play starts now:
+    // the platform's whole-playlist player opens in the app. There is no match
+    // left to wait for, and making the listener sit through a search that
+    // cannot change the answer is what made "play" feel broken.
+    if (release && !tracks.some(streamable) && useEmbed.getState().showRelease(release)) return;
+
     // Nothing in this release streams yet. Check the opening songs, so a
     // mainstream album still falls back as quickly as a single song would.
     const probe = (await Promise.all(external.slice(0, PROBE).map((track) => fullAudioFor(track)))).filter(
       (track): track is Track => Boolean(track),
     );
     if (probe.length === 0 && !tracks.some(streamable)) {
+      // Nothing here streams from Anniefy itself, so the release plays whole in
+      // the platform's own player, inside the app — every song, in order, and
+      // no new tab to get lost in.
+      if (release && useEmbed.getState().showRelease(release)) return;
       const first = tracks[0];
       if (first && useEmbed.getState().open(first)) return;
       if (first?.externalUrl) {

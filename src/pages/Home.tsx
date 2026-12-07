@@ -92,7 +92,7 @@ export function HomePage() {
             <div className="mt-5 flex flex-wrap items-center gap-3">
               <button
                 type="button"
-                onClick={() => void playRelease(MAIN_MIX.tracks, MAIN_MIX.name)}
+                onClick={() => void playRelease(MAIN_MIX.tracks, MAIN_MIX.name, MAIN_MIX)}
                 className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-violet via-pink to-mint px-5 py-2.5 text-sm font-semibold text-ink shadow-lg shadow-violet/25 transition hover:scale-[1.02] disabled:opacity-50"
               >
                 Play all {MAIN_MIX_TOTAL} songs

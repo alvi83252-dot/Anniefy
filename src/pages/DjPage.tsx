@@ -179,8 +179,8 @@ export function DjPage() {
         </h1>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-fog">
           The DJ builds a set from what you play and save — or from anything you name below — then talks you through it:
-          who is up next, what year it is from, whether it is one you saved. Music ducks under the voice and comes
-          straight back.
+          who is up next, what year it is from, whether it is one you saved. The line comes first and the record starts
+          when he stops, so the music is never played underneath the voice.
         </p>
       </header>
 

@@ -1,7 +1,18 @@
 import { create } from 'zustand';
-import type { Track } from '../types';
+import type { Playlist, Track } from '../types';
 import { player } from '../lib/audio';
-import { fullPlayerFor, type FullPlayerProvider } from '../lib/fullPlayer';
+import { fullPlayerFor, releasePlayerFor, type FullPlayerProvider } from '../lib/fullPlayer';
+
+export interface ReleasePlayer {
+  /** The playlist whose whole-player is showing. */
+  id: string;
+  name: string;
+  count: number;
+  provider: FullPlayerProvider;
+  url: string;
+  openUrl: string | null;
+  height: number;
+}
 
 interface EmbedStore {
   /** Track currently handed to a platform player, if any. */
@@ -11,12 +22,12 @@ interface EmbedStore {
   openUrl: string | null;
   height: number;
   /** The release whose whole-playlist player is showing, if any. */
-  releaseId: string | null;
+  release: ReleasePlayer | null;
   /** Returns false when the platform has no player for this track. */
   open: (track: Track) => boolean;
   close: () => void;
-  /** Shows a release's own player, stopping everything else first. */
-  showRelease: (releaseId: string) => void;
+  /** Shows a release's own player in the app; false when the platform has none. */
+  showRelease: (playlist: Playlist) => boolean;
   closeRelease: () => void;
 }
 
@@ -26,7 +37,7 @@ export const useEmbed = create<EmbedStore>((set) => ({
   provider: null,
   openUrl: null,
   height: 152,
-  releaseId: null,
+  release: null,
   open: (track) => {
     const target = fullPlayerFor(track);
     if (!target) return false;
@@ -39,18 +50,35 @@ export const useEmbed = create<EmbedStore>((set) => ({
       provider: target.provider,
       openUrl: target.openUrl,
       height: target.height,
-      releaseId: null,
+      release: null,
     });
     return true;
   },
   close: () => set({ track: null, url: null, provider: null, openUrl: null }),
-  showRelease: (releaseId) => {
+  showRelease: (playlist) => {
+    const target = releasePlayerFor(playlist);
+    if (!target) return false;
     // A whole-playlist player covers every song, so the single-track dock and
     // the app's own audio both step aside — never two songs at once.
     player.pause();
-    set({ track: null, url: null, provider: null, openUrl: null, releaseId });
+    set({
+      track: null,
+      url: null,
+      provider: null,
+      openUrl: null,
+      release: {
+        id: playlist.id,
+        name: playlist.name,
+        count: playlist.tracks.length,
+        provider: target.provider,
+        url: target.url,
+        openUrl: target.openUrl,
+        height: target.height,
+      },
+    });
+    return true;
   },
-  closeRelease: () => set({ releaseId: null }),
+  closeRelease: () => set({ release: null }),
 }));
 
 // A song the app has no licence to stream is played by its own platform.
@@ -60,7 +88,7 @@ player.onNeedsPlatform((track) => useEmbed.getState().open(track));
 // the app's player is used, so any audio starting here closes it.
 player.subscribe((snapshot) => {
   if (!snapshot.playing) return;
-  const { track, releaseId } = useEmbed.getState();
+  const { track, release } = useEmbed.getState();
   if (track) useEmbed.getState().close();
-  if (releaseId) useEmbed.getState().closeRelease();
+  if (release) useEmbed.getState().closeRelease();
 });

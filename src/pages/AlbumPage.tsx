@@ -82,7 +82,11 @@ export function AlbumPage() {
             {album.tracks.length} tracks · {fmtLong(totalMs)}
           </p>
           <div className="mt-5 flex items-center gap-3">
-            <PlayButton size="lg" onClick={() => void playRelease(album.tracks, album.name)} label={`Play ${album.name}`} />
+            <PlayButton
+              size="lg"
+              onClick={() => void playRelease(album.tracks, album.name, album)}
+              label={`Play ${album.name}`}
+            />
             <button
               type="button"
               onClick={() => {

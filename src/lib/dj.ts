@@ -50,13 +50,21 @@ function spreadArtists(queue: Track[]): Track[] {
 }
 
 /** Everything the DJ can be pointed at, best (most familiar) first. */
+/**
+ * The DJ only plays the recording, never a rework of it: a remix, a cover, a
+ * live take or a sped-up edit is a different song, so it stays out of the set.
+ */
+function spins(track: Track): boolean {
+  return canStream(track) && !isVersionUpload(track);
+}
+
 export function buildSources(lib: LibraryData): DjSource[] {
   const sources: DjSource[] = [];
-  const cafe = CAFE.tracks.filter(canStream);
-  const liked = dedupe(lib.liked.filter(canStream));
-  const recent = dedupe(lib.history.map((entry) => entry.track).filter(canStream));
-  const mix = dedupe([...liked, ...cafe, ...recent, ...SEED.tracks.filter(canStream)]);
-  const fromPlaylists = dedupe(lib.playlists.flatMap((playlist) => playlist.tracks).filter(canStream));
+  const cafe = CAFE.tracks.filter(spins);
+  const liked = dedupe(lib.liked.filter(spins));
+  const recent = dedupe(lib.history.map((entry) => entry.track).filter(spins));
+  const mix = dedupe([...liked, ...cafe, ...recent, ...SEED.tracks.filter(spins)]);
+  const fromPlaylists = dedupe(lib.playlists.flatMap((playlist) => playlist.tracks).filter(spins));
   const everything = dedupe([...mix, ...fromPlaylists]);
 
   if (mix.length > 0) {
@@ -92,7 +100,7 @@ export function buildSources(lib: LibraryData): DjSource[] {
   }
 
   for (const playlist of lib.playlists) {
-    const streamable = playlist.tracks.filter(canStream);
+    const streamable = playlist.tracks.filter(spins);
     if (streamable.length === 0) continue;
     sources.push({
       id: `playlist:${playlist.id}`,
@@ -143,7 +151,7 @@ export function planDjQueue(
   rng: Rng = Math.random,
   limit = MAX_QUEUE,
 ): Track[] {
-  const unique = dedupe(tracks.filter(canStream));
+  const unique = dedupe(tracks.filter(spins));
   if (unique.length === 0) return [];
 
   const liked = new Set(lib.liked.map((track) => track.id));

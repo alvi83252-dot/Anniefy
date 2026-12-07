@@ -65,7 +65,11 @@ interface DjStore extends Prefs {
   setFrequency: (frequency: DjFrequency) => void;
   setSpeechVolume: (volume: number) => void;
   setAnnounce: (kind: keyof AnnouncementPrefs, on: boolean) => void;
-  say: (text: string, track?: Track | null, kind?: AnnouncementKind) => void;
+  /**
+   * Says a line. `after` runs once the line is over (or when it is skipped),
+   * which is how the record waits for the DJ to finish talking.
+   */
+  say: (text: string, track?: Track | null, kind?: AnnouncementKind, after?: () => void) => void;
 }
 
 const PREFS_KEY = 'anniefy.dj.v1';
@@ -143,6 +147,10 @@ let baseVolume = 0.8;
 let rampTimer: number | undefined;
 let hideTimer: number | undefined;
 let extendingUntil = 0;
+/** What to do once the current line ends — usually "start the record". */
+let after: (() => void) | null = null;
+/** Bumped whenever a set starts or stops, so a stale line cannot start music. */
+let runId = 0;
 
 /** Ramps instead of jumping, so the music slides under the voice. */
 function setVolumeSmooth(target: number): void {
@@ -198,6 +206,8 @@ function begin(source: DjSource): void {
     return;
   }
 
+  runId += 1;
+  const token = runId;
   useDj.getState().skipLine();
   session = source;
   previousTrack = null;
@@ -205,14 +215,24 @@ function begin(source: DjSource): void {
   introduced = new Set([queue[0].id]);
   spokenCount = 0;
   useDj.setState({ enabled: true, sourceId: source.id, sourceLabel: source.label, history: [] });
-
-  // Speak before the audio starts: the tap that starts the DJ also unlocks
-  // speech on browsers that only allow voices after a gesture.
-  if (useDj.getState().announce.playlists) {
-    useDj.getState().say(buildOpening({ sourceLabel: source.label, first: queue[0] }), queue[0], 'playlist');
-  }
   useApp.getState().recordPlay(queue[0]);
-  player.playQueue(queue, 0, `DJ · ${source.label}`);
+
+  // Nothing from an earlier set keeps sounding under the new opening line.
+  player.pause();
+
+  const start = () => {
+    if (runId !== token) return;
+    player.playQueue(queue, 0, `DJ · ${source.label}`);
+  };
+
+  // Radio talks, then plays: the tap that starts the DJ also unlocks speech on
+  // browsers that only allow voices after a gesture, and the first song begins
+  // the moment the line is over rather than underneath it.
+  if (useDj.getState().announce.playlists) {
+    useDj.getState().say(buildOpening({ sourceLabel: source.label, first: queue[0] }), queue[0], 'playlist', start);
+  } else {
+    start();
+  }
 }
 
 export const useDj = create<DjStore>((set, get) => ({
@@ -248,6 +268,8 @@ export const useDj = create<DjStore>((set, get) => ({
   },
 
   stop: () => {
+    runId += 1;
+    after = null;
     handle?.cancel();
     handle = null;
     if (hideTimer) window.clearTimeout(hideTimer);
@@ -269,11 +291,16 @@ export const useDj = create<DjStore>((set, get) => ({
   },
 
   skipLine: () => {
+    const done = after;
+    after = null;
     handle?.cancel();
     handle = null;
     if (hideTimer) window.clearTimeout(hideTimer);
     set({ speaking: false, line: null, lineTrack: null });
     unduck();
+    // Skipping the line is the listener saying "get on with it": the record
+    // starts now instead of waiting for a voice that is no longer speaking.
+    done?.();
   },
 
   replay: () => {
@@ -319,10 +346,15 @@ export const useDj = create<DjStore>((set, get) => ({
     set({ announce });
   },
 
-  say: (text, track = null, kind = 'intro') => {
+  say: (text, track = null, kind = 'intro', andThen) => {
     const line = text.trim();
-    if (!line) return;
+    if (!line) {
+      andThen?.();
+      return;
+    }
     const state = get();
+    // An interrupted line must not start the music the next one is holding.
+    after = null;
     handle?.cancel();
     handle = null;
     if (hideTimer) window.clearTimeout(hideTimer);
@@ -343,10 +375,13 @@ export const useDj = create<DjStore>((set, get) => ({
     });
 
     if (!canSpeak) {
+      // Captions only: the line is read on screen and the record can start.
       clearCaptionSoon();
+      andThen?.();
       return;
     }
 
+    after = andThen ?? null;
     duck();
     handle = speak(line, {
       voiceUri: state.voiceUri,
@@ -356,6 +391,9 @@ export const useDj = create<DjStore>((set, get) => ({
         unduck();
         set({ speaking: false });
         clearCaptionSoon();
+        const done = after;
+        after = null;
+        done?.();
       },
     });
   },
@@ -376,6 +414,7 @@ function onPlayerSnapshot(snapshot: PlayerSnapshot): void {
 
     if (!alreadyAnnounced && snapshot.playing) {
       spokenCount += 1;
+      const token = runId;
       const next = snapshot.queue[snapshot.index + 1] ?? null;
       const composed = composeTrackLine({
         track: current,
@@ -391,7 +430,16 @@ function onPlayerSnapshot(snapshot: PlayerSnapshot): void {
           recommendations: dj.announce.recommendations,
         },
       });
-      if (composed) dj.say(composed.text, current, composed.kind);
+      if (composed) {
+        // Talk first, then play: hold the song at its first second while the
+        // line is said, and start it the moment the voice stops. The record is
+        // never played underneath the DJ.
+        player.pause();
+        dj.say(composed.text, current, composed.kind, () => {
+          if (runId !== token || !useDj.getState().enabled) return;
+          player.play();
+        });
+      }
       useApp.getState().recordPlay(current);
     }
   }

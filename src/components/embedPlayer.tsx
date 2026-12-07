@@ -16,6 +16,58 @@ export function EmbedDock() {
   const openUrl = useEmbed((state) => state.openUrl);
   const height = useEmbed((state) => state.height);
   const close = useEmbed((state) => state.close);
+  const release = useEmbed((state) => state.release);
+  const closeRelease = useEmbed((state) => state.closeRelease);
+
+  // A whole release with no audio here still plays in the app: the platform's
+  // playlist player, in order, inside the same dock.
+  if (release) {
+    return (
+      <div className="fixed inset-x-0 bottom-[calc(136px+env(safe-area-inset-bottom))] z-[55] px-3 lg:bottom-[calc(104px+env(safe-area-inset-bottom))]">
+        <div className="mx-auto max-w-xl overflow-hidden rounded-2xl border border-line bg-surface/95 shadow-2xl shadow-black/50 backdrop-blur">
+          <div className="flex items-center gap-2 px-3 py-2">
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-xs font-medium">{release.name}</p>
+              <p className="truncate text-[11px] text-fog">
+                {release.count > 0
+                  ? `${release.count} songs, every one in full — played by ${release.provider}`
+                  : `Played by ${release.provider}`}
+              </p>
+            </div>
+            {release.openUrl ? (
+              <a
+                href={release.openUrl}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={`Open in ${release.provider}`}
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-fog transition hover:text-chalk"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            ) : null}
+            <button
+              type="button"
+              onClick={closeRelease}
+              aria-label="Close the release player"
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-fog transition hover:text-chalk"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+          <iframe
+            key={release.url}
+            title={`${release.provider} — ${release.name}`}
+            src={release.url}
+            height={release.height}
+            width="100%"
+            loading="lazy"
+            allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+            className="block w-full border-0"
+          />
+        </div>
+      </div>
+    );
+  }
 
   if (!track || !url || !provider) return null;
 
@@ -85,12 +137,12 @@ export function EmbedDock() {
  */
 export function PlaylistEmbed({ playlist }: { playlist: Playlist }) {
   const target = releasePlayerFor(playlist);
-  const releaseId = useEmbed((state) => state.releaseId);
+  const release = useEmbed((state) => state.release);
   const showRelease = useEmbed((state) => state.showRelease);
   const closeRelease = useEmbed((state) => state.closeRelease);
   if (!target) return null;
 
-  const open = releaseId === playlist.id;
+  const open = release?.id === playlist.id;
   const count = playlist.tracks.length;
 
   return (
@@ -118,20 +170,13 @@ export function PlaylistEmbed({ playlist }: { playlist: Playlist }) {
         ) : null}
       </div>
       {open ? (
-        <iframe
-          key={target.url}
-          title={`${target.provider} — ${playlist.name}`}
-          src={target.url}
-          width="100%"
-          height={target.height}
-          loading="lazy"
-          allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-          className="block w-full rounded-xl border-0"
-        />
+        <p className="rounded-xl border border-dashed border-mint/40 bg-mint/5 px-4 py-6 text-center text-xs text-mint">
+          Playing in the dock at the bottom of the screen — every song, in order.
+        </p>
       ) : (
         <button
           type="button"
-          onClick={() => showRelease(playlist.id)}
+          onClick={() => showRelease(playlist)}
           className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-line bg-ink/40 px-4 py-8 text-sm font-medium text-chalk transition hover:border-violet/40 hover:bg-raised"
         >
           <Play className="h-4 w-4 fill-chalk" />
