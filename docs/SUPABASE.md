@@ -49,13 +49,41 @@ working offline. On sign-in the cloud copy and the device copy are **merged**
    The app reads the project's own setting (`GET /auth/v1/settings`) and shows a
    notice on the sign-up form while `mailer_autoconfirm` is still `false`, so the
    state is visible instead of guessed at.
-3. Open **SQL Editor** and run
-   [`supabase/migrations/0001_anniefy.sql`](../supabase/migrations/0001_anniefy.sql).
+3. Open **SQL Editor**, paste the whole of
+   [`supabase/migrations/0001_anniefy.sql`](../supabase/migrations/0001_anniefy.sql)
+   into the editor and press **Run**. Copying it from your code editor rather
+   than retyping matters: the `$$` bodies must keep their semicolons.
    It creates `user_state`, its Row Level Security policy and
    `delete_own_account()`, creates the row the moment an account is created, adds
    the table to the `supabase_realtime` publication for live sync, and drops the
    leftover tables from earlier drafts of this schema. It is idempotent, so
    running it twice is harmless.
+
+   Two steps need ownership of `auth.users`, which the SQL Editor does not always
+   have: dropping the old `on_auth_user_created` trigger, and creating the
+   `anniefy_user_state` one. Both are wrapped, so on such a project the editor
+   prints a notice and finishes instead of aborting — the app writes its row on
+   the first save, so nothing is lost.
+
+   If the editor still stops with an error, run the three statements that
+   actually matter and skip everything else:
+
+   ```sql
+   create table if not exists public.user_state (
+     user_id uuid primary key references auth.users (id) on delete cascade,
+     liked jsonb not null default '[]'::jsonb,
+     history jsonb not null default '[]'::jsonb,
+     playlists jsonb not null default '[]'::jsonb,
+     following jsonb not null default '[]'::jsonb,
+     recent_searches jsonb not null default '[]'::jsonb,
+     catalog jsonb not null default '[]'::jsonb,
+     submissions jsonb not null default '[]'::jsonb,
+     updated_at timestamptz not null default now()
+   );
+   alter table public.user_state enable row level security;
+   create policy "own state" on public.user_state for all to authenticated
+     using (auth.uid() = user_id) with check (auth.uid() = user_id);
+   ```
 4. Copy **Project URL** and the **publishable key** (`sb_publishable_…`) from
    **Project Settings → API Keys**.
 5. Put them in `.env.local` locally, and in your host's environment settings for deploys:
