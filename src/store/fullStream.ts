@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { Playlist, Track } from '../types';
 import { fullAudioFor, needsFullAudio, resolveRelease, RELEASE_CHUNK } from '../lib/fullAudio';
+import { releasePlayerFor } from '../lib/fullPlayer';
 import { useApp } from './app';
 import { useEmbed } from './embed';
 import { usePlayer } from './player';
@@ -81,10 +82,19 @@ export const useFullStream = create<FullStreamStore>((set, get) => ({
       return;
     }
 
-    // Nothing here streams from Anniefy, but the release's own platform has a
-    // player (YouTube, Deezer) that plays it whole: open that player instead.
-    // Spotify has no player here, so a Spotify import always resolves below.
-    if (!known.some(streamable) && release && useEmbed.getState().showRelease(release)) return;
+    if (release) {
+      const platform = releasePlayerFor(release);
+      // The release's own platform has a player (YouTube, Deezer) that plays it
+      // whole: open that player instead of a partial set.
+      if (platform && !known.some(streamable) && useEmbed.getState().showRelease(release)) return;
+      // No player of its own (a Spotify import, an Audius album): play it the
+      // way its own page does — match every song to an open upload, play the
+      // ones that exist, leave the rest out instead of handing them elsewhere.
+      if (!platform) {
+        await get().playPlaylist(release);
+        return;
+      }
+    }
 
     // Check the opening songs, so a mainstream album falls back as quickly as
     // a single song would.

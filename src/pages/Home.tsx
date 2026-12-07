@@ -87,7 +87,7 @@ export function HomePage() {
               All {MAIN_MIX_TOTAL} songs from your playlist live here.{' '}
               {MAIN_MIX_FULL > 0
                 ? `${MAIN_MIX_FULL} stream in full from independent uploads, and the other ${MAIN_MIX_TOTAL - MAIN_MIX_FULL} are matched again whenever the set starts — never swapped for a different recording.`
-                : `Each song is matched to an open upload of the same recording and plays in full here.`}
+                : `Each song is matched to an open upload of the same recording, and the ones that exist play in full here.`}
             </p>
             <div className="mt-5 flex flex-wrap items-center gap-3">
               <button

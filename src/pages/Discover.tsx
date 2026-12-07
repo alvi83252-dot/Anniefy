@@ -78,7 +78,8 @@ export function DiscoverPage() {
             Audius network, open-licence releases in the Internet Archive, and Creative Commons music from Jamendo.
             Search also reaches Deezer's catalogue, so a song that lives on a major label can still be found by
             name — it plays in full inside Deezer's own player, because Anniefy holds no licence to stream it.
-            Playlists imported from Spotify keep their metadata and play through Spotify's player.{' '}
+            Playlists imported from Spotify are matched to open uploads of the same recording and play here, in
+            Anniefy&apos;s own player.{' '}
             <Link to="/sources" className="text-violet hover:underline">
               Every source, with its licence and limits
             </Link>

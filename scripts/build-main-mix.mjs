@@ -234,7 +234,7 @@ for (const [index, song] of list.tracks.entries()) {
     genre: null,
     mood: null,
     year: meta?.year ?? null,
-    license: 'Spotify · plays in the Spotify player',
+    license: 'Spotify · matched to an open upload on play',
     attribution: song.artist,
     permalink: null,
     externalUrl: spotifyPage,

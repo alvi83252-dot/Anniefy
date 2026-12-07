@@ -106,7 +106,7 @@ export function toTrack(input: AmTrack | null | undefined): Track | null {
     genre: null,
     mood: null,
     year: (input.album?.release_date ?? '').slice(0, 4) || null,
-    license: spotify ? 'Metadata from Audiometa · plays in the Spotify player' : 'Metadata from Audiometa',
+    license: spotify ? 'Metadata from Audiometa · matched to an open upload on play' : 'Metadata from Audiometa',
     attribution: artist,
     permalink: page,
     externalUrl: page,

@@ -161,7 +161,7 @@ for (const [index, item] of items.entries()) {
     mood: null,
     year: (detail?.album?.release_date ?? '').slice(0, 4) || null,
     license: spotify
-      ? 'Metadata from Audiometa · plays in the Spotify player'
+      ? 'Metadata from Audiometa · matched to an open upload on play'
       : deezer
         ? 'Deezer · 30-second preview until you sign in'
         : 'Metadata from Audiometa',

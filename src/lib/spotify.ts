@@ -282,7 +282,7 @@ export async function importPlaylist({ playlistId, token, onProgress, signal }: 
       genre: null,
       mood: null,
       year: (track.album?.release_date ?? '').slice(0, 4) || null,
-      license: 'Spotify · plays in the Spotify player',
+      license: 'Spotify · matched to an open upload on play',
       attribution: track.artists.map((a) => a.name).join(', '),
       permalink: null,
       externalUrl: track.external_urls?.spotify ?? null,

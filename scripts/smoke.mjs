@@ -45,33 +45,37 @@ page.on('response', (response) => {
 });
 
 await goto(BASE);
-await page.getByRole('heading', { name: /Cafe is on repeat/i }).waitFor({ timeout: 30_000 });
+await page.getByRole('heading', { name: /is on repeat/i }).waitFor({ timeout: 30_000 });
 check('home renders', true);
 
 // --- playback -------------------------------------------------------------
-// The import mixes full independent uploads and Spotify's embed. A blocked
-// stream must hand the song to Spotify's player rather than going silent, so
-// accept either a progressing stream or that fallback.
-await page.getByRole('button', { name: /Play \d+ full tracks/i }).click();
-const embed = page.locator('iframe[title^="Spotify player"]');
+// The bundled Cafe import already has songs matched to full uploads, so it
+// plays without waiting on a lookup. Anniefy's own player starts; Spotify's
+// embed is never used, so a Spotify frame anywhere in the page is a bug.
+await goto(`${BASE}playlist/spotify~3HI23UgK9Vnp085nnHh8jt`);
+await page.getByRole('heading', { name: 'Cafe', exact: true }).waitFor({ timeout: 25_000 });
+const spotifyFrame = page.locator('iframe[src*="open.spotify.com"]');
+await page.getByRole('button', { name: 'Play Cafe', exact: true }).click();
+const dock = page.locator('iframe[title*="player"], iframe[title*=" — "]');
 await Promise.race([
   page.waitForTimeout(9000),
-  embed.waitFor({ timeout: 9000 }).catch(() => undefined),
+  dock.first().waitFor({ timeout: 9000 }).catch(() => undefined),
 ]);
 
 const seek = page.locator('input[aria-label="Seek"]').first();
 const progress = Number(await seek.inputValue());
-const fallbackOpen = (await embed.count()) > 0;
-check('playback starts (stream or Spotify fallback)', progress > 1000 || fallbackOpen,
-  fallbackOpen ? 'Spotify player opened' : `${Math.round(progress / 1000)}s elapsed`);
+const fallbackOpen = (await dock.count()) > 0;
+check('playback starts (own stream or a platform player)', progress > 1000 || fallbackOpen,
+  fallbackOpen ? 'platform player opened' : `${Math.round(progress / 1000)}s elapsed`);
+check('Spotify’s player is never embedded', (await spotifyFrame.count()) === 0);
 check('stream returned playable media', media.some((entry) => entry.status === 200 || entry.status === 206) || fallbackOpen,
-  media[0] ? `${media[0].status} ${media[0].url}` : 'no app media response (fallback used)');
+  media[0] ? `${media[0].status} ${media[0].url}` : 'no app media response (platform player used)');
 
 // --- navigation keeps playing --------------------------------------------
 await page.getByRole('link', { name: 'Discover', exact: true }).first().click();
 await page.getByRole('heading', { name: 'Discover' }).waitFor();
 if (fallbackOpen) {
-  check('Spotify fallback survives navigation', (await embed.count()) > 0);
+  check('platform player survives navigation', (await dock.count()) > 0);
 } else {
   const beforeNav = Number(await page.locator('input[aria-label="Seek"]').first().inputValue());
   await page.waitForTimeout(3000);
@@ -124,13 +128,16 @@ const playlistHeading = await page.locator('h1').first().textContent();
 check('playlist page opens', Boolean(playlistHeading), playlistHeading?.trim());
 
 await goto(`${BASE}admin`);
-const adminHeading = await page.getByRole('heading', { name: /Catalogue control/i }).count();
-check('first account is the administrator', adminHeading === 1);
+const adminOpen = await page.getByRole('heading', { name: /Catalogue control/i }).count();
+const adminBlocked = await page.getByText(/Administrators only/i).count();
+// Local mode makes the first account this device's administrator; cloud mode
+// names administrators in VITE_ADMIN_EMAILS, so a fresh account is a listener.
+check('admin page guards itself either way', adminOpen + adminBlocked === 1, adminOpen ? 'open' : 'blocked');
 
 // --- mobile layout --------------------------------------------------------
 const mobile = await browser.newPage({ viewport: { width: 390, height: 844 } });
 await goto(BASE, mobile);
-await mobile.getByRole('heading', { name: /Cafe is on repeat/i }).waitFor({ timeout: 30_000 });
+await mobile.getByRole('heading', { name: /is on repeat/i }).waitFor({ timeout: 30_000 });
 const overflow = await mobile.evaluate(
   () => document.documentElement.scrollWidth - window.innerWidth,
 );
@@ -150,8 +157,10 @@ const cafe = await context.newPage();
 await goto(`${BASE}playlist/spotify~3HI23UgK9Vnp085nnHh8jt`, cafe);
 await cafe.getByRole('heading', { name: 'Cafe', exact: true }).waitFor({ timeout: 25_000 });
 const cafeRows = await cafe.getByRole('button', { name: /^More options for/ }).count();
-const cafeBadge = await cafe.getByText(/All \d+ play here/).count();
+const cafeBadge = await cafe.getByText(/\d+ of 98 play here|All 98 play here/).count();
+const cafeSpotify = await cafe.locator('iframe[src*="open.spotify.com"]').count();
 check('shared playlist link lists the whole import', cafeRows === 98 && cafeBadge === 1, `${cafeRows} tracks`);
+check('imported playlist page has no Spotify player', cafeSpotify === 0);
 await cafe.close();
 
 // Third-party artwork or fonts can 5xx independently of the app; the UI falls
@@ -161,6 +170,10 @@ const origin = new URL(BASE).origin;
 // into the app. They are verified separately by the deep-link check above.
 const appFailures = failedResponses
   .filter((entry) => entry.url.startsWith(origin) && entry.type !== 'document')
+  // Vercel functions (api/voice, api/clone, api/audiometa) do not exist on a
+  // static preview; the app falls back to the device voice, so a 404 there is
+  // expected when nothing serves them.
+  .filter((entry) => !new URL(entry.url).pathname.startsWith('/api/'))
   .map((entry) => entry.url);
 const relevantErrors = consoleErrors.filter(
   (text) => !/Failed to load resource|favicon|autoplay|NotAllowedError|play\(\) failed/i.test(text),
