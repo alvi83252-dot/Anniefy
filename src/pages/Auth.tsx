@@ -1,9 +1,14 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Loader2, Lock, Mail, User } from 'lucide-react';
 import { useApp } from '../store/app';
 import { Logo } from '../components/layout';
-import { cloudEnabled } from '../lib/cloud';
+import {
+  cloudAuthSettings,
+  cloudEnabled,
+  cloudResetPassword,
+  cloudResendConfirmation,
+} from '../lib/cloud';
 
 export function AuthPage() {
   const location = useLocation();
@@ -17,16 +22,50 @@ export function AuthPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [confirmEmail, setConfirmEmail] = useState(false);
+  const [sending, setSending] = useState(false);
+
+  // Read the project's own setting, so the form can say what is actually
+  // blocking a new account instead of blaming the password.
+  useEffect(() => {
+    if (!cloudEnabled) return;
+    let alive = true;
+    void cloudAuthSettings().then((settings) => {
+      if (alive) setConfirmEmail(settings.confirmEmail);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setError(null);
+    setNotice(null);
     const problem = mode === 'signup' ? await register(email, password, name) : await login(email, password);
     if (problem) {
       setError(problem);
       return;
     }
     navigate('/library');
+  };
+
+  const mail = async (kind: 'reset' | 'confirm') => {
+    if (!email.trim()) {
+      setError('Enter your email address first.');
+      return;
+    }
+    setError(null);
+    setSending(true);
+    try {
+      const result =
+        kind === 'reset' ? await cloudResetPassword(email) : await cloudResendConfirmation(email);
+      if (result.error) setError(result.error);
+      else setNotice(result.note ?? 'Check your inbox.');
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -45,6 +84,15 @@ export function AuthPage() {
             ? 'Keep playlists, likes and history together. No card, no trial, no subscription.'
             : 'Sign in to pick up your library where you left it.'}
         </p>
+
+        {confirmEmail ? (
+          <p className="mt-4 rounded-xl border border-violet/30 bg-violet/5 px-3 py-2 text-xs leading-relaxed text-fog">
+            This Supabase project still asks for <span className="text-chalk">email confirmation</span>. A new
+            account only opens after its link is clicked — or turn{' '}
+            <span className="text-chalk">Confirm email</span> off in Supabase → Authentication → Sign In /
+            Providers → Email to sign in straight away.
+          </p>
+        ) : null}
 
         <form onSubmit={submit} className="mt-6 space-y-3">
           {mode === 'signup' ? (
@@ -90,6 +138,9 @@ export function AuthPage() {
           {error ? (
             <p className="rounded-xl border border-pink/30 bg-pink/5 px-3 py-2 text-sm text-pink">{error}</p>
           ) : null}
+          {notice ? (
+            <p className="rounded-xl border border-mint/30 bg-mint/5 px-3 py-2 text-sm text-mint">{notice}</p>
+          ) : null}
 
           <button
             type="submit"
@@ -100,6 +151,31 @@ export function AuthPage() {
             {mode === 'signup' ? 'Create account' : 'Sign in'}
           </button>
         </form>
+
+        {cloudEnabled ? (
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs">
+            {mode === 'login' ? (
+              <button
+                type="button"
+                disabled={sending}
+                onClick={() => void mail('reset')}
+                className="text-fog hover:text-chalk disabled:opacity-50"
+              >
+                Forgot password?
+              </button>
+            ) : null}
+            {confirmEmail ? (
+              <button
+                type="button"
+                disabled={sending}
+                onClick={() => void mail('confirm')}
+                className="text-fog hover:text-chalk disabled:opacity-50"
+              >
+                Resend confirmation email
+              </button>
+            ) : null}
+          </div>
+        ) : null}
 
         <p className="mt-4 text-center text-sm text-fog">
           {mode === 'signup' ? (

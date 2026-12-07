@@ -62,6 +62,43 @@ drop policy if exists "own state" on public.user_state;
 create policy "own state" on public.user_state
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
+-- The row exists from the moment the account does, so the first like has
+-- somewhere to land instead of waiting for a create-on-save.
+create or replace function public.ensure_user_state()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, auth
+as $$
+begin
+  insert into public.user_state (user_id) values (new.id)
+  on conflict (user_id) do nothing;
+  return new;
+end;
+$$;
+
+drop trigger if exists anniefy_user_state on auth.users;
+create trigger anniefy_user_state
+  after insert on auth.users
+  for each row execute function public.ensure_user_state();
+
+-- Live sync: a change on one device reaches the others without a reload.
+-- Adding a table that is already published raises, so it is guarded.
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'user_state'
+  ) then
+    alter publication supabase_realtime add table public.user_state;
+  end if;
+exception
+  when undefined_object then null;
+end;
+$$;
+
 -- -------------------------------------------------------- account deletion --
 
 -- Lets someone delete their own account from Settings without the app ever

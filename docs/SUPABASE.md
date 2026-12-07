@@ -8,13 +8,16 @@ device-only accounts to real ones:
 | Local action (`src/store/app.ts`) | Supabase call |
 | --- | --- |
 | `register` | `auth.signUp`, then `auth.signInWithPassword` so the account is usable at once |
-| `login` | `auth.signInWithPassword` |
+| `login` | `auth.signInWithPassword`; a device account with the same email and password is moved into the cloud account instead of being refused |
+| Forgot password | `auth.resetPasswordForEmail` (link signs in to set a new one) |
+| Resend confirmation | `auth.resend({ type: 'signup' })` |
 | `logout` | `auth.signOut` |
 | `initAuth` (on launch) | `auth.getSession` → the session survives closing the app |
 | `updateProfile` | `auth.updateUser` (name and avatar live in the account's own metadata) |
 | `changePassword` | re-authenticate, then `auth.updateUser({ password })` |
 | `deleteAccount` | `rpc('delete_own_account')` |
 | every change | debounced upsert into `user_state` — likes, history, playlists, follows, recent searches, the admin catalogue and artist submissions |
+| another device saves | Realtime `postgres_changes` on the listener's row, mirrored locally so two open devices stay in step |
 
 **Accounts need no schema.** Supabase already ships `auth.users`, so signing up,
 signing in and staying signed in work as soon as the two keys are set — there is
@@ -42,11 +45,17 @@ working offline. On sign-in the cloud copy and the device copy are **merged**
 2. **Authentication → Sign In / Providers → Email**: turn **Confirm email** off.
    That is the only thing standing between a new account and the app: with it off,
    signing up opens the session immediately and no inbox step exists.
+
+   The app reads the project's own setting (`GET /auth/v1/settings`) and shows a
+   notice on the sign-up form while `mailer_autoconfirm` is still `false`, so the
+   state is visible instead of guessed at.
 3. Open **SQL Editor** and run
    [`supabase/migrations/0001_anniefy.sql`](../supabase/migrations/0001_anniefy.sql).
    It creates `user_state`, its Row Level Security policy and
-   `delete_own_account()`, and drops the leftover tables from earlier drafts of
-   this schema. It is idempotent, so running it twice is harmless.
+   `delete_own_account()`, creates the row the moment an account is created, adds
+   the table to the `supabase_realtime` publication for live sync, and drops the
+   leftover tables from earlier drafts of this schema. It is idempotent, so
+   running it twice is harmless.
 4. Copy **Project URL** and the **publishable key** (`sb_publishable_…`) from
    **Project Settings → API Keys**.
 5. Put them in `.env.local` locally, and in your host's environment settings for deploys:
@@ -69,6 +78,20 @@ working offline. On sign-in the cloud copy and the device copy are **merged**
    pages. Without any database role there is nothing a signed-in listener can
    promote themselves to.
 
+## "That email and password do not match"
+
+That message means Supabase Auth has no account for that email and password. In
+practice it is one of three things, all handled by the app now:
+
+| Cause | What happens |
+| --- | --- |
+| The account was created on this device before cloud keys were set | The device account is verified locally, then created in Supabase with the same password, and its library is carried over |
+| The account exists but was never confirmed (`Confirm email` still on) | The store signs in on the device and says sync starts after confirmation; the form offers “Resend confirmation” |
+| The password really is different or forgotten | “Forgot password?” emails a reset link that signs in to set a new one |
+
+Settings → **Cloud sync** shows the last save: a failed write is named there
+(for example “the `user_state` table is missing”) instead of failing silently.
+
 ## Security notes
 
 - Both values are public by design and end up in the JavaScript bundle. Row Level
@@ -77,6 +100,14 @@ working offline. On sign-in the cloud copy and the device copy are **merged**
 - `delete_own_account()` is `security definer` and only deletes the caller's own row.
 - `user_state` holds the listener's own track objects, so it never depends on a
   shared catalogue having a matching row.
+
+## Realtime
+
+The `user_state` table is added to Supabase's `supabase_realtime` publication, so
+a change saved from another phone or tab arrives without a reload. The channel is
+filtered to the listener's own row (`user_id=eq.<uuid>`) and Realtime still
+applies Row Level Security. Without the publication the app keeps working and
+simply syncs on the next sign-in.
 
 ## What is not synced
 

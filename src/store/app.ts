@@ -13,8 +13,13 @@ import {
   cloudSignIn,
   cloudSignOut,
   cloudSignUp,
+  cloudStatus,
   cloudUpdateProfile,
+  cloudWatch,
+  stopWatch,
+  subscribeSync,
   type CloudUser,
+  type SyncStatus,
 } from '../lib/cloud';
 
 interface Toast {
@@ -39,6 +44,8 @@ export interface AppState {
   lib: LibraryData;
   busy: boolean;
   toast: Toast | null;
+  /** What the account backend is doing, shown in Settings. */
+  sync: SyncStatus;
 
   register: (email: string, password: string, name: string) => Promise<string | null>;
   login: (email: string, password: string) => Promise<string | null>;
@@ -195,10 +202,10 @@ function mergeLibraries(target: LibraryData, source: LibraryData): LibraryData {
 let toastTimer: number | undefined;
 
 export const useApp = create<AppState>((set, get) => {
-  const commit = (next: Db) => {
+  const commit = (next: Db, push = true) => {
     const status = persist(next);
     set({ db: next, user: activeUser(next), lib: activeLibrary(next) });
-    pushCloud(next);
+    if (push) pushCloud(next);
     if (status === 'trimmed') {
       notify('Device storage is tight — older history was trimmed so your account and playlists stay saved.');
     } else if (status === 'failed') {
@@ -215,12 +222,43 @@ export const useApp = create<AppState>((set, get) => {
     }, 3200);
   };
 
+  let stopRemote: (() => void) | null = null;
+
+  const stopWatching = () => {
+    stopRemote?.();
+    stopRemote = null;
+    stopWatch();
+  };
+
+  /**
+   * Mirrors a write made on another device: the stored row is the truth, and it
+   * replaces the local copy without being pushed back (that would loop).
+   */
+  const watchRemote = (user: CloudUser) => {
+    stopWatching();
+    stopRemote = cloudWatch(user.id, (remote) => {
+      if (get().db.session !== user.id) return;
+      const db = structuredClone(get().db);
+      db.libraries[user.id] = {
+        liked: remote.liked,
+        history: remote.history,
+        playlists: remote.playlists,
+        following: remote.following,
+      };
+      db.catalog = remote.catalog;
+      db.submissions = remote.submissions;
+      db.recentSearches = remote.recentSearches;
+      commit(db, false);
+    });
+  };
+
   return {
     db: initial,
     user: activeUser(initial),
     lib: activeLibrary(initial),
     busy: false,
     toast: null,
+    sync: cloudStatus(),
 
     initAuth: async () => {
       if (!cloudEnabled) return;
@@ -235,6 +273,7 @@ export const useApp = create<AppState>((set, get) => {
       adoptCloudUser(db, user);
       db.session = user.id;
       commit(db);
+      watchRemote(user);
     },
 
     register: async (email, password, name) => {
@@ -245,7 +284,20 @@ export const useApp = create<AppState>((set, get) => {
         const cleanEmail = normalizeEmail(email);
         if (cloudEnabled) {
           const result = await cloudSignUp(cleanEmail, password, name.trim());
-          if (result.error) return result.error;
+          if (result.error) {
+            // Supabase made the account but still wants the inbox step. Keep the
+            // guest library ready on it, so confirming loses nothing.
+            if (result.pending) {
+              const db = structuredClone(get().db);
+              adoptCloudUser(db, result.pending);
+              db.libraries[result.pending.id] = mergeLibraries(
+                db.libraries[result.pending.id] ?? emptyLibrary(),
+                db.libraries[GUEST_ID] ?? emptyLibrary(),
+              );
+              commit(db);
+            }
+            return result.error;
+          }
           if (!result.data) return 'Could not create the account. Try again.';
           const user = result.data;
           const db = structuredClone(get().db);
@@ -260,6 +312,7 @@ export const useApp = create<AppState>((set, get) => {
           db.session = user.id;
           commit(db);
           await cloudFlush();
+          watchRemote(user);
           notify(`Welcome to Anniefy, ${user.name.split(' ')[0]}.`);
           return null;
         }
@@ -302,18 +355,42 @@ export const useApp = create<AppState>((set, get) => {
         if (cloudEnabled) {
           const result = await cloudSignIn(cleanEmail, password);
           if (result.error || !result.data) {
-            // No connection? A device account can still open, with its own library.
-            const offline = typeof navigator !== 'undefined' && !navigator.onLine;
+            // An account that already exists on this device, with the password
+            // typed here, is moved into the cloud instead of being locked out of
+            // it — that is what "wrong password" means after cloud sync is on.
             const local = get().db.accounts.find(
               (entry) => entry.email === cleanEmail && entry.hash !== '',
             );
-            if (offline && local && (await verifyPassword(password, local.hash, local.salt))) {
-              const db = structuredClone(get().db);
-              db.session = local.id;
-              db.libraries[local.id] = db.libraries[local.id] ?? emptyLibrary();
-              commit(db);
-              notify(`Signed in as ${local.name} — offline.`);
-              return null;
+            if (local && (await verifyPassword(password, local.hash, local.salt))) {
+              const upgrade = await cloudSignUp(cleanEmail, password, local.name);
+              if (upgrade.data) {
+                const db = await hydrateFromCloud(structuredClone(get().db), upgrade.data);
+                adoptCloudUser(db, upgrade.data);
+                db.libraries[upgrade.data.id] = mergeLibraries(
+                  db.libraries[upgrade.data.id] ?? emptyLibrary(),
+                  db.libraries[local.id] ?? emptyLibrary(),
+                );
+                db.session = upgrade.data.id;
+                commit(db);
+                watchRemote(upgrade.data);
+                notify(`Signed in as ${upgrade.data.name} — your library is now in your account.`);
+                return null;
+              }
+              if (upgrade.code === 'needs-confirmation') {
+                const db = structuredClone(get().db);
+                if (upgrade.pending) {
+                  adoptCloudUser(db, upgrade.pending);
+                  db.libraries[upgrade.pending.id] = mergeLibraries(
+                    db.libraries[upgrade.pending.id] ?? emptyLibrary(),
+                    db.libraries[local.id] ?? emptyLibrary(),
+                  );
+                }
+                db.session = local.id;
+                commit(db);
+                notify('Signed in on this device — cloud sync starts once the account is confirmed.');
+                return null;
+              }
+              if (upgrade.error) return upgrade.error;
             }
             return result.error ?? 'Could not sign in. Try again.';
           }
@@ -322,6 +399,7 @@ export const useApp = create<AppState>((set, get) => {
           adoptCloudUser(db, user);
           db.session = user.id;
           commit(db);
+          watchRemote(user);
           notify(`Signed in as ${user.name}.`);
           return null;
         }
@@ -346,6 +424,7 @@ export const useApp = create<AppState>((set, get) => {
       db.session = null;
       commit(db);
       if (isCloudAccount(user)) {
+        stopWatching();
         // Save what is queued before the session token goes away.
         void (async () => {
           await cloudFlush();
@@ -442,6 +521,7 @@ export const useApp = create<AppState>((set, get) => {
       if (!user) return;
       if (isCloudAccount(user)) {
         set({ busy: true });
+        stopWatching();
         try {
           const result = await cloudDeleteAccount();
           if (result.error) {
@@ -701,6 +781,9 @@ export const useApp = create<AppState>((set, get) => {
     dismissToast: () => set({ toast: null }),
   };
 });
+
+// Save progress from the cloud client drives the Settings indicator.
+subscribeSync((next) => useApp.setState({ sync: next }));
 
 export function playableOf(tracks: readonly Track[]): Track[] {
   return tracks.filter((track) => track.playable);

@@ -11,7 +11,7 @@ import { fmtCount } from '../lib/format';
 import { cn } from '../lib/cn';
 import { BACKGROUNDS, applyBackground, savedBackground, type BackgroundId } from '../lib/theme';
 import { Badge } from '../components/ui';
-import { cloudEnabled } from '../lib/cloud';
+import { cloudEnabled, type SyncStatus } from '../lib/cloud';
 
 function Section({
   title,
@@ -31,10 +31,21 @@ function Section({
   );
 }
 
+function syncLabel(sync: SyncStatus): string {
+  if (sync.state === 'off') return 'This build saves accounts on this device only.';
+  if (sync.state === 'saving') return 'Saving to your account…';
+  if (sync.state === 'saved') {
+    return `Saved to your account at ${new Date(sync.at).toLocaleTimeString()} — likes, playlists and history are already backed up.`;
+  }
+  if (sync.state === 'error') return sync.detail || 'The last save did not reach your account.';
+  return 'Ready — every like, playlist and play is written to your account as it happens.';
+}
+
 export function SettingsPage() {
   const user = useApp((state) => state.user);
   const lib = useApp((state) => state.lib);
   const busy = useApp((state) => state.busy);
+  const sync = useApp((state) => state.sync);
   const updateProfile = useApp((state) => state.updateProfile);
   const changePassword = useApp((state) => state.changePassword);
   const deleteAccount = useApp((state) => state.deleteAccount);
@@ -100,6 +111,28 @@ export function SettingsPage() {
             : 'You are browsing as a guest. Create an account to add a profile and roll this library into it.'}
         </p>
       </header>
+
+      {cloudEnabled && user ? (
+        <Section title="Cloud sync" description="What your account is doing right now.">
+          <p className="flex items-start gap-2 text-sm">
+            <span
+              className={cn(
+                'mt-1.5 h-2 w-2 shrink-0 rounded-full',
+                sync.state === 'saved'
+                  ? 'bg-mint'
+                  : sync.state === 'saving'
+                    ? 'bg-violet'
+                    : sync.state === 'error'
+                      ? 'bg-pink'
+                      : 'bg-fog',
+              )}
+            />
+            <span className={cn('leading-relaxed', sync.state === 'error' ? 'text-pink' : 'text-fog')}>
+              {syncLabel(sync)}
+            </span>
+          </p>
+        </Section>
+      ) : null}
 
       <Section
         title="Install the app"
