@@ -7,6 +7,7 @@ import * as archive from './archive';
 import * as wikimedia from './wikimedia';
 import * as jamendo from './jamendo';
 import * as youtube from '../youtube';
+import * as audiometa from './audiometa';
 
 /**
  * The provider registry.
@@ -157,6 +158,31 @@ export const PROVIDERS: MusicProvider[] = [
     ],
     search: async (query, options = {}) => ({
       tracks: await deezer.searchTracks(query, options.limit ?? 40),
+      total: null,
+    }),
+  },
+  {
+    id: 'audiometa',
+    name: 'Audiometa',
+    homepage: 'https://audiometa.io',
+    docsUrl: 'https://api.audiometa.io/v1/docs',
+    catalogue: '9.6M+ tracks, 850k artists, 1.1M albums (provider figure)',
+    access: 'Free API key. Anniefy calls it through its own function, so AUDIOMETA_API_KEY stays on the server.',
+    playback: 'No audio of its own. Each result opens in the platform that owns the recording — Spotify, or a full independent upload when one matches.',
+    cost: 'Free. It is still seeding its catalogue, so small independent artists can be missing.',
+    licence: 'Aggregated public metadata; audio rights stay with each platform',
+    fullLength: 'provider-player',
+    integrated: true,
+    status: () => audiometa.audiometaStatus(),
+    summary: 'BPM, key, ISRC, play counts and cross-platform metadata for million of tracks, played by the platform that owns them.',
+    notes: [
+      'It is a metadata catalogue: it never streams audio, so a result plays through Spotify’s official player unless a full upload of the same recording exists.',
+      'Each search is cached for five minutes, and the top results are read in full once so every row has artwork and a platform link.',
+      'The key has no VITE_ prefix — it is read by api/audiometa.ts, never bundled into the app.',
+      'Needs a server: on GitHub Pages there is no function, so the source reports itself unavailable rather than failing every search.',
+    ],
+    search: async (query, options = {}) => ({
+      tracks: await audiometa.search(query, options.limit ?? 12),
       total: null,
     }),
   },

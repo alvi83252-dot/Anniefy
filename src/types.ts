@@ -1,5 +1,6 @@
 export type Source =
   | 'audius'
+  | 'audiometa'
   | 'deezer'
   | 'archive'
   | 'commons'

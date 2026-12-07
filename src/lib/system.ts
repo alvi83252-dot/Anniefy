@@ -1,5 +1,7 @@
 import type { LibraryData, Playlist, Track } from '../types';
 import cafeRaw from '../data/cafe.json';
+import mainMixRaw from '../data/main-mix.json';
+import tateRaw from '../data/tate-mcrae.json';
 import { SEED } from './catalog';
 
 /** The listener's own Spotify playlist, imported with her permission and matched to playable uploads. */
@@ -8,7 +10,19 @@ export const CAFE_TOTAL = cafeRaw.total;
 export const CAFE_PLAYABLE = CAFE.tracks.filter((track) => track.playable).length;
 export const CAFE_FULL = CAFE_PLAYABLE;
 
-export const CURATED: Playlist[] = [CAFE, ...SEED.playlists];
+/**
+ * The main playlist: the car mix, imported from Spotify. Its snapshot carries
+ * every song in the mix — a full independent upload where one honestly exists,
+ * otherwise the Spotify page that plays it.
+ */
+export const MAIN_MIX = mainMixRaw.playlist as unknown as Playlist;
+export const MAIN_MIX_TOTAL = mainMixRaw.total;
+export const MAIN_MIX_FULL = MAIN_MIX.tracks.filter((track) => track.playable).length;
+
+/** Every Tate McRae recording the Audiometa catalogue holds, built offline. */
+export const TATE = tateRaw.playlist as unknown as Playlist;
+
+export const CURATED: Playlist[] = [MAIN_MIX, TATE, CAFE, ...SEED.playlists];
 
 const GENRE_SHELVES: Record<string, { name: string; description: string }> = {
   'Lo-Fi': { name: 'Lo-fi study room', description: 'Warm loops for deep work.' },

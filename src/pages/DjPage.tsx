@@ -475,7 +475,7 @@ export function DjPage() {
               onClick={() => setChoice(source.id)}
               aria-pressed={source.id === chosen.id}
               className={cn(
-                'flex items-center gap-3 rounded-2xl border p-3 text-left transition',
+                'flex min-w-0 items-center gap-3 rounded-2xl border p-3 text-left transition',
                 source.id === chosen.id
                   ? 'border-violet/60 bg-violet/10'
                   : 'border-line bg-surface/60 hover:border-violet/30',
@@ -483,7 +483,7 @@ export function DjPage() {
             >
               <Cover src={source.cover} alt={source.label} className="h-12 w-12" rounded="rounded-xl" />
               <span className="min-w-0 flex-1">
-                <span className="flex items-center gap-1.5 text-sm font-medium">
+                <span className="flex min-w-0 items-center gap-1.5 text-sm font-medium">
                   <SourceIcon source={source} />
                   <span className="truncate">{source.label}</span>
                   {enabled && activeSourceId === source.id ? (

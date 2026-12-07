@@ -31,10 +31,34 @@ keeps working between tabs even when the network blocks WebSockets.
 
 ## What is shared
 
-Only the jam code, a display name, the queue (public track metadata) and the
-current index. Nothing about the listener is uploaded, and the room disappears
-when everyone closes the app. Public brokers are best treated as ephemeral: use
-`VITE_JAM_RELAY_URL` with your own broker for a private deployment.
+Only the jam code, a display name and the queue's display fields (title, artist,
+cover, duration) plus the current index. Stream URLs, licences and permalinks
+never leave the host. Nothing about the listener is uploaded, and the room
+disappears when everyone closes the app.
+
+Public brokers are best treated as ephemeral: use `VITE_JAM_RELAY_URL` with your
+own broker for a private deployment.
+
+## Data use
+
+A jam is event-driven, so it is cheap on mobile data:
+
+- The host publishes a snapshot only when the queue, the index or play/pause
+  change, at most once every 1.2 seconds. Position ticks are never sent.
+- A snapshot carries at most 60 queue entries, and a long host queue is sent as
+  a window that starts at the current song.
+- Guests say hello on connect (and every 25 seconds as a keepalive); the host
+  answers at most once every 8 seconds, however many phones are in the room.
+
+## Untrusted input
+
+Every frame from the relay is treated as hostile. `sanitizeJamMessage` in
+`src/lib/jamRelay.ts` rebuilds each message from known fields only, bounds every
+string and number, caps the queue at 60 entries, and accepts only absolute
+`https:` URLs — so a forged `javascript:` link or a `data:` cover cannot reach
+the DOM, and a hostile frame cannot be huge. Frames over 24 KB are dropped
+before parsing, and each sender is rate-limited to 30 messages per 5 seconds,
+which stops a flood from freezing a room.
 
 ## Songs that cannot stream
 

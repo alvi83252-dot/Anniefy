@@ -1,88 +1,75 @@
-# Optional cloud backend (Supabase)
+# Cloud accounts (Supabase)
 
-## The honest status
+## What is wired
 
-This build is **local-first**. Accounts, playlists, likes, follows, history and admin
-actions are stored in this browser:
+When a build has a Supabase project URL and publishable key, Anniefy switches from
+device-only accounts to real ones:
 
-| Local key | Contents |
+| Local action (`src/store/app.ts`) | Supabase call |
 | --- | --- |
-| `anniefy.db.v1` | accounts, session, libraries (per user + guest), admin catalogue, submissions, recent searches |
-| `anniefy.player.v1` | last queue, position, volume, shuffle and repeat |
-| `anniefy.spotify.token` | Spotify token, **sessionStorage only** |
+| `register` | `auth.signUp` (name goes into user metadata) |
+| `login` | `auth.signInWithPassword` |
+| `logout` | `auth.signOut` |
+| `initAuth` (on launch) | `auth.getSession` → the session survives closing the app |
+| `updateProfile` | `profiles` upsert + `auth.updateUser` for the email |
+| `changePassword` | re-authenticate, then `auth.updateUser({ password })` |
+| `deleteAccount` | `rpc('delete_own_account')` |
+| every library change | debounced upsert into `user_state` (likes, history, playlists, follows, recent searches) |
 
-Passwords are stored as PBKDF2-SHA256 hashes (150k iterations, per-user random salt).
-Nothing is sent to a server.
+The session token is stored by `supabase-js` under `anniefy.auth.v1` and refreshed
+automatically, so signing in once means staying signed in across launches — web,
+installed PWA and the Android build.
 
-The Supabase schema is provided below and in
-[`supabase/migrations/0001_init.sql`](../supabase/migrations/0001_init.sql), but the
-client adapter that would call it is **not wired into this build**, because that needs a
-project URL and keys. There is no fake "cloud" toggle: when the keys exist, the adapter
-is the piece to add. Until then, the app keeps working exactly as it does now.
+Libraries are still mirrored to `localStorage`, so playback and the library keep working
+offline. On sign-in the cloud copy and the device copy are **merged** (likes, history,
+follows, and playlists by `updatedAt`), then written back.
 
-## What works today
+**Without** the two keys the app stays exactly as it was: PBKDF2-SHA256 accounts in
+`localStorage`, no network, no account server. Nothing is faked.
 
-- Sign up, sign in, sign out, profile and avatar editing, password change, delete account
-- Unlimited playlists, likes, follows, history, recent searches — all persisted on reload
-- Admin review and publishing on the same device
-- Guest mode with automatic library merge into the first account created
-
-## Enabling cloud sync
+## Enabling it
 
 1. Create a project at <https://supabase.com/dashboard> (free tier is enough).
-2. Open **SQL Editor** and run [`supabase/migrations/0001_init.sql`](../supabase/migrations/0001_init.sql).
-3. **Authentication → Providers → Email**: enable email sign-up. For the simplest
-   start, turn off "Confirm email" while testing.
-4. Copy the project URL and the **anon** public key from **Project Settings → API**.
-5. Create `.env.local` (never commit it):
+2. Open **SQL Editor** and run
+   [`supabase/migrations/0002_user_state.sql`](../supabase/migrations/0002_user_state.sql).
+   It is idempotent and creates `profiles`, `user_state`, the `delete_own_account()`
+   function, the new-user trigger and the Row Level Security policies. (`0001_init.sql`
+   is the larger catalogue schema and is optional.)
+3. **Authentication → Sign In / Providers → Email**: keep email sign-up enabled. For the
+   quickest start, turn **Confirm email** off; with it on, a new account has to confirm
+   from the inbox before signing in (the app says so).
+4. Copy **Project URL** and the **publishable key** (`sb_publishable_…`) from
+   **Project Settings → API**.
+5. Put them in `.env.local` locally, and in your host's environment settings for deploys:
 
    ```bash
    VITE_SUPABASE_URL=https://xxxx.supabase.co
-   VITE_SUPABASE_ANON_KEY=eyJhbGciOi...
+   VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
    ```
 
-6. Sign up once, then promote yourself in the SQL editor:
+   Vite only exposes variables prefixed `VITE_`, and they are baked in **at build time** —
+   after changing them on Vercel you must redeploy.
+
+6. The first account that signs up becomes the administrator automatically. Any other
+   account can be promoted from the SQL editor:
 
    ```sql
-   update public.profiles
-   set role = 'admin'
-   where id = (select id from public.profiles order by created_at limit 1);
+   update public.profiles set role = 'admin' where id = '<user id>';
    ```
-
-7. Add the adapter. The store already funnels every mutation through one commit point,
-   so the work is contained:
-
-   | Local action (`src/store/app.ts`) | Supabase call |
-   | --- | --- |
-   | `register` / `login` / `logout` | `auth.signUpWithPassword`, `auth.signInWithPassword`, `auth.signOut` |
-   | `toggleLike` | `upsert` / `delete` on `liked_songs` |
-   | `recordPlay` | `insert` into `listening_history` |
-   | create/update/delete playlist | `playlists` + `playlist_tracks` |
-   | `addTracksToPlaylist` / `reorderPlaylist` | `playlist_tracks` positions |
-   | `toggleFollow` | `followed_artists` |
-   | `submitSelection` / `reviewSubmission` | `artist_submissions` |
-   | admin catalogue | `tracks`, `licensing_records` |
-
-   Replace the local load in `src/lib/db.ts` with a fetch of the signed-in user's rows,
-   then keep the same `AppState` shape so components do not change.
 
 ## Security notes
 
-- Only the **anon** key belongs in the browser. Never ship the `service_role` key in a
-  `VITE_` variable — it is bundled into public JavaScript.
-- Every user table has Row Level Security enabled. Personal rows (`liked_songs`,
-  `followed_artists`, `listening_history`, `user_preferences`) are `auth.uid()`-scoped.
-- Playlists are readable only when public or owned; writes require ownership.
-- `tracks`, `artists`, `albums`, `genres`, `music_sources`, `licensing_records` and
-  moderation are admin-only for writes.
-- `role` is revoked for `authenticated`/`anon` updates, so nobody can promote
-  themselves; use the SQL editor (or a service-role job) instead.
-- Uploaded files should go to Storage with owner-scoped policies, and public access
-  rules should mirror `tracks.published`. The current admin flow links to audio that is
-  hosted elsewhere instead of re-hosting it.
+- Both values are public by design and end up in the JavaScript bundle. Row Level
+  Security, not the key, keeps rows apart: `user_state` and `profiles` are scoped to
+  `auth.uid()`, and `role` cannot be updated by clients.
+- Never ship the `service_role` key in a `VITE_` variable.
+- `delete_own_account()` is `security definer` and only deletes the caller's own row.
+- `user_state` holds the listener's own track objects, so it never depends on the shared
+  catalogue having a matching `tracks` row.
 
-## Why local-first by default
+## What is not synced
 
-It keeps the free tier free, avoids a mandatory account, and makes the app deployable
-as a static site with no secrets. Cloud sync is a deliberate upgrade, not a requirement
-for listening.
+- Admin catalogue entries and artist submissions (they stay on the device that reviewed
+  them).
+- Player preferences and the current queue — those stay local in `anniefy.player.v1`.
+- The Spotify access token, which is `sessionStorage` only.

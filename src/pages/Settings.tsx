@@ -11,6 +11,7 @@ import { fmtCount } from '../lib/format';
 import { cn } from '../lib/cn';
 import { BACKGROUNDS, applyBackground, savedBackground, type BackgroundId } from '../lib/theme';
 import { Badge } from '../components/ui';
+import { cloudEnabled } from '../lib/cloud';
 
 function Section({
   title,
@@ -93,7 +94,9 @@ export function SettingsPage() {
         <h1 className="font-display text-3xl font-bold tracking-tight">Settings</h1>
         <p className="mt-2 text-sm text-fog">
           {user
-            ? 'Your profile and library live on this device. Nothing leaves your browser unless you export it.'
+            ? cloudEnabled
+              ? 'Your profile and library are saved to your account and follow you to any device.'
+              : 'Your profile and library live on this device. Nothing leaves your browser unless you export it.'
             : 'You are browsing as a guest. Create an account to add a profile and roll this library into it.'}
         </p>
       </header>
@@ -207,7 +210,14 @@ export function SettingsPage() {
           </div>
         </Section>
       ) : (
-        <Section title="Account" description="Device-first: your library stays in this browser.">
+        <Section
+          title="Account"
+          description={
+            cloudEnabled
+              ? 'Saved to your account, so any device picks up where you left off.'
+              : 'Device-first: your library stays in this browser.'
+          }
+        >
           <div className="flex flex-wrap gap-2">
             <Link to="/signup" className="rounded-full bg-chalk px-5 py-2 text-sm font-semibold text-ink">
               Create a free account
@@ -217,8 +227,9 @@ export function SettingsPage() {
             </Link>
           </div>
           <p className="mt-3 text-xs leading-relaxed text-fog">
-            Accounts on this build are stored locally with PBKDF2-hashed passwords. Multi-device sync requires
-            Supabase keys — see <code className="text-mint">docs/SUPABASE.md</code>.
+            {cloudEnabled
+              ? 'Accounts are saved in the cloud: sign in with the same email on another device and your library comes with you.'
+              : 'Accounts on this build are stored locally with PBKDF2-hashed passwords.'}
           </p>
         </Section>
       )}
@@ -321,7 +332,14 @@ export function SettingsPage() {
       </Section>
 
       {user ? (
-        <Section title="Password" description="Passwords are hashed with PBKDF2-SHA256, never stored in plain text.">
+        <Section
+          title="Password"
+          description={
+            cloudEnabled
+              ? 'Your password is held by Supabase Auth — this device never stores it.'
+              : 'Passwords are hashed with PBKDF2-SHA256, never stored in plain text.'
+          }
+        >
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block">
               <span className="mb-1 block text-xs font-medium text-fog">Current password</span>
@@ -397,7 +415,14 @@ export function SettingsPage() {
         </p>
       </Section>
 
-      <Section title="Your data" description="Everything is stored under your control in this browser.">
+      <Section
+        title="Your data"
+        description={
+          cloudEnabled
+            ? 'Your library is saved in your account and mirrored on this device.'
+            : 'Everything is stored under your control in this browser.'
+        }
+      >
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
@@ -436,13 +461,21 @@ export function SettingsPage() {
           <div className="mt-4 rounded-xl border border-pink/25 bg-pink/5 p-4">
             <p className="text-sm font-medium text-pink">Delete account</p>
             <p className="mt-1 text-xs text-fog">
-              Removes this account, its playlists, likes and history from this browser.
+              {cloudEnabled
+                ? 'Removes your account and its library everywhere. This cannot be undone.'
+                : 'Removes this account, its playlists, likes and history from this browser.'}
             </p>
             <button
               type="button"
               onClick={() => {
-                if (window.confirm('Delete this account and its library from this device?')) {
-                  deleteAccount();
+                if (
+                  window.confirm(
+                    cloudEnabled
+                      ? 'Delete your account and its library everywhere? This cannot be undone.'
+                      : 'Delete this account and its library from this device?',
+                  )
+                ) {
+                  void deleteAccount();
                 }
               }}
               className="mt-3 inline-flex items-center gap-2 rounded-full border border-pink/40 px-4 py-2 text-sm text-pink"

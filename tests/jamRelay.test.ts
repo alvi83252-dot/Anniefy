@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  MAX_JAM_QUEUE,
   connectPacket,
   decodeVarint,
   drainPackets,
@@ -9,6 +10,8 @@ import {
   normalizeJamCode,
   parsePacket,
   publishPacket,
+  sanitizeJamMessage,
+  sanitizeTrack,
   subscribePacket,
 } from '../src/lib/jamRelay';
 
@@ -24,6 +27,68 @@ describe('jam codes', () => {
   it('normalises a code typed by hand', () => {
     expect(normalizeJamCode(' ab-c 12!')).toBe('ABC12');
     expect(jamTopic('ab12cd')).toBe('anniefy/jam/v1/AB12CD');
+  });
+});
+
+const baseTrack = {
+  id: 'audius:1',
+  source: 'audius',
+  sourceId: '1',
+  title: 'Song',
+  artist: 'Artist',
+  art: 'https://example.com/art.jpg',
+  audioUrl: 'https://example.com/song.mp3',
+  durationMs: 1000,
+  playable: true,
+};
+
+describe('relay payloads are untrusted', () => {
+  it('drops javascript and data URLs from a track', () => {
+    const track = sanitizeTrack({
+      ...baseTrack,
+      art: 'javascript:alert(1)',
+      permalink: 'data:text/html,<script>alert(1)</script>',
+      audioUrl: 'javascript:alert(1)',
+    });
+    expect(track?.art).toBeNull();
+    expect(track?.permalink).toBeNull();
+    expect(track?.audioUrl).toBeNull();
+    // A track with no playable URL must not claim to be streamable.
+    expect(track?.playable).toBe(false);
+  });
+
+  it('bounds strings and rejects tracks without a title', () => {
+    expect(sanitizeTrack({ ...baseTrack, title: '' })).toBeNull();
+    expect(sanitizeTrack({ ...baseTrack, title: 'x'.repeat(400) })).toBeNull();
+    const track = sanitizeTrack({ ...baseTrack, artist: 'a'.repeat(500) });
+    expect(track).toBeNull();
+  });
+
+  it('caps the queue a state frame may carry', () => {
+    const queue = Array.from({ length: MAX_JAM_QUEUE + 40 }, (_, index) => ({
+      ...baseTrack,
+      id: `audius:${index}`,
+    }));
+    const message = sanitizeJamMessage({
+      t: 'state',
+      from: 'jam_1',
+      state: { code: 'ABC123', hostName: 'Ann', queue, index: 0, playing: true },
+    });
+    expect(message?.t).toBe('state');
+    if (message?.t === 'state') {
+      expect(message.state.queue).toHaveLength(MAX_JAM_QUEUE);
+      expect(message.state.code).toBe('ABC123');
+    }
+  });
+
+  it('ignores messages it does not know', () => {
+    expect(sanitizeJamMessage({ t: 'eval', from: 'jam_1', payload: 'x' })).toBeNull();
+    expect(sanitizeJamMessage({ t: 'hello' })).toBeNull();
+    expect(sanitizeJamMessage({ t: 'hello', from: 'jam_1', name: 'Ann' })).toEqual({
+      t: 'hello',
+      from: 'jam_1',
+      name: 'Ann',
+    });
   });
 });
 

@@ -8,6 +8,7 @@ import { registerServiceWorker } from './lib/pwa';
 import { initNativeShell } from './lib/nativeShell';
 import { warmProviders } from './lib/providers/registry';
 import { applyBackground, savedBackground } from './lib/theme';
+import { useApp } from './store/app';
 
 // The chosen backdrop is applied before the first render so nothing flashes.
 applyBackground(savedBackground());
@@ -18,6 +19,8 @@ initInstallPrompt();
 initNativeShell();
 // Warms the provider caches while the app is idle, once per session.
 warmProviders();
+// Restores a saved Supabase session, so signing in survives closing the app.
+void useApp.getState().initAuth();
 
 // GitHub Pages serves 404.html for deep links. That page stores the requested
 // path and redirects to the app root; restore it before the router mounts.

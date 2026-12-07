@@ -58,6 +58,14 @@ The deployed build is the `dist/` output of `npm run build:pages`; see
   keyless Openverse index. All three stream the whole song directly from the source host
   with byte-range seeking, and all three were probed with real range requests. See
   [docs/SOURCES.md](docs/SOURCES.md) and the in-app **Music sources** page.
+- **Audiometa in the same search**, for BPM, key, ISRC, play counts and artwork across
+  ~9.6M tracks. It is a metadata catalogue with no audio, so each result plays in the
+  platform that owns the recording, after the usual lookup for a full upload. Its key is
+  server-side (`api/audiometa.ts`), so the browser never sees it.
+- **The car mix, as the main playlist.** `src/data/main-mix.json` carries all 89 songs of
+  the listener's Spotify playlist with their artwork and links; *Tate McRae — everything*
+  (`src/data/tate-mcrae.json`) carries all 50 recordings Audiometa holds for her. Both are
+  rebuilt with `npm run seed:main-mix` and `npm run seed:artist`.
 - **Global search across Deezer too**, so songs people look for by name are found even when
   no independent artist uploaded them. Deezer needs no key or account. Pressing play first
   looks for the same recording as a full independent upload and plays it here in full when one
@@ -118,7 +126,7 @@ The deployed build is the `dist/` output of `npm run build:pages`; see
 | Icons / state | Lucide, Zustand |
 | Audio | HTML5 `Audio` + Media Session API (singleton engine) |
 | Catalogue | Audius, Internet Archive, Wikimedia Commons, Jamendo/Openverse, Deezer (keyless), YouTube (Data API key) |
-| Accounts | Local-first (PBKDF2-SHA256, 150k iterations) with an optional Supabase schema |
+| Accounts | Supabase Auth, with the session and library mirrored to Postgres (`user_state`); local-first PBKDF2 accounts when no keys are set |
 | Import | Spotify Web API (metadata only, PKCE or pasted token); YouTube playlists (Data API v3) |
 | Hosting | GitHub Pages (static, free) |
 | PWA | Web app manifest + shell-only service worker (`public/sw.js`) |
@@ -140,6 +148,7 @@ src/
     recommend.ts  on-device taste profile and shelves
     db.ts         defensive localStorage persistence
     auth.ts       PBKDF2 hashing and validation
+    cloud.ts      Supabase accounts, session persistence and library sync
     system.ts     curated/imported playlists and lookups
   pages/          Home, Discover, Search, Library, Liked, RecentlyPlayed, Collections,
                   Playlist, Album, Artist, Sources, Settings, Auth, Import, Admin,
@@ -297,8 +306,10 @@ Everything is optional; the app works with none of them. Copy `.env.example` to
 | --- | --- |
 | `VITE_BASE` | Build base path (`/Anniefy/` for a project site) |
 | `VITE_SPOTIFY_CLIENT_ID` | Enables one-tap Spotify sign-in (PKCE, no secret) |
-| `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | Optional cloud sync (schema included, adapter not wired) |
+| `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` | Accounts and library sync. Both are public keys — Row Level Security protects the rows |
 | `VITE_ADMIN_EMAILS` | Reserved for cloud-mode admin promotion |
+| `AUDIOMETA_API_KEY` | Server-side only (`api/audiometa.ts`): the Audiometa metadata search. Never give it a `VITE_` prefix |
+| `VITE_AUDIOMETA_PROXY_URL` | Where the Audiometa function lives, if not `/api/audiometa` |
 | `ASSEMBLYAI_API_KEY` | Server-side only (`api/voice.ts`): voices the DJ for every visitor. A visitor's own key, pasted in Settings → DJ voice, is what clones and speaks a friend's voice from the browser |
 | `ELEVENLABS_API_KEY` | Optional, server-side only (`api/clone.ts`, `api/voice.ts`): lets the app make a voice clone itself instead of using AssemblyAI's catalog. Instant Voice Cloning needs a Starter plan or above |
 | `VITE_VOICE_PROXY_URL` | Where the voice function lives, if not `/api/voice` |
@@ -310,13 +321,16 @@ which is where the Spotify import keeps them.
 
 ## Accounts and data
 
-- Accounts are device-local; the first account on a device becomes its administrator.
-- Passwords are PBKDF2-SHA256 hashed (150k iterations, random salt) — never stored.
-- Libraries live in `localStorage`; the Spotify token lives in `sessionStorage` only.
-- Guest playlists, likes, follows and history merge into the first account created.
-- Multi-device sync, email verification and password reset by email require the optional
-  Supabase backend — see [docs/SUPABASE.md](docs/SUPABASE.md). That adapter is **not**
-  wired into this build and is labelled as such in the app.
+- Accounts live in Supabase Auth when `VITE_SUPABASE_URL` and a publishable key are set;
+  the session is kept on the device, so closing the app and coming back keeps you signed in.
+- Each account's likes, playlists, follows, history and recent searches are mirrored to the
+  `user_state` row, and pulled back on launch and on sign-in (merged, never overwritten).
+- The first account on a project becomes its administrator. Passwords never reach the app.
+- Without those keys the app stays local-first: PBKDF2-SHA256 accounts (150k iterations)
+  and everything in `localStorage`, exactly as before.
+- Libraries also stay in `localStorage`, so the app works offline; the Spotify token lives
+  in `sessionStorage` only.
+- Setup, SQL and policies: [docs/SUPABASE.md](docs/SUPABASE.md).
 
 ## Spotify import
 
@@ -381,21 +395,24 @@ touch.
   other 64 play inside Anniefy through Spotify's official player (per track, or the whole
   playlist on the playlist page).
 - The bundled catalogue is a snapshot; live results need network access.
+- Audiometa carries no audio: its results play in the platform that owns the song, so it
+  widens search and metadata rather than adding a stream of its own. Its catalogue is still
+  seeding, so an independent artist can be missing.
 - ccMixter needs a server proxy (its API sends no CORS header and has no JSONP); it is not
   queried rather than failing silently. Apple Music, SoundCloud and Dogmazic are likewise
   listed but not streamable in this build.
 - Jamendo search depends on the Openverse index, which is anonymous and rate-limited; the
   app caches responses, spaces requests and rests the source after a 401/429, but heavy
   use may still leave it unavailable for a while.
-- Accounts are per-browser. Clearing site data removes them (export first from Settings).
+- With no Supabase keys, accounts are per-browser: clearing site data removes them (export first from Settings).
 - Admin uploads use direct audio URLs — no file storage bucket is wired in this build.
-- The Supabase cloud adapter is not wired (no project keys were available); the schema
-  and policies are ready in `supabase/`.
+- The admin catalogue and artist submissions stay on the device that reviewed them; only
+  the listener's own library is synced.
 - Track durations for admin-published URLs are read from the file at playback time.
 
 ## Roadmap
 
-- Wire the Supabase adapter for cross-device libraries.
+- Sync the admin catalogue and artist submissions through Supabase too.
 - Add a small optional proxy so ccMixter and other CORS-blocked catalogues can join search.
 - Add queue reordering by drag, and playlist collaborative editing.
 - Ship an iOS build from the same Capacitor project (no iOS target exists yet).

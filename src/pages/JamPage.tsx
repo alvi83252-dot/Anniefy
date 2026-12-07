@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { toDataURL } from 'qrcode';
 import { Check, Copy, QrCode, SkipForward, Users, X } from 'lucide-react';
@@ -17,7 +17,10 @@ function statusLabel(status: JamRelayStatus): string {
   return 'Not connected';
 }
 
-function JamQueue({ queue, index }: { queue: readonly Track[]; index: number }) {
+/** Rows drawn for a jam queue; a long host queue stops at this many. */
+const VISIBLE_QUEUE = 60;
+
+const JamQueue = memo(function JamQueue({ queue, index }: { queue: readonly Track[]; index: number }) {
   if (queue.length === 0) {
     return (
       <p className="px-2 py-4 text-sm text-fog">
@@ -26,9 +29,11 @@ function JamQueue({ queue, index }: { queue: readonly Track[]; index: number }) 
     );
   }
 
+  const visible = queue.slice(0, VISIBLE_QUEUE);
+
   return (
     <ol className="space-y-0.5">
-      {queue.map((track, position) => (
+      {visible.map((track, position) => (
         <li
           key={`${track.id}-${position}`}
           className={cn(
@@ -49,9 +54,14 @@ function JamQueue({ queue, index }: { queue: readonly Track[]; index: number }) 
           ) : null}
         </li>
       ))}
+      {queue.length > visible.length ? (
+        <li className="px-2 pt-3 text-[11px] text-fog">
+          and {queue.length - visible.length} more in the host&apos;s queue
+        </li>
+      ) : null}
     </ol>
   );
-}
+});
 
 export function JamPage() {
   const { code = '' } = useParams();
@@ -147,7 +157,7 @@ export function JamPage() {
       </header>
 
       {!role ? (
-        <section className="grid gap-4 lg:grid-cols-2">
+        <section className="grid gap-4 md:grid-cols-2">
           <div className="relative overflow-hidden rounded-3xl border border-line card-grad p-5 sm:p-6">
             <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-violet/25 blur-3xl" />
             <h2 className="relative text-lg font-semibold">Host a jam</h2>
@@ -179,18 +189,21 @@ export function JamPage() {
             <p className="mt-1 text-sm leading-relaxed text-fog">
               Scan the host&apos;s QR code, or type the code they show you.
             </p>
-            <div className="mt-4 flex gap-2">
+            <div className="mt-4 flex flex-col gap-2 sm:flex-row">
               <input
                 value={codeInput}
                 onChange={(event) => setCodeInput(normalizeJamCode(event.target.value))}
                 placeholder="ABC123"
                 aria-label="Jam code"
                 maxLength={8}
-                className="h-10 w-full rounded-xl border border-line bg-ink px-3 font-mono text-sm uppercase tracking-[0.2em] outline-none focus:border-violet/50"
+                autoCapitalize="characters"
+                autoComplete="off"
+                spellCheck={false}
+                className="h-10 w-full min-w-0 flex-1 rounded-xl border border-line bg-ink px-3 font-mono text-sm uppercase tracking-[0.2em] outline-none focus:border-violet/50"
               />
               <button
                 type="submit"
-                className="shrink-0 rounded-xl bg-chalk px-4 text-sm font-semibold text-ink transition hover:scale-[1.02]"
+                className="h-10 shrink-0 rounded-xl bg-chalk px-4 text-sm font-semibold text-ink transition hover:scale-[1.02]"
               >
                 Join
               </button>
@@ -199,7 +212,7 @@ export function JamPage() {
         </section>
       ) : (
         <>
-          <section className="grid gap-4 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
+          <section className="grid gap-4 md:grid-cols-[minmax(0,300px)_minmax(0,1fr)]">
             <div className="rounded-3xl border border-line bg-surface/60 p-4">
               {role === 'host' ? (
                 <>
@@ -209,14 +222,20 @@ export function JamPage() {
                   </div>
                   <div className="mt-3 overflow-hidden rounded-2xl bg-chalk p-3">
                     {qr ? (
-                      <img src={qr} alt={`QR code to join jam ${jamCode ?? ''}`} className="mx-auto block w-full max-w-[260px]" />
+                      <img
+                        src={qr}
+                        alt={`QR code to join jam ${jamCode ?? ''}`}
+                        className="mx-auto block w-full max-w-[200px] sm:max-w-[240px]"
+                      />
                     ) : (
                       <div className="grid aspect-square place-items-center rounded-xl bg-ink/5 text-xs text-ink/60">
                         Building the code…
                       </div>
                     )}
                   </div>
-                  <p className="mt-3 text-center font-mono text-2xl font-bold tracking-[0.3em] text-chalk">{jamCode}</p>
+                  <p className="mt-3 break-all text-center font-mono text-xl font-bold tracking-[0.22em] text-chalk sm:text-2xl sm:tracking-[0.3em]">
+                    {jamCode}
+                  </p>
                   <div className="mt-3 flex gap-2">
                     <button
                       type="button"
@@ -268,7 +287,7 @@ export function JamPage() {
               )}
             </div>
 
-            <div className="space-y-4">
+            <div className="min-w-0 space-y-4">
               <div className="rounded-3xl border border-line bg-surface/60 p-4">
                 <p className="text-xs font-semibold uppercase tracking-wider text-fog">Playing now</p>
                 {liveTrack ? (
@@ -295,13 +314,15 @@ export function JamPage() {
               </div>
 
               <div className="rounded-3xl border border-line bg-surface/60 p-4">
-                <div className="mb-2 flex items-center justify-between">
+                <div className="mb-2 flex items-center justify-between gap-3">
                   <p className="text-xs font-semibold uppercase tracking-wider text-fog">Up next</p>
-                  <Link to="/search" className="text-[11px] text-violet hover:underline">
+                  <Link to="/search" className="shrink-0 text-[11px] text-violet hover:underline">
                     Add songs
                   </Link>
                 </div>
-                <JamQueue queue={liveQueue} index={liveIndex} />
+                <div className="max-h-[min(60dvh,520px)] overflow-y-auto overscroll-contain">
+                  <JamQueue queue={liveQueue} index={liveIndex} />
+                </div>
               </div>
             </div>
           </section>

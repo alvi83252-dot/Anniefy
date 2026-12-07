@@ -2,6 +2,20 @@ import { create } from 'zustand';
 import type { Account, Artist, Db, LibraryData, Playlist, Submission, Track } from '../types';
 import { GUEST_ID, activeLibrary, activeUser, emptyLibrary, loadDb, saveDb, type SaveStatus } from '../lib/db';
 import { hashPassword, normalizeEmail, randomId, validateSignup, verifyPassword } from '../lib/auth';
+import {
+  cloudChangePassword,
+  cloudDeleteAccount,
+  cloudEnabled,
+  cloudFlush,
+  cloudPull,
+  cloudQueuePush,
+  cloudRestore,
+  cloudSignIn,
+  cloudSignOut,
+  cloudSignUp,
+  cloudUpdateProfile,
+  type CloudUser,
+} from '../lib/cloud';
 
 interface Toast {
   id: string;
@@ -29,9 +43,11 @@ export interface AppState {
   register: (email: string, password: string, name: string) => Promise<string | null>;
   login: (email: string, password: string) => Promise<string | null>;
   logout: () => void;
+  /** Restores the saved cloud session, so a sign-in survives closing the app. */
+  initAuth: () => Promise<void>;
   updateProfile: (patch: { name?: string; avatar?: string | null; email?: string }) => Promise<string | null>;
   changePassword: (current: string, next: string) => Promise<string | null>;
-  deleteAccount: () => void;
+  deleteAccount: () => Promise<void>;
 
   toggleLike: (track: Track) => void;
   isLiked: (id: string) => boolean;
@@ -64,6 +80,73 @@ export interface AppState {
 
 const initial = loadDb();
 
+/**
+ * Cloud accounts keep no password hash on the device: Supabase Auth owns the
+ * credential and the session token. Local accounts (hash present) stay exactly
+ * as they were — on this device only.
+ */
+function isCloudAccount(account: Account | null): boolean {
+  return cloudEnabled && account !== null && account.hash === '';
+}
+
+/** Makes the signed-in cloud user a first-class account in the local store. */
+function adoptCloudUser(db: Db, user: CloudUser): Account {
+  const existing = db.accounts.find((entry) => entry.id === user.id);
+  const account: Account = {
+    id: user.id,
+    email: user.email,
+    name: user.name,
+    avatar: user.avatar,
+    role: user.role,
+    hash: '',
+    salt: '',
+    createdAt: existing?.createdAt ?? Date.now(),
+  };
+  db.accounts = existing
+    ? db.accounts.map((entry) => (entry.id === user.id ? account : entry))
+    : [...db.accounts, account];
+  db.libraries[user.id] = db.libraries[user.id] ?? emptyLibrary();
+  return account;
+}
+
+/** Queues the signed-in listener's library for the cloud. */
+function pushCloud(db: Db): void {
+  if (!cloudEnabled || !db.session) return;
+  const account = db.accounts.find((entry) => entry.id === db.session) ?? null;
+  if (!isCloudAccount(account)) return;
+  const lib = db.libraries[db.session] ?? emptyLibrary();
+  cloudQueuePush(db.session, { ...lib, recentSearches: db.recentSearches });
+}
+
+/**
+ * Merges the cloud copy of a library with the one on this device, so signing in
+ * on a second phone never drops what the first one saved.
+ */
+async function hydrateFromCloud(db: Db, user: CloudUser): Promise<Db> {
+  const remote = await cloudPull(user.id);
+  const local = db.libraries[user.id] ?? emptyLibrary();
+  db.libraries[user.id] = remote
+    ? mergeLibraries(
+        {
+          liked: remote.liked,
+          history: remote.history,
+          playlists: remote.playlists,
+          following: remote.following,
+        },
+        local,
+      )
+    : local;
+  if (remote) {
+    db.recentSearches = [...remote.recentSearches, ...db.recentSearches]
+      .filter(
+        (entry, index, all) =>
+          all.findIndex((other) => other.toLowerCase() === entry.toLowerCase()) === index,
+      )
+      .slice(0, 10);
+  }
+  return db;
+}
+
 function persist(db: Db): SaveStatus {
   return saveDb(db);
 }
@@ -85,7 +168,12 @@ function mergeLibraries(target: LibraryData, source: LibraryData): LibraryData {
   const liked = [...target.liked];
   for (const track of source.liked) if (!liked.some((entry) => entry.id === track.id)) liked.push(track);
   const history = [...target.history, ...source.history].sort((a, b) => b.at - a.at).slice(0, 300);
-  const playlists = [...target.playlists, ...source.playlists];
+  const playlists = [...target.playlists];
+  for (const playlist of source.playlists) {
+    const at = playlists.findIndex((entry) => entry.id === playlist.id);
+    if (at === -1) playlists.push(playlist);
+    else if (playlist.updatedAt > playlists[at].updatedAt) playlists[at] = playlist;
+  }
   const following = [...target.following];
   for (const artist of source.following) if (!following.some((entry) => entry.id === artist.id)) following.push(artist);
   return { liked, history, playlists, following };
@@ -97,6 +185,7 @@ export const useApp = create<AppState>((set, get) => {
   const commit = (next: Db) => {
     const status = persist(next);
     set({ db: next, user: activeUser(next), lib: activeLibrary(next) });
+    pushCloud(next);
     if (status === 'trimmed') {
       notify('Device storage is tight — older history was trimmed so your account and playlists stay saved.');
     } else if (status === 'failed') {
@@ -120,12 +209,49 @@ export const useApp = create<AppState>((set, get) => {
     busy: false,
     toast: null,
 
+    initAuth: async () => {
+      if (!cloudEnabled) return;
+      let user: CloudUser | null = null;
+      try {
+        user = await cloudRestore();
+      } catch {
+        return;
+      }
+      if (!user) return;
+      const db = await hydrateFromCloud(structuredClone(get().db), user);
+      adoptCloudUser(db, user);
+      db.session = user.id;
+      commit(db);
+    },
+
     register: async (email, password, name) => {
       const problem = validateSignup(email, password, name);
       if (problem) return problem;
       set({ busy: true });
       try {
         const cleanEmail = normalizeEmail(email);
+        if (cloudEnabled) {
+          const result = await cloudSignUp(cleanEmail, password, name.trim());
+          if (result.error) return result.error;
+          if (!result.data || result.data === 'verify') {
+            return 'Check your inbox to confirm your email address, then sign in.';
+          }
+          const user = result.data;
+          const db = structuredClone(get().db);
+          const guest = db.libraries[GUEST_ID] ?? emptyLibrary();
+          const carried =
+            guest.liked.length + guest.history.length + guest.playlists.length + guest.following.length > 0;
+          adoptCloudUser(db, user);
+          if (carried) {
+            db.libraries[user.id] = mergeLibraries(db.libraries[user.id] ?? emptyLibrary(), guest);
+            db.libraries[GUEST_ID] = emptyLibrary();
+          }
+          db.session = user.id;
+          commit(db);
+          await cloudFlush();
+          notify(`Welcome to Anniefy, ${user.name.split(' ')[0]}.`);
+          return null;
+        }
         if (get().db.accounts.some((account) => account.email === cleanEmail)) {
           return 'An account with that email already exists on this device.';
         }
@@ -160,10 +286,36 @@ export const useApp = create<AppState>((set, get) => {
 
     login: async (email, password) => {
       const cleanEmail = normalizeEmail(email);
-      const account = get().db.accounts.find((entry) => entry.email === cleanEmail);
-      if (!account) return 'No account with that email on this device.';
       set({ busy: true });
       try {
+        if (cloudEnabled) {
+          const result = await cloudSignIn(cleanEmail, password);
+          if (result.error || !result.data) {
+            // No connection? A device account can still open, with its own library.
+            const offline = typeof navigator !== 'undefined' && !navigator.onLine;
+            const local = get().db.accounts.find(
+              (entry) => entry.email === cleanEmail && entry.hash !== '',
+            );
+            if (offline && local && (await verifyPassword(password, local.hash, local.salt))) {
+              const db = structuredClone(get().db);
+              db.session = local.id;
+              db.libraries[local.id] = db.libraries[local.id] ?? emptyLibrary();
+              commit(db);
+              notify(`Signed in as ${local.name} — offline.`);
+              return null;
+            }
+            return result.error ?? 'Could not sign in. Try again.';
+          }
+          const user = result.data;
+          const db = await hydrateFromCloud(structuredClone(get().db), user);
+          adoptCloudUser(db, user);
+          db.session = user.id;
+          commit(db);
+          notify(`Signed in as ${user.name}.`);
+          return null;
+        }
+        const account = get().db.accounts.find((entry) => entry.email === cleanEmail);
+        if (!account) return 'No account with that email on this device.';
         const ok = await verifyPassword(password, account.hash, account.salt);
         if (!ok) return 'That password does not match.';
         const db = structuredClone(get().db);
@@ -178,15 +330,51 @@ export const useApp = create<AppState>((set, get) => {
     },
 
     logout: () => {
+      const user = get().user;
       const db = structuredClone(get().db);
       db.session = null;
       commit(db);
-      notify('Signed out — your library is saved on this device.');
+      if (isCloudAccount(user)) {
+        // Save what is queued before the session token goes away.
+        void (async () => {
+          await cloudFlush();
+          await cloudSignOut();
+        })();
+      }
+      notify('Signed out — your library is saved.');
     },
 
     updateProfile: async (patch) => {
       const user = get().user;
       if (!user) return 'Sign in to edit your profile.';
+      if (isCloudAccount(user)) {
+        if (patch.name !== undefined && patch.name.trim().length < 2) {
+          return 'Choose a name with at least 2 characters.';
+        }
+        if (patch.email !== undefined && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(normalizeEmail(patch.email))) {
+          return 'Enter a valid email address.';
+        }
+        set({ busy: true });
+        try {
+          const result = await cloudUpdateProfile({
+            name: patch.name,
+            avatar: patch.avatar,
+            email: patch.email,
+          });
+          if (result.error) return result.error;
+          const db = structuredClone(get().db);
+          const account = db.accounts.find((entry) => entry.id === user.id);
+          if (account) {
+            if (patch.name !== undefined) account.name = patch.name.trim();
+            if (patch.avatar !== undefined) account.avatar = patch.avatar;
+          }
+          commit(db);
+          notify(result.note ?? 'Profile updated.');
+          return null;
+        } finally {
+          set({ busy: false });
+        }
+      }
       const db = structuredClone(get().db);
       const account = db.accounts.find((entry) => entry.id === user.id);
       if (!account) return 'Account not found.';
@@ -211,6 +399,19 @@ export const useApp = create<AppState>((set, get) => {
     changePassword: async (current, next) => {
       const user = get().user;
       if (!user) return 'Sign in first.';
+      if (isCloudAccount(user)) {
+        const invalid = validateSignup(user.email, next, user.name);
+        if (invalid) return invalid;
+        set({ busy: true });
+        try {
+          const result = await cloudChangePassword(current, next);
+          if (result.error) return result.error;
+          notify('Password changed.');
+          return null;
+        } finally {
+          set({ busy: false });
+        }
+      }
       if (!(await verifyPassword(current, user.hash, user.salt))) return 'Your current password is incorrect.';
       const problem = validateSignup(user.email, next, user.name);
       if (problem) return problem;
@@ -225,15 +426,27 @@ export const useApp = create<AppState>((set, get) => {
       return null;
     },
 
-    deleteAccount: () => {
+    deleteAccount: async () => {
       const user = get().user;
       if (!user) return;
+      if (isCloudAccount(user)) {
+        set({ busy: true });
+        try {
+          const result = await cloudDeleteAccount();
+          if (result.error) {
+            notify(result.error);
+            return;
+          }
+        } finally {
+          set({ busy: false });
+        }
+      }
       const db = structuredClone(get().db);
       db.accounts = db.accounts.filter((account) => account.id !== user.id);
       delete db.libraries[user.id];
       db.session = null;
       commit(db);
-      notify('Account deleted from this device.');
+      notify('Account and its library deleted.');
     },
 
     toggleLike: (track) => {

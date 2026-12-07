@@ -180,6 +180,40 @@ already stream, then appends each newly matched song to the queue as it is
 found, in track order, up to 30 lookups per press. A release with no open
 uploads at all still falls back to Deezer's player.
 
+### Audiometa
+
+| | |
+| --- | --- |
+| Catalogue | 9.6M+ tracks, 850k artists, 1.1M albums (provider figure) |
+| Access | Free API key, sent by `api/audiometa.ts`; the browser never sees it |
+| Playback | No audio. Each result opens the platform that owns the recording, or a full independent upload when one matches |
+| Cost | Free. The catalogue is still seeding, so small independent artists can be missing |
+| Licence | Aggregated public metadata; audio rights stay with each platform |
+| Status | **Live — metadata, platform's player** |
+
+Audiometa is a *data* catalogue, not a streaming service. A track record carries
+BPM, key, ISRC, play counts across Spotify/YouTube/SoundCloud, artwork, release
+data and links to the platforms that hold the audio — and no playable file.
+
+That shapes the integration. Search results are mapped onto the app's track
+shape, and the Spotify link in the record is what makes a song playable: it
+becomes a `spotify:` track and plays in Spotify's official player through the
+same dock as an import, with the usual lookup for a full independent upload
+first. A record with no Spotify link is kept as metadata and honestly shows no
+player. The list endpoint returns no artwork, so the top hits are read in full
+once — a row with no cover and nothing to play is worse than no row.
+
+Its key is a secret, so `api/audiometa.ts` holds it: a tiny function that
+forwards a track search and single-record lookups, refuses every other path and
+parameter, and caches answers at the edge. On a static host there is no
+function, so the provider reports `Needs a server proxy` instead of failing
+every search. The provider spaces requests 90 ms apart and caches for 5–30
+minutes to stay inside 100 requests a minute.
+
+The same catalogue seeded two bundled playlists (see `scripts/`): the car mix,
+where each song gets its artwork and Spotify link, and *Tate McRae — everything*,
+every one of her 50 recordings it holds. `src/lib/providers/audiometa.ts`.
+
 ## Investigated, not streaming
 
 ### ccMixter
@@ -234,6 +268,7 @@ src/lib/providers/
   archive.ts    Internet Archive search, item mapping, release pages
   wikimedia.ts  Wikimedia Commons search and licence mapping
   jamendo.ts    Jamendo through Openverse, preview filtering
+  audiometa.ts  Audiometa metadata through the server function
   registry.ts   the provider list, unified search, directory, warm-up
 src/lib/rank.ts cross-provider dedupe and relevance
 src/pages/Sources.tsx the public directory

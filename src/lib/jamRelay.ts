@@ -1,4 +1,4 @@
-import type { Track } from '../types';
+import type { Source, Track } from '../types';
 
 /**
  * Jam relay.
@@ -44,8 +44,15 @@ const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 /** Six characters, no look-alikes, so a code survives being read out loud. */
 export function newJamCode(length = 6): string {
+  const bytes = new Uint8Array(length);
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    crypto.getRandomValues(bytes);
+  } else {
+    // Older WebViews: still better than a bare Math.random() for a room code.
+    for (let i = 0; i < length; i += 1) bytes[i] = Math.floor(Math.random() * 256);
+  }
   let code = '';
-  for (let i = 0; i < length; i += 1) code += ALPHABET[Math.floor(Math.random() * ALPHABET.length)];
+  for (let i = 0; i < length; i += 1) code += ALPHABET[bytes[i] % ALPHABET.length];
   return code;
 }
 
@@ -58,6 +65,139 @@ export function normalizeJamCode(value: string): string {
 
 export function jamTopic(code: string): string {
   return `anniefy/jam/v1/${normalizeJamCode(code)}`;
+}
+
+/** A relay payload is never trusted: anything above this is dropped unread. */
+export const MAX_MESSAGE_BYTES = 24_000;
+/** Queue length a state snapshot may carry. */
+export const MAX_JAM_QUEUE = 60;
+
+const SOURCES: ReadonlySet<string> = new Set<Source>([
+  'audius',
+  'deezer',
+  'archive',
+  'commons',
+  'jamendo',
+  'ccmixter',
+  'local',
+  'spotify',
+  'youtube',
+]);
+
+function required(value: unknown, max: number): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > max) return null;
+  return trimmed;
+}
+
+function optional(value: unknown, max: number): string | null {
+  return typeof value === 'string' ? value.slice(0, max) : null;
+}
+
+function bounded(value: unknown, min: number, max: number, fallback: number): number {
+  const number = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(number)) return fallback;
+  return Math.min(max, Math.max(min, number));
+}
+
+/** Only absolute https URLs survive: `javascript:` and `data:` never reach a DOM. */
+function webUrl(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length > 2048) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Rebuilds a track from whatever another device sent. Unknown keys are dropped
+ * and every field is bounded, so a hostile payload cannot smuggle markup, a
+ * `javascript:` link, an enormous string or an unbounded number into the app.
+ */
+export function sanitizeTrack(raw: unknown): Track | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const value = raw as Record<string, unknown>;
+  const id = required(value.id, 200);
+  const title = required(value.title, 300);
+  const artist = required(value.artist, 200);
+  if (!id || !title || !artist) return null;
+  const audioUrl = webUrl(value.audioUrl);
+  const streamKind =
+    value.streamKind === 'full' || value.streamKind === 'preview' || value.streamKind === 'external'
+      ? value.streamKind
+      : undefined;
+  return {
+    id,
+    source: SOURCES.has(String(value.source)) ? (value.source as Source) : 'local',
+    sourceId: optional(value.sourceId, 200) ?? id,
+    title,
+    artist,
+    artistId: optional(value.artistId, 200),
+    album: optional(value.album, 200),
+    albumId: optional(value.albumId, 200),
+    art: webUrl(value.art),
+    durationMs: bounded(value.durationMs, 0, 86_400_000, 0),
+    genre: optional(value.genre, 80),
+    mood: optional(value.mood, 80),
+    year: optional(value.year, 8),
+    license: optional(value.license, 200),
+    attribution: optional(value.attribution, 200),
+    permalink: webUrl(value.permalink),
+    externalUrl: webUrl(value.externalUrl),
+    audioUrl,
+    playable: Boolean(value.playable) && Boolean(audioUrl),
+    streamKind,
+    popularity: typeof value.popularity === 'number' ? Math.min(1, Math.max(0, value.popularity)) : null,
+  };
+}
+
+export function sanitizeJamState(raw: unknown): JamState | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const value = raw as Record<string, unknown>;
+  const code = typeof value.code === 'string' ? normalizeJamCode(value.code) : '';
+  if (code.length < 4) return null;
+  const queue: Track[] = [];
+  if (Array.isArray(value.queue)) {
+    for (const entry of value.queue.slice(0, MAX_JAM_QUEUE)) {
+      const track = sanitizeTrack(entry);
+      if (track) queue.push(track);
+    }
+  }
+  return {
+    code,
+    hostName: optional(value.hostName, 60) ?? '',
+    queue,
+    index: Math.round(bounded(value.index, -1, queue.length - 1, -1)),
+    playing: Boolean(value.playing),
+    positionMs: Math.round(bounded(value.positionMs, 0, 86_400_000, 0)),
+    context: optional(value.context, 120),
+    updatedAt: Math.round(bounded(value.updatedAt, 0, Number.MAX_SAFE_INTEGER, Date.now())) || Date.now(),
+  };
+}
+
+/** Returns a clean message, or null when the frame is not one this app sends. */
+export function sanitizeJamMessage(raw: unknown): JamMessage | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const value = raw as Record<string, unknown>;
+  const from = required(value.from, 64);
+  const name = optional(value.name, 60) ?? 'Guest';
+  if (!from) return null;
+  const kind = value.t;
+  if (kind === 'hello' || kind === 'ping' || kind === 'bye' || kind === 'skip') {
+    return { t: kind, from, name };
+  }
+  if (kind === 'add') {
+    const track = sanitizeTrack(value.track);
+    return track ? { t: 'add', from, name, track } : null;
+  }
+  if (kind === 'state') {
+    const state = sanitizeJamState(value.state);
+    return state ? { t: 'state', from, state } : null;
+  }
+  return null;
 }
 
 const text = new TextEncoder();
@@ -183,6 +323,9 @@ const BROKERS = Array.from(
 );
 
 const MAX_PENDING = 40;
+/** Inbound messages a single sender may push inside one window. */
+const RATE_LIMIT = 30;
+const RATE_WINDOW_MS = 5000;
 
 export class JamChannel {
   private socket: WebSocket | null = null;
@@ -193,10 +336,12 @@ export class JamChannel {
   private buffer: Uint8Array<ArrayBufferLike> = new Uint8Array(0);
   private pending: JamMessage[] = [];
   private timers: number[] = [];
+  private retryTimer: number | undefined;
   private brokerIndex = 0;
   private attempt = 0;
   private ready = false;
   private closed = false;
+  private seen = new Map<string, { count: number; resetAt: number }>();
 
   constructor(code: string, clientId: string, handlers: RelayHandlers) {
     this.topic = jamTopic(code);
@@ -213,6 +358,8 @@ export class JamChannel {
 
   send(message: JamMessage): void {
     if (this.closed) return;
+    // Oversized frames are dropped here rather than flooding the broker.
+    if (JSON.stringify(message).length > MAX_MESSAGE_BYTES) return;
     this.local?.postMessage(message);
     if (this.ready && this.socket?.readyState === WebSocket.OPEN) {
       this.publish(message);
@@ -225,8 +372,11 @@ export class JamChannel {
   close(): void {
     this.closed = true;
     this.ready = false;
+    this.seen.clear();
     for (const timer of this.timers) window.clearInterval(timer);
     this.timers = [];
+    if (this.retryTimer) window.clearTimeout(this.retryTimer);
+    this.retryTimer = undefined;
     this.local?.close();
     this.local = null;
     const socket = this.socket;
@@ -271,6 +421,12 @@ export class JamChannel {
     socket.onmessage = (event: MessageEvent<ArrayBuffer | string>) => {
       if (typeof event.data === 'string') return;
       const chunk = new Uint8Array(event.data);
+      // A broker frame that is absurdly large (or a stalled partial packet)
+      // must not be allowed to grow the buffer without bound.
+      if (chunk.length > MAX_MESSAGE_BYTES * 2 || this.buffer.length + chunk.length > MAX_MESSAGE_BYTES * 4) {
+        this.buffer = new Uint8Array(0);
+        return;
+      }
       const merged = new Uint8Array(this.buffer.length + chunk.length);
       merged.set(this.buffer);
       merged.set(chunk, this.buffer.length);
@@ -290,9 +446,9 @@ export class JamChannel {
           continue;
         }
         if (packet.type !== 3 || !packet.payload) continue;
+        if (packet.payload.length > MAX_MESSAGE_BYTES) continue;
         try {
-          const message = JSON.parse(decoder.decode(packet.payload)) as JamMessage;
-          this.deliver(message);
+          this.deliver(JSON.parse(decoder.decode(packet.payload)));
         } catch {
           // A malformed frame from another client is not fatal.
         }
@@ -318,18 +474,22 @@ export class JamChannel {
     this.attempt += 1;
     this.brokerIndex = this.attempt % BROKERS.length;
     const delay = Math.min(8000, 1200 * this.attempt);
-    this.timers.push(
-      window.setTimeout(() => {
-        if (!this.closed) this.openSocket();
-      }, delay),
-    );
+    // One retry is ever pending; a long offline stretch used to leave a
+    // timeout behind on every attempt.
+    if (this.retryTimer) window.clearTimeout(this.retryTimer);
+    this.retryTimer = window.setTimeout(() => {
+      this.retryTimer = undefined;
+      if (!this.closed) this.openSocket();
+    }, delay);
   }
 
   private publish(message: JamMessage): void {
     const socket = this.socket;
     if (!socket || socket.readyState !== WebSocket.OPEN) return;
+    const payload = text.encode(JSON.stringify(message));
+    if (payload.length > MAX_MESSAGE_BYTES) return;
     try {
-      socket.send(publishPacket(this.topic, text.encode(JSON.stringify(message))));
+      socket.send(publishPacket(this.topic, payload));
     } catch {
       // Send failures surface through onclose and the retry loop.
     }
@@ -345,8 +505,24 @@ export class JamChannel {
     }
   }
 
-  private deliver(message: JamMessage): void {
-    if (!message || typeof message !== 'object' || message.from === this.clientId) return;
+  /** Per-sender token bucket, so one client cannot flood a room or the UI. */
+  private allow(from: string): boolean {
+    const now = Date.now();
+    if (this.seen.size > 200) this.seen.clear();
+    const entry = this.seen.get(from);
+    if (!entry || entry.resetAt <= now) {
+      this.seen.set(from, { count: 1, resetAt: now + RATE_WINDOW_MS });
+      return true;
+    }
+    if (entry.count >= RATE_LIMIT) return false;
+    entry.count += 1;
+    return true;
+  }
+
+  private deliver(raw: unknown): void {
+    const message = sanitizeJamMessage(raw);
+    if (!message || message.from === this.clientId) return;
+    if (!this.allow(message.from)) return;
     this.handlers.onMessage(message);
   }
 }

@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Loader2, Lock, Mail, User } from 'lucide-react';
 import { useApp } from '../store/app';
 import { Logo } from '../components/layout';
+import { cloudEnabled } from '../lib/cloud';
 
 export function AuthPage() {
   const location = useLocation();
@@ -119,8 +120,9 @@ export function AuthPage() {
         </p>
 
         <p className="mt-4 text-[11px] leading-relaxed text-fog/70">
-          Accounts are stored in this browser with PBKDF2-hashed passwords. The first account created on a device
-          becomes the administrator for that device.
+          {cloudEnabled
+            ? 'Your account is saved with your playlists, likes and history, so signing in on any device brings your library with you.'
+            : 'Accounts are stored in this browser with PBKDF2-hashed passwords. The first account created on a device becomes the administrator for that device.'}
         </p>
       </div>
     </div>

@@ -3,11 +3,12 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, Import, Radio, Sparkles } from 'lucide-react';
 import { SEED, archiveHighlights, homeFeed, type HomeFeed } from '../lib/catalog';
 import { buildSections } from '../lib/recommend';
-import { CAFE, CAFE_FULL, CAFE_PLAYABLE, CAFE_TOTAL, allTracks, curatedPlaylists } from '../lib/system';
+import { MAIN_MIX, MAIN_MIX_FULL, MAIN_MIX_TOTAL, allTracks, curatedPlaylists } from '../lib/system';
 import { greeting } from '../lib/format';
 import { toPathId } from '../lib/ids';
 import { useApp } from '../store/app';
 import { usePlayTracks } from '../lib/usePlay';
+import { useFullStream } from '../store/fullStream';
 import { Shelf } from '../components/shelf';
 import { ArtistCard, PlaylistCard, TrackCard } from '../components/rows';
 import { Badge, Cover, Empty, ShelfSkeleton } from '../components/ui';
@@ -18,6 +19,7 @@ export function HomePage() {
   const user = useApp((state) => state.user);
   const lib = useApp((state) => state.lib);
   const playTracks = usePlayTracks();
+  const playRelease = useFullStream((state) => state.playRelease);
   const [feed, setFeed] = useState<HomeFeed | null>(null);
   const [archivePicks, setArchivePicks] = useState<Track[]>([]);
   const [failed, setFailed] = useState(false);
@@ -62,7 +64,6 @@ export function HomePage() {
   );
 
   const personalised = useMemo(() => buildSections(lib, pool), [lib, pool]);
-  const cafePlayable = useMemo(() => CAFE.tracks.filter((track) => track.playable), []);
   const editorial = useMemo(() => curatedPlaylists().slice(0, 12), []);
   const jumpBack = lib.history.slice(0, 10).map((entry) => entry.track);
   const artists = useMemo(() => SEED.artists.slice(0, 12), []);
@@ -77,24 +78,24 @@ export function HomePage() {
         <div className="relative grid gap-8 p-5 sm:p-8 lg:grid-cols-[1.2fr_0.8fr] lg:items-center">
           <div>
             <Badge tone="mint">
-              <Sparkles className="h-3 w-3" /> Your Spotify playlist, imported
+              <Sparkles className="h-3 w-3" /> Your playlist, imported
             </Badge>
             <h1 className="mt-4 font-display text-3xl font-extrabold leading-[1.05] tracking-tight sm:text-5xl">
-              Cafe is on repeat.
+              {MAIN_MIX.name} is on repeat.
             </h1>
             <p className="mt-3 max-w-xl text-sm leading-relaxed text-fog">
-              All {CAFE_TOTAL} songs from your playlist live here. {CAFE_FULL} stream in full from independent
-              uploads, and the other {CAFE_TOTAL - CAFE_FULL} play in full through Spotify's official player —
-              nothing is cut short.
+              All {MAIN_MIX_TOTAL} songs from your playlist live here.{' '}
+              {MAIN_MIX_FULL > 0
+                ? `${MAIN_MIX_FULL} stream in full from independent uploads, and the other ${MAIN_MIX_TOTAL - MAIN_MIX_FULL} play through Spotify's official player — nothing is cut short.`
+                : `Each one plays through Spotify's official player, at the right length — nothing is cut short.`}
             </p>
             <div className="mt-5 flex flex-wrap items-center gap-3">
               <button
                 type="button"
-                onClick={() => playTracks(cafePlayable, 0, 'Cafe · your import')}
-                disabled={cafePlayable.length === 0}
+                onClick={() => void playRelease(MAIN_MIX.tracks, MAIN_MIX.name)}
                 className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-violet via-pink to-mint px-5 py-2.5 text-sm font-semibold text-ink shadow-lg shadow-violet/25 transition hover:scale-[1.02] disabled:opacity-50"
               >
-                Play {CAFE_PLAYABLE} full tracks
+                Play all {MAIN_MIX_TOTAL} songs
               </button>
               <Link
                 to="/dj"
@@ -103,7 +104,7 @@ export function HomePage() {
                 <Radio className="h-4 w-4" /> Let the DJ take over
               </Link>
               <Link
-                to={`/playlist/${toPathId(CAFE.id)}`}
+                to={`/playlist/${toPathId(MAIN_MIX.id)}`}
                 className="inline-flex items-center gap-2 rounded-full border border-line px-5 py-2.5 text-sm font-medium text-chalk transition hover:border-violet/50"
               >
                 Open the playlist <ArrowRight className="h-4 w-4" />
@@ -121,7 +122,7 @@ export function HomePage() {
           </div>
 
           <div className="relative hidden h-56 lg:block">
-            {CAFE.tracks
+            {MAIN_MIX.tracks
               .filter((track) => track.art)
               .slice(0, 3)
               .map((track, index) => (

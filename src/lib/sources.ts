@@ -2,6 +2,7 @@ import type { Track } from '../types';
 
 const NAMES: Record<string, string> = {
   audius: 'Audius',
+  audiometa: 'Audiometa',
   archive: 'Internet Archive',
   commons: 'Wikimedia Commons',
   jamendo: 'Jamendo',
