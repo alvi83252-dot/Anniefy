@@ -10,6 +10,7 @@ const NAMES: Record<string, string> = {
   deezer: 'Deezer',
   spotify: 'Spotify',
   youtube: 'YouTube',
+  ytmusic: 'YouTube Music',
   local: 'Source',
 };
 

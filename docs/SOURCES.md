@@ -54,6 +54,35 @@ import opens as a playlist whose `Play all` hands the whole thing to YouTube's
 `videoseries` player, in order, so every song plays in full. `src/lib/youtube.ts`,
 `src/lib/fullPlayer.ts`, `src/pages/ImportPage.tsx`.
 
+### YouTube Music
+
+| | |
+| --- | --- |
+| Catalogue | YouTube's whole catalogue as the Music app ranks it — the largest set of official uploads available without a licence |
+| Access | No key, no quota, no account. `api/ytmusic.ts` asks the search endpoint the YouTube Music web app uses |
+| Playback | The whole song in YouTube's official embedded player; no stream is extracted |
+| Cost | Free; the player's ads pay the rights holders |
+| Licence | YouTube and rights-holder terms; the official player only |
+| Status | **Live — provider's player, full length** |
+
+YouTube Music is what the Data API cannot give: a music search that costs no
+quota and does not run out at 10,000 units a day. `ytmusicapi` and every other
+YouTube Music client speak the same InnerTube endpoint, and Anniefy does the
+same from `api/ytmusic.ts`. That endpoint expects a POST and sends no
+`Access-Control-Allow-Origin` header, so the browser cannot call it; the
+function makes the request and returns only the video id, title, artist, album,
+running time and artwork. No key and no account token is involved — only the
+public search is used, never playlist creation or anything that would write to
+someone's account.
+
+Playback is unchanged from YouTube: the result is a video id, the official
+embedded player serves the song, and Anniefy never requests, extracts or
+re-hosts audio. A plain `youtube.com` search is tried when the Music answer is
+empty, and the Data API source remains the supported path if the undocumented
+endpoint changes. On a static host there is no function, so the source reports
+`Needs a server proxy` instead of failing every search.
+`src/lib/providers/ytmusic.ts`, `api/ytmusic.ts`.
+
 ### Audius
 
 | | |
@@ -269,6 +298,7 @@ src/lib/providers/
   wikimedia.ts  Wikimedia Commons search and licence mapping
   jamendo.ts    Jamendo through Openverse, preview filtering
   audiometa.ts  Audiometa metadata through the server function
+  ytmusic.ts    YouTube Music search through api/ytmusic.ts
   registry.ts   the provider list, unified search, directory, warm-up
 src/lib/rank.ts cross-provider dedupe and relevance
 src/pages/Sources.tsx the public directory
@@ -307,6 +337,10 @@ Caching and limits:
 
 ## Legal notes
 
+- YouTube Music's search is an undocumented endpoint that the provider's own
+  web app uses (`api/ytmusic.ts`). Only public search is requested — no OAuth,
+  no account writes — and playback stays in YouTube's official player. If it
+  stops working, the Data API source still answers.
 - No DRM, authentication or geographic restriction is bypassed.
 - No audio is copied, re-hosted or proxied; the browser plays the source URL.
 - Private keys and access tokens never go into `VITE_*` variables. The one

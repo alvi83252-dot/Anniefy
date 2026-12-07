@@ -8,7 +8,8 @@ export type Source =
   | 'ccmixter'
   | 'local'
   | 'spotify'
-  | 'youtube';
+  | 'youtube'
+  | 'ytmusic';
 export type RepeatMode = 'off' | 'all' | 'one';
 /**
  * How much of the recording a result represents. `full` is a whole authorised

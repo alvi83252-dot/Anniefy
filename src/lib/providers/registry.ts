@@ -7,6 +7,7 @@ import * as archive from './archive';
 import * as wikimedia from './wikimedia';
 import * as jamendo from './jamendo';
 import * as youtube from '../youtube';
+import * as ytmusic from './ytmusic';
 import * as audiometa from './audiometa';
 
 /**
@@ -47,6 +48,31 @@ export const PROVIDERS: MusicProvider[] = [
     ],
     search: async (query, options = {}) => ({
       tracks: await youtube.searchTracks(query, options.limit ?? 20, options.signal),
+      total: null,
+    }),
+  },
+  {
+    id: 'ytmusic',
+    name: 'YouTube Music',
+    homepage: 'https://music.youtube.com',
+    docsUrl: null,
+    catalogue: 'YouTube’s whole catalogue as the Music app ranks it — the largest set of official uploads available without a licence',
+    access: 'No key, no quota, no account. api/ytmusic.ts asks the same search endpoint the YouTube Music web app uses.',
+    playback: 'Full songs in YouTube’s official embedded player — the rights holder’s own upload, never an extracted stream.',
+    cost: 'Free. The player may show ads, and those pay the rights holders.',
+    licence: 'YouTube and rights-holder terms; playback only through the official player',
+    fullLength: 'provider-player',
+    integrated: true,
+    status: () => ytmusic.ytmusicStatus(),
+    summary: 'The Music app’s ranking of the whole YouTube catalogue: mainstream songs, no key and no quota.',
+    notes: [
+      'It is the search behind the YouTube Music web app, not a published API, so it needs the function in api/ytmusic.ts and can change without notice. The Data API source stays as the supported fallback.',
+      'No key and no per-search quota, so searching costs nothing against YouTube’s 10,000-unit daily allowance.',
+      'Metadata only: a result is a video id, served by YouTube’s official player. Anniefy never asks for or extracts audio.',
+      'On a static host there is no function, so the source reports “needs a server proxy” instead of failing every search.',
+    ],
+    search: async (query, options = {}) => ({
+      tracks: await ytmusic.search(query, options.limit ?? 20, options.signal),
       total: null,
     }),
   },

@@ -83,6 +83,11 @@ The deployed build is the `dist/` output of `npm run build:pages`; see
   it is read, so a 500-song playlist arrives complete; `Play all` hands the whole thing to
   YouTube's playlist player, in order. Needs a YouTube Data API key in `VITE_YOUTUBE_API_KEY`;
   searches are cached and budgeted because the API charges 100 of its 10,000 daily units each.
+- **YouTube Music in the same search, with no key.** The Music catalogue ranks YouTube's
+  official uploads by song rather than by video, and its search needs no API key and no
+  quota: `api/ytmusic.ts` asks the same endpoint the Music web app uses, so mainstream songs
+  are found even when no Data API key is set. Every result plays in full in YouTube's own
+  player, and the Data API source stays as the supported fallback.
 - Bundled snapshot (`src/data/catalog.json`, 320 tracks / 28 artists / 8 playlists) so the
   home feed is instant and still works if the API is unreachable.
 - Your imported Spotify playlist **Cafe** (`src/data/cafe.json`, 98 tracks). 34 are
@@ -126,7 +131,7 @@ The deployed build is the `dist/` output of `npm run build:pages`; see
 | UI | React 19, TypeScript, Vite 8, Tailwind CSS 4 |
 | Icons / state | Lucide, Zustand |
 | Audio | HTML5 `Audio` + Media Session API (singleton engine) |
-| Catalogue | Audius, Internet Archive, Wikimedia Commons, Jamendo/Openverse, Deezer (keyless), YouTube (Data API key) |
+| Catalogue | Audius, Internet Archive, Wikimedia Commons, Jamendo/Openverse, Deezer (keyless), YouTube (Data API key), YouTube Music (keyless) |
 | Accounts | Supabase Auth (session kept on the device), with everything else mirrored to one `user_state` row; local-first PBKDF2 accounts when no keys are set |
 | Import | Spotify Web API (metadata only, PKCE or pasted token); YouTube playlists (Data API v3) |
 | Hosting | GitHub Pages (static, free) |
@@ -374,6 +379,10 @@ in **[docs/SOURCES.md](docs/SOURCES.md)** and shown in the app at `/sources`.
   full by YouTube's own embedded player. The Data API supplies titles, artwork and running
   times; Anniefy never downloads or re-hosts that audio. The API key lives in
   `VITE_YOUTUBE_API_KEY` and should be restricted to the site's address.
+- **YouTube Music** (<https://music.youtube.com>) — the Music app's ranking of the whole
+  YouTube catalogue, searched through `api/ytmusic.ts` with no key and no quota, and played
+  in full by YouTube's embedded player. It is an undocumented endpoint, so the Data API
+  source remains the supported fallback.
 - **Spotify** (<https://spotify.com>) — playlist metadata only, with the listener's
   authorisation; its songs are matched to open uploads and played by Anniefy itself.
 - **Artist submissions** — reviewed by an administrator with a licence record before
