@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { Playlist, Track } from '../types';
 import { fullAudioFor, needsFullAudio, resolveRelease, RELEASE_CHUNK } from '../lib/fullAudio';
-import { releasePlayerFor } from '../lib/fullPlayer';
+import { fullPlayerFor, releasePlayerFor } from '../lib/fullPlayer';
 import { useApp } from './app';
 import { useEmbed } from './embed';
 import { usePlayer } from './player';
@@ -87,10 +87,22 @@ export const useFullStream = create<FullStreamStore>((set, get) => ({
       // The release's own platform has a player (YouTube, Deezer) that plays it
       // whole: open that player instead of a partial set.
       if (platform && !known.some(streamable) && useEmbed.getState().showRelease(release)) return;
-      // No player of its own (a Spotify import, an Audius album): play it the
-      // way its own page does — match every song to an open upload, play the
-      // ones that exist, leave the rest out instead of handing them elsewhere.
       if (!platform) {
+        // Nothing streams here, but the songs have official uploads: start the
+        // set rather than calling it empty. The engine hands each song to the
+        // platform that owns it as it comes up.
+        const elsewhere = known.filter((track) => needsFullAudio(track) && fullPlayerFor(track));
+        if (!known.some(streamable) && elsewhere.length > 0) {
+          usePlayer.getState().playQueue(known, 0, context);
+          useApp.getState().recordPlay(known[0]);
+          useApp
+            .getState()
+            .notify('Playing in YouTube’s official player, in order — press next when a song ends.');
+          return;
+        }
+        // No player of its own (a Spotify import, an Audius album): play it the
+        // way its own page does — match every song to an open upload, play the
+        // ones that exist, leave the rest out instead of handing them elsewhere.
         await get().playPlaylist(release);
         return;
       }

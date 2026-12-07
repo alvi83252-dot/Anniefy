@@ -86,8 +86,8 @@ export function HomePage() {
             <p className="mt-3 max-w-xl text-sm leading-relaxed text-fog">
               All {MAIN_MIX_TOTAL} songs from your playlist live here.{' '}
               {MAIN_MIX_FULL > 0
-                ? `${MAIN_MIX_FULL} stream in full from independent uploads, and the other ${MAIN_MIX_TOTAL - MAIN_MIX_FULL} are matched again whenever the set starts — never swapped for a different recording.`
-                : `Each song is matched to an open upload of the same recording, and the ones that exist play in full here.`}
+                ? `${MAIN_MIX_FULL} stream in full from independent uploads, and the other ${MAIN_MIX_TOTAL - MAIN_MIX_FULL} play in full in YouTube’s official player — never a remix in place of the original.`
+                : `Every song has an official YouTube upload, so each one plays in full inside Anniefy — never a remix in place of the original.`}
             </p>
             <div className="mt-5 flex flex-wrap items-center gap-3">
               <button

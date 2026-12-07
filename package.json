@@ -16,6 +16,7 @@
     "seed:cafe": "node scripts/build-cafe.mjs",
     "seed:main-mix": "node scripts/build-main-mix.mjs",
     "seed:artist": "node scripts/build-audiometa-artist.mjs",
+    "seed:links": "node scripts/build-ytmusic-links.mjs src/data/tate-mcrae.json src/data/main-mix.json",
     "assets": "node scripts/build-icons.mjs",
     "assets:android": "capacitor-assets generate --android",
     "assets:screenshots": "npm run build && node scripts/build-play-screenshots.mjs",

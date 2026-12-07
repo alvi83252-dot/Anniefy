@@ -63,10 +63,12 @@ The deployed build is the `dist/` output of `npm run build:pages`; see
   ~9.6M tracks. It is a metadata catalogue with no audio, so each result plays in the
   platform that owns the recording, after the usual lookup for a full upload. Its key is
   server-side (`api/audiometa.ts`), so the browser never sees it.
-- **The car mix, as the main playlist.** `src/data/main-mix.json` carries all 89 songs of
-  the listener's Spotify playlist with their artwork and links; *Tate McRae — everything*
-  (`src/data/tate-mcrae.json`) carries all 50 recordings Audiometa holds for her. Both are
-  rebuilt with `npm run seed:main-mix` and `npm run seed:artist`.
+- **The car mix, as the main playlist.** `src/data/main-mix.json` carries the listener's
+  Spotify playlist — 88 songs after one duplicate recording was collapsed; *Tate McRae —
+  everything* (`src/data/tate-mcrae.json`) carries all 49 distinct recordings Audiometa holds
+  for her. Both are rebuilt with `npm run seed:main-mix` and `npm run seed:artist`, then
+  `npm run seed:links` matches every song to its official YouTube upload (89/89 and 50/50, by
+  title, artist and running time), so each one plays in full in YouTube's official player.
 - **Global search across Deezer too**, so songs people look for by name are found even when
   no independent artist uploaded them. Deezer needs no key or account. Pressing play first
   looks for the same recording as a full independent upload and plays it here in full when one

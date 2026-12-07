@@ -241,7 +241,11 @@ minutes to stay inside 100 requests a minute.
 
 The same catalogue seeded two bundled playlists (see `scripts/`): the car mix,
 where each song gets its artwork and Spotify link, and *Tate McRae — everything*,
-every one of her 50 recordings it holds. `src/lib/providers/audiometa.ts`.
+every one of her 50 recordings it holds. Both are then matched to the official
+YouTube upload of each song by `scripts/build-ytmusic-links.mjs` (89/89 and
+50/50, by title, artist and running time), so every row plays in full in
+YouTube's player instead of sitting there with nothing to play.
+`src/lib/providers/audiometa.ts`.
 
 ## Investigated, not streaming
 

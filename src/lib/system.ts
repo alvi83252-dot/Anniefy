@@ -13,13 +13,17 @@ export const CAFE_FULL = CAFE_PLAYABLE;
 /**
  * The main playlist: the car mix, imported from Spotify. Its snapshot carries
  * every song in the mix — a full independent upload where one honestly exists,
- * otherwise the Spotify page that plays it.
+ * otherwise the official YouTube upload, which plays in full in YouTube's own
+ * player (attached offline by `scripts/build-ytmusic-links.mjs`).
  */
 export const MAIN_MIX = mainMixRaw.playlist as unknown as Playlist;
 export const MAIN_MIX_TOTAL = mainMixRaw.total;
 export const MAIN_MIX_FULL = MAIN_MIX.tracks.filter((track) => track.playable).length;
 
-/** Every Tate McRae recording the Audiometa catalogue holds, built offline. */
+/**
+ * Every Tate McRae recording the Audiometa catalogue holds, built offline and
+ * matched to its official YouTube upload, so every one plays in full.
+ */
 export const TATE = tateRaw.playlist as unknown as Playlist;
 
 export const CURATED: Playlist[] = [MAIN_MIX, TATE, CAFE, ...SEED.playlists];

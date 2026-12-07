@@ -3,9 +3,10 @@
 //   node scripts/build-audiometa-artist.mjs --q "tate mcrae" --name "Tate McRae" --out src/data/tate-mcrae.json
 //
 // Audiometa is a metadata catalogue: it has no audio, so each song here carries
-// the Spotify link the catalogue knows for it, and plays in Spotify's official
-// player — the same route every imported song takes. Artwork falls back to
-// Deezer when Audiometa has no cover yet.
+// the Spotify link the catalogue knows for it. Artwork falls back to Deezer when
+// Audiometa has no cover yet, and `scripts/build-ytmusic-links.mjs` is run after
+// this to attach the YouTube upload of every song, which is what makes them play
+// in full inside Anniefy.
 import fs from 'node:fs';
 import { parseArgs } from 'node:util';
 
