@@ -1,0 +1,84 @@
+-- ---------------------------------------------------------------------------
+-- Anniefy cloud data — one table, and nothing else to set up.
+--
+-- Accounts are Supabase Auth's own job. `auth.users` already exists in every
+-- project, so signing up, signing in and staying signed in need no schema at
+-- all. This file only adds the place where a listener's own data is kept, so a
+-- phone, a laptop and a fresh install all open the same library.
+--
+-- Run once in the Supabase dashboard → SQL Editor. It is idempotent: running it
+-- twice, or running it after an older draft of this schema, is harmless.
+-- ---------------------------------------------------------------------------
+
+create extension if not exists pgcrypto;
+
+-- --------------------------------------------------------------- old tables --
+
+-- Earlier drafts created a catalogue schema (tracks, playlists, profiles, …).
+-- The shipped app never reads it: the catalogue is bundled and the library is
+-- kept per listener. These drops remove it, and are no-ops on a fresh project.
+drop trigger if exists on_auth_user_created on auth.users;
+drop function if exists public.handle_new_user();
+drop function if exists public.is_admin();
+
+drop table if exists public.playlist_tracks;
+drop table if exists public.playlists;
+drop table if exists public.liked_songs;
+drop table if exists public.followed_artists;
+drop table if exists public.listening_history;
+drop table if exists public.user_preferences;
+drop table if exists public.licensing_records;
+drop table if exists public.artist_submissions;
+drop table if exists public.tracks;
+drop table if exists public.albums;
+drop table if exists public.artists;
+drop table if exists public.genres;
+drop table if exists public.music_sources;
+drop table if exists public.profiles;
+
+-- --------------------------------------------------------------- user_state --
+
+-- One row per account, holding the whole state as JSON. Track objects travel
+-- with the row, so nothing here depends on a shared catalogue.
+create table if not exists public.user_state (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  liked jsonb not null default '[]'::jsonb,
+  history jsonb not null default '[]'::jsonb,
+  playlists jsonb not null default '[]'::jsonb,
+  following jsonb not null default '[]'::jsonb,
+  recent_searches jsonb not null default '[]'::jsonb,
+  catalog jsonb not null default '[]'::jsonb,
+  submissions jsonb not null default '[]'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+-- Upgrading a project that already ran the older version of this file.
+alter table public.user_state add column if not exists catalog jsonb not null default '[]'::jsonb;
+alter table public.user_state add column if not exists submissions jsonb not null default '[]'::jsonb;
+
+alter table public.user_state enable row level security;
+
+drop policy if exists "own state" on public.user_state;
+create policy "own state" on public.user_state
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- -------------------------------------------------------- account deletion --
+
+-- Lets someone delete their own account from Settings without the app ever
+-- holding a service-role key.
+create or replace function public.delete_own_account()
+returns void
+language plpgsql
+security definer
+set search_path = public, auth
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'not signed in';
+  end if;
+  delete from auth.users where id = auth.uid();
+end;
+$$;
+
+revoke all on function public.delete_own_account() from public;
+grant execute on function public.delete_own_account() to authenticated;

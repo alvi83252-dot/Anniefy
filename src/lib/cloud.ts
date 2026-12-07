@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
-import type { Artist, HistoryEntry, LibraryData, Playlist, Role, Track } from '../types';
+import type { Artist, HistoryEntry, LibraryData, Playlist, Role, Submission, Track } from '../types';
 
 /**
  * Cloud accounts and library sync.
@@ -7,9 +7,14 @@ import type { Artist, HistoryEntry, LibraryData, Playlist, Role, Track } from '.
  * The app is local-first: with no keys in the build, everything keeps working
  * from localStorage. When `VITE_SUPABASE_URL` and a public key are present,
  * Supabase Auth owns the credential and the session token (so signing in
- * survives closing the app), and each listener's library is mirrored to a
+ * survives closing the app), and each listener's data is mirrored to one
  * `user_state` row. The key is public by design — Row Level Security, not the
- * key, is what keeps one listener's rows away from another's.
+ * key, is what keeps one listener's row away from another's.
+ *
+ * Accounts need no schema: `auth.users` is part of every Supabase project. The
+ * only thing this file expects in the database is `user_state`
+ * (supabase/migrations/0001_anniefy.sql), and a missing row is created on the
+ * first save.
  */
 
 const URL = (import.meta.env.VITE_SUPABASE_URL ?? '').trim();
@@ -24,6 +29,12 @@ export const cloudEnabled = URL.length > 0 && KEY.length > 0;
 
 /** Supabase keeps the session (and refreshes it) under this key on the device. */
 const AUTH_STORAGE_KEY = 'anniefy.auth.v1';
+
+/** Comma-separated emails that are administrators in cloud mode. */
+const ADMIN_EMAILS = (import.meta.env.VITE_ADMIN_EMAILS ?? '')
+  .split(',')
+  .map((entry) => entry.trim().toLowerCase())
+  .filter(Boolean);
 
 let client: SupabaseClient | null = null;
 
@@ -52,6 +63,8 @@ export interface CloudUser {
 
 export interface CloudLibrary extends LibraryData {
   recentSearches: string[];
+  catalog: Track[];
+  submissions: Submission[];
 }
 
 export interface CloudResult<T> {
@@ -66,7 +79,9 @@ function explain(message: string): string {
   if (text.includes('already registered') || text.includes('already been registered')) {
     return 'An account with that email already exists. Try signing in.';
   }
-  if (text.includes('email not confirmed')) return 'Confirm your email address first — check your inbox.';
+  if (text.includes('email not confirmed')) {
+    return 'This project still requires an email confirmation. Turn “Confirm email” off in Supabase → Authentication → Sign In / Providers → Email, then try again.';
+  }
   if (text.includes('password should be at least')) return 'Use a password with at least 8 characters.';
   if (text.includes('unable to validate email') || text.includes('invalid email')) {
     return 'Enter a valid email address.';
@@ -80,43 +95,37 @@ function explain(message: string): string {
   return message;
 }
 
-async function profileFor(sb: SupabaseClient, user: User): Promise<CloudUser> {
+/**
+ * The app's view of a Supabase user. The display name and avatar live in the
+ * account's own metadata — no `profiles` table to create or keep in step.
+ */
+function profileFor(user: User): CloudUser {
   const meta = user.user_metadata ?? {};
   const email = (user.email ?? '').toLowerCase();
-  const fallback: CloudUser = {
+  const name =
+    typeof meta.name === 'string' && meta.name.trim()
+      ? meta.name.trim()
+      : email.split('@')[0] || 'Listener';
+  return {
     id: user.id,
     email,
-    name:
-      typeof meta.name === 'string' && meta.name.trim()
-        ? meta.name.trim()
-        : email.split('@')[0] || 'Listener',
-    avatar: null,
-    role: 'listener',
+    name,
+    avatar: typeof meta.avatar === 'string' && meta.avatar ? meta.avatar : null,
+    role: ADMIN_EMAILS.includes(email) ? 'admin' : 'listener',
   };
-  try {
-    const { data } = await sb
-      .from('profiles')
-      .select('display_name, avatar_url, role')
-      .eq('id', user.id)
-      .maybeSingle();
-    if (!data) return fallback;
-    const name = typeof data.display_name === 'string' ? data.display_name.trim() : '';
-    return {
-      ...fallback,
-      name: name || fallback.name,
-      avatar: typeof data.avatar_url === 'string' ? data.avatar_url : null,
-      role: data.role === 'admin' ? 'admin' : 'listener',
-    };
-  } catch {
-    return fallback;
-  }
 }
 
+/**
+ * Creates the account and opens a session in the same step. If the project still
+ * has email confirmation switched on, Supabase answers with a user but no
+ * session; signing in immediately then either works (confirmation is off, the
+ * normal case) or returns the one thing to change.
+ */
 export async function cloudSignUp(
   email: string,
   password: string,
   name: string,
-): Promise<CloudResult<CloudUser | 'verify'>> {
+): Promise<CloudResult<CloudUser>> {
   const sb = cloud();
   if (!sb) return { error: 'Cloud sync is not configured.' };
   const { data, error } = await sb.auth.signUp({
@@ -125,14 +134,15 @@ export async function cloudSignUp(
     options: { data: { name } },
   });
   if (error) return { error: explain(error.message) };
-  // With email confirmation on, Supabase returns a user but no session.
-  if (!data.session || !data.user) return { data: 'verify' };
-  try {
-    await sb.from('profiles').upsert({ id: data.user.id, display_name: name }, { onConflict: 'id' });
-  } catch {
-    // The database trigger already wrote the row; a failed upsert is harmless.
+
+  let user = data.session ? data.user : null;
+  if (!user) {
+    const again = await sb.auth.signInWithPassword({ email, password });
+    if (again.error) return { error: explain(again.error.message) };
+    user = again.data.user;
   }
-  return { data: await profileFor(sb, data.user) };
+  if (!user) return { error: 'The account was created but no session opened. Try signing in.' };
+  return { data: profileFor(user) };
 }
 
 export async function cloudSignIn(email: string, password: string): Promise<CloudResult<CloudUser>> {
@@ -141,7 +151,7 @@ export async function cloudSignIn(email: string, password: string): Promise<Clou
   const { data, error } = await sb.auth.signInWithPassword({ email, password });
   if (error) return { error: explain(error.message) };
   if (!data.user) return { error: 'Could not open a session. Try again.' };
-  return { data: await profileFor(sb, data.user) };
+  return { data: profileFor(data.user) };
 }
 
 /** The session saved on this device, restored on the next launch. */
@@ -150,7 +160,7 @@ export async function cloudRestore(): Promise<CloudUser | null> {
   if (!sb) return null;
   const { data } = await sb.auth.getSession();
   const user = data.session?.user;
-  return user ? profileFor(sb, user) : null;
+  return user ? profileFor(user) : null;
 }
 
 export async function cloudSignOut(): Promise<void> {
@@ -174,16 +184,13 @@ export async function cloudUpdateProfile(patch: {
   const user = data.session?.user;
   if (!user) return { error: 'Sign in to edit your profile.' };
 
-  const row: Record<string, unknown> = { id: user.id };
-  if (patch.name !== undefined) row.display_name = patch.name.trim();
-  if (patch.avatar !== undefined) row.avatar_url = patch.avatar;
-
-  const { error } = await sb.from('profiles').upsert(row, { onConflict: 'id' });
-  if (error) return { error: explain(error.message) };
-
   const metadata: Record<string, unknown> = {};
   if (patch.name !== undefined) metadata.name = patch.name.trim();
-  if (Object.keys(metadata).length > 0) await sb.auth.updateUser({ data: metadata });
+  if (patch.avatar !== undefined) metadata.avatar = patch.avatar;
+  if (Object.keys(metadata).length > 0) {
+    const { error } = await sb.auth.updateUser({ data: metadata });
+    if (error) return { error: explain(error.message) };
+  }
 
   let note: string | undefined;
   if (patch.email !== undefined && patch.email.trim().toLowerCase() !== (user.email ?? '').toLowerCase()) {
@@ -227,7 +234,7 @@ export async function cloudPull(userId: string): Promise<CloudLibrary | null> {
   if (!sb) return null;
   const { data, error } = await sb
     .from('user_state')
-    .select('liked, history, playlists, following, recent_searches')
+    .select('liked, history, playlists, following, recent_searches, catalog, submissions')
     .eq('user_id', userId)
     .maybeSingle();
   if (error || !data) return null;
@@ -237,6 +244,8 @@ export async function cloudPull(userId: string): Promise<CloudLibrary | null> {
     playlists: list<Playlist>(data.playlists),
     following: list<Artist>(data.following),
     recentSearches: list<string>(data.recent_searches).filter((entry) => typeof entry === 'string'),
+    catalog: list<Track>(data.catalog),
+    submissions: list<Submission>(data.submissions),
   };
 }
 
@@ -276,6 +285,8 @@ export async function cloudFlush(): Promise<void> {
       playlists: job.payload.playlists,
       following: job.payload.following,
       recent_searches: job.payload.recentSearches,
+      catalog: job.payload.catalog,
+      submissions: job.payload.submissions,
       updated_at: new Date().toISOString(),
     },
     { onConflict: 'user_id' },

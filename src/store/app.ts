@@ -115,13 +115,24 @@ function pushCloud(db: Db): void {
   const account = db.accounts.find((entry) => entry.id === db.session) ?? null;
   if (!isCloudAccount(account)) return;
   const lib = db.libraries[db.session] ?? emptyLibrary();
-  cloudQueuePush(db.session, { ...lib, recentSearches: db.recentSearches });
+  cloudQueuePush(db.session, {
+    ...lib,
+    recentSearches: db.recentSearches,
+    catalog: db.catalog,
+    submissions: db.submissions,
+  });
 }
 
 /**
  * Merges the cloud copy of a library with the one on this device, so signing in
  * on a second phone never drops what the first one saved.
  */
+/** Adds whatever the other device has, without dropping the local copies. */
+function mergeById<T extends { id: string }>(target: T[], extra: T[]): T[] {
+  const seen = new Set(target.map((entry) => entry.id));
+  return [...target, ...extra.filter((entry) => !seen.has(entry.id))];
+}
+
 async function hydrateFromCloud(db: Db, user: CloudUser): Promise<Db> {
   const remote = await cloudPull(user.id);
   const local = db.libraries[user.id] ?? emptyLibrary();
@@ -137,6 +148,8 @@ async function hydrateFromCloud(db: Db, user: CloudUser): Promise<Db> {
       )
     : local;
   if (remote) {
+    db.catalog = mergeById(db.catalog, remote.catalog);
+    db.submissions = mergeById(db.submissions, remote.submissions);
     db.recentSearches = [...remote.recentSearches, ...db.recentSearches]
       .filter(
         (entry, index, all) =>
@@ -233,9 +246,7 @@ export const useApp = create<AppState>((set, get) => {
         if (cloudEnabled) {
           const result = await cloudSignUp(cleanEmail, password, name.trim());
           if (result.error) return result.error;
-          if (!result.data || result.data === 'verify') {
-            return 'Check your inbox to confirm your email address, then sign in.';
-          }
+          if (!result.data) return 'Could not create the account. Try again.';
           const user = result.data;
           const db = structuredClone(get().db);
           const guest = db.libraries[GUEST_ID] ?? emptyLibrary();

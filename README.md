@@ -126,7 +126,7 @@ The deployed build is the `dist/` output of `npm run build:pages`; see
 | Icons / state | Lucide, Zustand |
 | Audio | HTML5 `Audio` + Media Session API (singleton engine) |
 | Catalogue | Audius, Internet Archive, Wikimedia Commons, Jamendo/Openverse, Deezer (keyless), YouTube (Data API key) |
-| Accounts | Supabase Auth, with the session and library mirrored to Postgres (`user_state`); local-first PBKDF2 accounts when no keys are set |
+| Accounts | Supabase Auth (session kept on the device), with everything else mirrored to one `user_state` row; local-first PBKDF2 accounts when no keys are set |
 | Import | Spotify Web API (metadata only, PKCE or pasted token); YouTube playlists (Data API v3) |
 | Hosting | GitHub Pages (static, free) |
 | PWA | Web app manifest + shell-only service worker (`public/sw.js`) |
@@ -307,7 +307,7 @@ Everything is optional; the app works with none of them. Copy `.env.example` to
 | `VITE_BASE` | Build base path (`/Anniefy/` for a project site) |
 | `VITE_SPOTIFY_CLIENT_ID` | Enables one-tap Spotify sign-in (PKCE, no secret) |
 | `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` | Accounts and library sync. Both are public keys — Row Level Security protects the rows |
-| `VITE_ADMIN_EMAILS` | Reserved for cloud-mode admin promotion |
+| `VITE_ADMIN_EMAILS` | Comma-separated emails that get the administrator role in cloud mode |
 | `AUDIOMETA_API_KEY` | Server-side only (`api/audiometa.ts`): the Audiometa metadata search. Never give it a `VITE_` prefix |
 | `VITE_AUDIOMETA_PROXY_URL` | Where the Audiometa function lives, if not `/api/audiometa` |
 | `ASSEMBLYAI_API_KEY` | Server-side only (`api/voice.ts`): voices the DJ for every visitor. A visitor's own key, pasted in Settings → DJ voice, is what clones and speaks a friend's voice from the browser |
@@ -323,9 +323,12 @@ which is where the Spotify import keeps them.
 
 - Accounts live in Supabase Auth when `VITE_SUPABASE_URL` and a publishable key are set;
   the session is kept on the device, so closing the app and coming back keeps you signed in.
-- Each account's likes, playlists, follows, history and recent searches are mirrored to the
-  `user_state` row, and pulled back on launch and on sign-in (merged, never overwritten).
-- The first account on a project becomes its administrator. Passwords never reach the app.
+  Signing up opens the session straight away — there is no confirmation email once
+  **Confirm email** is off in the Supabase auth settings, and no `profiles` table to create.
+- One `user_state` row per account mirrors likes, playlists, follows, history, recent searches,
+  the admin catalogue and artist submissions, and is pulled back on launch and on sign-in
+  (merged, never overwritten).
+- Administrators are the addresses listed in `VITE_ADMIN_EMAILS`. Passwords never reach the app.
 - Without those keys the app stays local-first: PBKDF2-SHA256 accounts (150k iterations)
   and everything in `localStorage`, exactly as before.
 - Libraries also stay in `localStorage`, so the app works offline; the Spotify token lives
