@@ -9,8 +9,9 @@ subscription.
 >
 > **What it is not:** a Spotify ripper. Spotify's API does not license third-party
 > streaming, so Anniefy imports playlist *metadata* and matches each song to a legally
-> playable independent upload. Its songs play in Anniefy's own player; Spotify's player is
-> never embedded.
+> playable independent upload. Its songs play in Anniefy's own player; Spotify's embed is
+> never used. The optional Spotify player is Spotify's own Web Playback SDK on the
+> listener's Premium account — nothing is downloaded, proxied or re-hosted.
 
 ---
 
@@ -365,9 +366,14 @@ See [docs/SPOTIFY.md](docs/SPOTIFY.md). Short version:
    when `VITE_SPOTIFY_CLIENT_ID` and a matching redirect URI are configured. All tracks
    (every song, up to Spotify's 10,000-item limit) are read and matched to playable independent uploads with a conservative
    title + artist matcher.
-3. Matched tracks play in full in Anniefy's own player; the rest are matched as the set
-   runs, and a song with no open upload of the same recording is left out. No Spotify
-   player is embedded.
+  3. Matched tracks play in full in Anniefy's own player; the rest are matched as the set
+   runs, and a song with no open upload of the same recording is left out. Spotify's embed
+   is never used — it stops at 30 seconds for a signed-out listener.
+3. **Spotify player (optional):** Settings → *Spotify player* plays a song through
+   Spotify's Web Playback SDK, on the listener's own Premium account: full length, no ads,
+   no skip limit. A free account is refused by Spotify and the song goes to the platform
+   player that holds the licence. See [docs/SPOTIFY.md](docs/SPOTIFY.md#the-spotify-player-opt-in-premium).
+
 
 ## Music sources, licensing and credits
 

@@ -24,10 +24,13 @@ function deezerId(track: Track): string | null {
  * licence — Deezer for its catalogue, YouTube for its own uploads — full length,
  * in that platform's official player, one song at a time.
  *
- * Spotify is deliberately not one of them. Its embed plays a 30-second preview
- * to a signed-out listener and then stops, so a Spotify import is never handed
- * to a Spotify player: the import's songs are matched to open uploads of the
- * same recording and played by Anniefy itself (see `store/fullStream.ts`).
+ * Spotify's embed is deliberately not one of them: it plays a 30-second preview
+ * to a signed-out listener and then stops, so it is never embedded. Spotify's
+ * own player is only used when the listener opts in (Settings → Spotify player),
+ * which is the Web Playback SDK streaming to their own Premium account — see
+ * `lib/spotifyPlayer.ts` and `store/embed.ts`. Otherwise an import's songs are
+ * matched to open uploads of the same recording and played by Anniefy itself
+ * (see `store/fullStream.ts`).
  */
 export function fullPlayerFor(track: Track): FullPlayerTarget | null {
   const video = youtubeVideoId(track);

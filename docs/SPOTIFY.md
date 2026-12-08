@@ -87,6 +87,39 @@ PKCE keeps the client secret out of the browser, which is exactly what a static 
 The flow is implemented in `src/lib/spotify.ts` (`beginSpotifyLogin` /
 `completeSpotifyLogin`) and the callback route is `src/pages/Misc.tsx`.
 
+## The Spotify player (opt-in, Premium)
+
+Settings → **Spotify player** plays songs with Spotify's own Web Playback SDK, driven by the
+listener's Spotify account. It is the one honest way to hear Spotify's catalogue here:
+Spotify streams its own audio to the account that pays for it, so nothing is downloaded,
+proxied or re-hosted by Anniefy.
+
+- **Premium** gets full-length songs, no ads and no skip limit — that is the subscription
+doing it, not an app-side trick. The app's queue drives play/pause/skip, so a skip costs
+nothing.
+- **Free** accounts are refused by Spotify (`account_error`). Anniefy shows that sentence and
+  hands the song to the platform player that holds the licence; it never dresses up an ad or
+  a 30-second preview as a song.
+- The device is named **Anniefy**, so it appears that way in Spotify's own device picker.
+  Turning the option off disconnects it.
+- The player needs the `streaming` scope (plus `user-modify-playback-state`). The PKCE flow
+  requests them; pasted tokens need them too.
+- The access token lasts about an hour; a PKCE **refresh token** is used to renew it without
+  asking again. Both stay in `sessionStorage` for the tab, like the import token.
+- A song only qualifies when it names its Spotify recording — an imported (or matched) song
+  keeps its `open.spotify.com/track/…` link, which is the id that is played.
+
+In the Android build the PKCE redirect is `https://localhost/callback`, which Spotify will not
+accept as a registered redirect URI, so connect there with a pasted token that carries the
+`streaming` scope (the token lives in the WebView's session). The web build is the place for
+the one-tap flow.
+
+Phone-locked playback: songs Anniefy streams or has downloaded are served by its native
+Media3 service, which keeps running with the screen off (see `docs/ANDROID.md`). The Spotify
+player streams inside the app's WebView, so whether it survives a lock depends on the device
+and Spotify's SDK — if a set must keep playing with the phone closed, download it or use the
+songs Anniefy streams itself.
+
 ## Playing an import
 
 Pressing play on an imported playlist plays it inside Anniefy, in its own order:

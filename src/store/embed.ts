@@ -2,6 +2,8 @@ import { create } from 'zustand';
 import type { Playlist, Track } from '../types';
 import { player } from '../lib/audio';
 import { fullPlayerFor, releasePlayerFor, type FullPlayerProvider } from '../lib/fullPlayer';
+import { pauseSpotifyPlayer, playOnSpotify, spotifyPlayerReady } from '../lib/spotifyPlayer';
+import { spotifyTrackId } from '../lib/spotify';
 
 export interface ReleasePlayer {
   /** The playlist whose whole-player is showing. */
@@ -81,13 +83,32 @@ export const useEmbed = create<EmbedStore>((set) => ({
   closeRelease: () => set({ release: null }),
 }));
 
-// A song the app has no licence to stream is played by its own platform.
-player.onNeedsPlatform((track) => useEmbed.getState().open(track));
+/**
+ * A song the app has no licence to stream is played by its own platform. When
+ * the listener has switched on the Spotify player and it is connected, a song
+ * that names its Spotify recording goes there first — full length on the
+ * listener's own account — and only falls back to the embedded platform player
+ * when Spotify refuses.
+ */
+player.onNeedsPlatform((track) => {
+  if (spotifyPlayerReady() && spotifyTrackId(track)) {
+    // Nothing is left playing here first: the engine stops before the hand-off.
+    useEmbed.getState().close();
+    useEmbed.getState().closeRelease();
+    void playOnSpotify(track).then((played) => {
+      if (!played) useEmbed.getState().open(track);
+    });
+    return true;
+  }
+  return useEmbed.getState().open(track);
+});
 
 // One song at a time: an embedded player keeps its own audio running even when
-// the app's player is used, so any audio starting here closes it.
+// the app's player is used, so any audio starting here closes it — and stops
+// Spotify's stream too.
 player.subscribe((snapshot) => {
   if (!snapshot.playing) return;
+  void pauseSpotifyPlayer();
   const { track, release } = useEmbed.getState();
   if (track) useEmbed.getState().close();
   if (release) useEmbed.getState().closeRelease();

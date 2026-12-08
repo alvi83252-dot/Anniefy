@@ -28,14 +28,16 @@ sha256sum anniefy-1.0.0.apk anniefy-1.0.0.aab
 ```
 
 ```
-04a447b158f6b4f888fe556c2a5c86cd69756ca5f42365d375bd45ce928fed8a  anniefy-1.0.0.apk
-d4292088fd2b711fb61643a8f51a8679785b232da849dd2c7768a5b30ede811a  anniefy-1.0.0.aab
+ea03299d9c787f432dce25f1d759d40e9f3f0f5a9b00da9bc66c1fbc0dd976e8  anniefy-1.0.0.apk
+7cea5ad3a356f1059c80e1953292dcb431d33e56e4fb02e1c7f89a9b3b8452fc  anniefy-1.0.0.aab
 ```
 
-These binaries were rebuilt after the screen-off fix: the Media3 player now holds
-a wake lock (`C.WAKE_MODE_NETWORK`), so a song keeps playing once the phone is
-locked. If the app was installed from a different signing key (for example a
-debug build), uninstall it first — Android refuses the update.
+These binaries carry two playback changes: the Media3 player holds a wake lock
+(`C.WAKE_MODE_NETWORK`), so a song keeps playing once the phone is locked, and
+Settings → **Spotify player** can play a song through Spotify's Web Playback SDK
+on the listener's own Premium account (see [`docs/SPOTIFY.md`](../docs/SPOTIFY.md)).
+If the app was installed from a different signing key (for example a debug
+build), uninstall it first — Android refuses the update.
 
 ## Notes
 

@@ -3,20 +3,29 @@ import { searchTracks } from './audius';
 import { bestMatch } from './match';
 
 /**
- * Spotify integration is metadata-only by design:
+ * Spotify integration is metadata-first by design:
  *
  *  - Spotify's Web API does not grant audio streaming rights to third-party
- *    apps.
- *  - So Anniefy imports a playlist's titles, artists, artwork and links, then
- *    matches each track to a *legitimately playable* independent upload on
- *    Audius. Tracks with no honest match stay in the playlist as metadata and
- *    are left out of a set — there is no Spotify player inside Anniefy.
+ *    apps, so Anniefy imports a playlist's titles, artists, artwork and links,
+ *    then matches each track to a *legitimately playable* independent upload.
+ *    Tracks with no honest match stay in the playlist as metadata and are left
+ *    out of a set.
+ *  - The one honest way to hear Spotify's catalogue here is the listener's own
+ *    Spotify Premium account, through Spotify's Web Playback SDK. That is the
+ *    opt-in player in `lib/spotifyPlayer.ts`; nothing is downloaded, proxied or
+ *    re-hosted, and no ad-free playback is invented for a free account.
  */
 
 const TOKEN_KEY = 'anniefy.spotify.token';
+const REFRESH_KEY = 'anniefy.spotify.refresh';
 const VERIFIER_KEY = 'anniefy.spotify.verifier';
 const STATE_KEY = 'anniefy.spotify.state';
-const SCOPES = 'playlist-read-private playlist-read-collaborative';
+/**
+ * Reading playlists plus the Web Playback SDK. The streaming scope is refused to
+ * anyone without Spotify Premium, which is exactly the rule Anniefy follows.
+ */
+const SCOPES =
+  'playlist-read-private playlist-read-collaborative streaming user-read-email user-read-private user-modify-playback-state';
 
 export interface SpotifyToken {
   accessToken: string;
@@ -40,13 +49,63 @@ export function getSpotifyToken(): SpotifyToken | null {
   }
 }
 
-export function storeSpotifyToken(accessToken: string, expiresInSeconds: number): void {
+export function storeSpotifyToken(
+  accessToken: string,
+  expiresInSeconds: number,
+  refreshToken?: string,
+): void {
   const value: SpotifyToken = { accessToken, expiresAt: Date.now() + expiresInSeconds * 1000 };
   sessionStorage.setItem(TOKEN_KEY, JSON.stringify(value));
+  // PKCE apps get a refresh token too; it keeps the player alive past the hour
+  // the access token lasts. It stays in this tab, like the access token.
+  if (refreshToken) sessionStorage.setItem(REFRESH_KEY, refreshToken);
 }
 
 export function clearSpotifyToken(): void {
   sessionStorage.removeItem(TOKEN_KEY);
+  sessionStorage.removeItem(REFRESH_KEY);
+}
+
+/**
+ * A usable access token: the one in this tab, or a fresh one minted from the
+ * refresh token. Null means the listener has to connect again.
+ */
+export async function spotifyAccessToken(): Promise<string | null> {
+  const current = getSpotifyToken();
+  if (current) return current.accessToken;
+
+  const clientId = spotifyClientId();
+  const refreshToken = sessionStorage.getItem(REFRESH_KEY);
+  if (!clientId || !refreshToken) return null;
+
+  try {
+    const res = await fetch('https://accounts.spotify.com/api/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        client_id: clientId,
+        grant_type: 'refresh_token',
+        refresh_token: refreshToken,
+      }),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { access_token: string; expires_in: number; refresh_token?: string };
+    storeSpotifyToken(data.access_token, data.expires_in, data.refresh_token ?? refreshToken);
+    return data.access_token;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The Spotify recording behind a track, if it names one. Every imported song
+ * keeps its Spotify link, so a matched track still carries its Spotify id.
+ */
+export function spotifyTrackId(track: Track): string | null {
+  const fromLink = track.externalUrl?.match(/open\.spotify\.com\/track\/([A-Za-z0-9]{22})/);
+  if (fromLink) return fromLink[1];
+  if (track.source === 'spotify' && /^[A-Za-z0-9]{22}$/.test(track.sourceId)) return track.sourceId;
+  return null;
 }
 
 /** Accepts a full URL, a spotify: URI or a bare playlist id. */
@@ -121,8 +180,8 @@ export async function completeSpotifyLogin(search: string): Promise<boolean> {
     }),
   });
   if (!res.ok) throw new Error('Spotify rejected the sign-in. Check the redirect URI in your Spotify app.');
-  const data = (await res.json()) as { access_token: string; expires_in: number };
-  storeSpotifyToken(data.access_token, data.expires_in);
+  const data = (await res.json()) as { access_token: string; expires_in: number; refresh_token?: string };
+  storeSpotifyToken(data.access_token, data.expires_in, data.refresh_token);
   sessionStorage.removeItem(VERIFIER_KEY);
   sessionStorage.removeItem(STATE_KEY);
   return true;

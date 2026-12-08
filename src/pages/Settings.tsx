@@ -1,10 +1,18 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2, Download, LogOut, ShieldCheck, Smartphone, Trash2, Upload } from 'lucide-react';
 import { useApp } from '../store/app';
 import { usePlayer } from '../store/player';
 import { usePwa } from '../store/pwa';
-import { getSpotifyToken, clearSpotifyToken } from '../lib/spotify';
+import { beginSpotifyLogin, spotifyClientId, getSpotifyToken, clearSpotifyToken } from '../lib/spotify';
+import {
+  connectSpotifyPlayer,
+  disconnectSpotifyPlayer,
+  setSpotifyPlayerEnabled,
+  spotifyPlayerSnapshot,
+  subscribeSpotifyPlayer,
+  type SpotifyPlayerStatus,
+} from '../lib/spotifyPlayer';
 import { hasVoiceKey, setVoiceKey } from '../lib/speech';
 import { VoiceStudio } from '../components/voiceStudio';
 import { fmtBytes, fmtCount } from '../lib/format';
@@ -31,6 +39,14 @@ function Section({
     </section>
   );
 }
+
+const SPOTIFY_PLAYER_LABEL: Record<SpotifyPlayerStatus, string> = {
+  off: 'Off — songs go to their own platform',
+  idle: 'Not connected yet',
+  loading: 'Starting…',
+  ready: 'Connected · Spotify Premium',
+  error: 'Not playing',
+};
 
 function syncLabel(sync: SyncStatus): string {
   if (sync.state === 'off') return 'This build saves accounts on this device only.';
@@ -64,6 +80,8 @@ export function SettingsPage() {
   const [keyDraft, setKeyDraft] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
   const spotify = getSpotifyToken();
+  const spotifyPlayer = useSyncExternalStore(subscribeSpotifyPlayer, spotifyPlayerSnapshot);
+  const clientId = spotifyClientId();
   const savedSongs = useOffline((state) => state.entries);
   const removeDownload = useOffline((state) => state.remove);
   const clearDownloads = useOffline((state) => state.clear);
@@ -470,6 +488,80 @@ export function SettingsPage() {
         </Section>
       ) : null}
 
+      <Section
+        title="Spotify player"
+        description="Play a song on your own Spotify account instead of handing it to YouTube — full length, no ads, no skip limit."
+      >
+        <div className="flex flex-wrap items-center gap-3">
+          <Badge tone={spotifyPlayer.status === 'ready' ? 'mint' : 'muted'}>
+            {SPOTIFY_PLAYER_LABEL[spotifyPlayer.status]}
+          </Badge>
+          <button
+            type="button"
+            onClick={() => {
+              const next = !spotifyPlayer.enabled;
+              setSpotifyPlayerEnabled(next);
+              if (next) {
+                if (spotify) void connectSpotifyPlayer();
+                else notify('Connect Spotify below, then start the player.');
+              }
+            }}
+            className="rounded-full border border-line px-4 py-2 text-sm hover:border-violet/40"
+          >
+            {spotifyPlayer.enabled ? 'Turn the Spotify player off' : 'Use the Spotify player'}
+          </button>
+          {spotifyPlayer.enabled && spotifyPlayer.status !== 'ready' ? (
+            <button
+              type="button"
+              onClick={() => {
+                if (!clientId) {
+                  notify('Add a Spotify client id first — see docs/SPOTIFY.md.');
+                  return;
+                }
+                if (!spotify) {
+                  void beginSpotifyLogin().catch((problem: unknown) =>
+                    notify(problem instanceof Error ? problem.message : 'Spotify sign-in failed.'),
+                  );
+                  return;
+                }
+                void connectSpotifyPlayer();
+              }}
+              className="rounded-full border border-mint/40 px-4 py-2 text-sm text-mint"
+            >
+              {spotify ? 'Start Spotify player' : 'Connect with Spotify'}
+            </button>
+          ) : null}
+          {spotifyPlayer.status === 'ready' ? (
+            <button
+              type="button"
+              onClick={() => {
+                disconnectSpotifyPlayer();
+                notify('Spotify player disconnected');
+              }}
+              className="text-sm text-fog hover:text-pink"
+            >
+              Disconnect device
+            </button>
+          ) : null}
+        </div>
+        {spotifyPlayer.message ? (
+          <p className="mt-3 text-xs leading-relaxed text-fog">{spotifyPlayer.message}</p>
+        ) : null}
+        {spotifyPlayer.nowPlaying ? (
+          <p className="mt-2 text-xs text-chalk">
+            Spotify is playing {spotifyPlayer.nowPlaying.title} — {spotifyPlayer.nowPlaying.artist}
+          </p>
+        ) : null}
+        <p className="mt-3 flex gap-2 text-xs leading-relaxed text-fog">
+          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-mint" />
+          This is Spotify’s own Web Playback SDK, streaming to your account: nothing is downloaded, proxied
+          or re-hosted by Anniefy, and the device shows up as “Anniefy” in Spotify. It needs Spotify Premium —
+          that subscription is what makes playback ad-free and skips unlimited. A free account is refused by
+          Spotify, and the song then opens in the platform player that does hold the licence. Anniefy’s own
+          downloads stay the best way to hear a set with the screen off.
+        </p>
+      </Section>
+
       <Section title="Spotify connection" description="Import playlist metadata and match it to playable independent uploads.">
         <div className="flex flex-wrap items-center gap-3">
           <Badge tone={spotify ? 'mint' : 'muted'}>
@@ -585,8 +677,9 @@ export function SettingsPage() {
           </p>
           <p className="flex gap-2">
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-mint" />
-            Spotify is used for metadata only (titles, artists, artwork, links) with the listener's authorisation.
-            Anniefy never re-hosts or proxies Spotify audio.
+            Spotify is used for playlist metadata (titles, artists, artwork, links) with the listener's
+            authorisation. The optional Spotify player streams through Spotify's own SDK to the listener's own
+            account; Anniefy never re-hosts or proxies Spotify audio.
           </p>
           <p>
             Anniefy is an independent project and is not affiliated with Spotify, Audius, the Internet Archive,
