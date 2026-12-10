@@ -127,10 +127,13 @@ Pressing play on an imported playlist plays it inside Anniefy, in its own order:
 1. The opening songs are matched first, four at a time, so playback starts in a few seconds
    rather than after a hundred lookups.
 2. The rest are matched while the set plays and join the queue in playlist order.
-3. Songs with no open upload of the same recording are left out. There is no fallback to
-   Spotify's player: its embed stops at 30 seconds for a signed-out listener.
-4. The matches are saved back into the playlist, so the next press is instant and the page
-   shows what really plays.
+3. A song with no open upload of the same recording keeps its place and is played by the
+   platform that holds it: YouTube's official player for its own upload, or Spotify once the
+   listener has switched on the optional Spotify player. Spotify's embed is still never
+   used — it stops at 30 seconds for a signed-out listener — and only a song with no player
+   at all is left out of the set.
+4. The whole set, matches saved in, is written back into the playlist, so the next press is
+   instant and no song is dropped from it.
 
 The DJ offers the same playlist as a set and asks first: **Play it in order**, or **Mix it
 with my taste**, which weaves in what the listener already likes and plays.
@@ -147,8 +150,9 @@ with my taste**, which weaves in what the listener already likes and plays.
 - Matching runs four lookups at a time with progress shown in the UI.
 - Re-importing the same playlist replaces the previous copy (the playlist id is stable).
 - A failed match is **not** an error and never a substitute: the song keeps its Spotify link
-  for attribution, and the playlist leaves it out of the set instead of playing a different
-  recording or opening another app's player.
+  for attribution and is never swapped for a different recording. It plays in the official
+  player that legitimately holds it (YouTube's own upload, or the opt-in Spotify player)
+  when one exists, and is only left out of the set when none does.
 - Private playlists require the token to belong to an account that can read them.
 
 ## What Anniefy will not do

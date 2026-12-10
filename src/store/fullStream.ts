@@ -2,6 +2,8 @@ import { create } from 'zustand';
 import type { Playlist, Track } from '../types';
 import { fullAudioFor, needsFullAudio, resolveRelease, RELEASE_CHUNK } from '../lib/fullAudio';
 import { fullPlayerFor, releasePlayerFor } from '../lib/fullPlayer';
+import { spotifyTrackId } from '../lib/spotify';
+import { spotifyPlayerReady } from '../lib/spotifyPlayer';
 import { useApp } from './app';
 import { useEmbed } from './embed';
 import { usePlayer } from './player';
@@ -25,6 +27,17 @@ function streamable(track: Track): boolean {
   return Boolean(track.playable && track.audioUrl);
 }
 
+/**
+ * True for a song Anniefy cannot stream but a platform player can: YouTube for
+ * its own upload (nearly every import carries one), Deezer for its catalogue,
+ * and Spotify once the listener has switched its player on. Such a song keeps
+ * its place in the set and is handed over when it comes up, so a playlist is
+ * never cut down to the few songs that happen to have an open upload.
+ */
+function outsourced(track: Track): boolean {
+  return Boolean(fullPlayerFor(track)) || (spotifyPlayerReady() && Boolean(spotifyTrackId(track)));
+}
+
 interface FullStreamStore {
   /** Id of the song currently being matched to a full upload, if any. */
   resolving: string | null;
@@ -45,9 +58,11 @@ interface FullStreamStore {
    * Plays an imported playlist inside Anniefy, in its own order. Each song is
    * matched to a full independent upload of the same recording; the opening
    * songs are matched first so playback starts in seconds, the rest are matched
-   * while it plays, and songs with no open upload are left out rather than
-   * handed to another app's player. Resolves with what actually plays, so the
-   * caller can save the matches into the playlist.
+   * while it plays. A song with no open upload stays in the set while a
+   * platform player holds it — YouTube for its own upload, Spotify when the
+   * listener switched that player on — and only a song no player can reach is
+   * left out. Resolves with the whole set, matches saved in, so the caller can
+   * write it back without dropping a song.
    */
   playPlaylist: (playlist: Playlist) => Promise<PlaylistSet>;
 }
@@ -183,7 +198,8 @@ export const useFullStream = create<FullStreamStore>((set, get) => ({
       }));
     }
 
-    const queue = ordered.map((track) => get().upgrades[track.id] ?? track).filter(streamable);
+    const matched = ordered.map((track) => get().upgrades[track.id] ?? track);
+    const queue = matched.filter((track) => streamable(track) || outsourced(track));
     if (queue.length === 0) {
       set({ preparing: null });
       useApp.getState().notify(`No song in “${label}” has an open upload of the same recording yet.`);
@@ -192,6 +208,18 @@ export const useFullStream = create<FullStreamStore>((set, get) => ({
 
     usePlayer.getState().playQueue(queue, 0, label);
     useApp.getState().recordPlay(queue[0]);
+
+    // The opening song may be one only its platform can play. The engine hands
+    // it over and moves on in order, so say where it went instead of leaving the
+    // hand-off looking like a failure.
+    if (!streamable(queue[0])) {
+      const target = fullPlayerFor(queue[0]);
+      useApp
+        .getState()
+        .notify(
+          `No open upload of “${queue[0].title}” yet — playing it in ${target ? `${target.provider}’s official player` : 'the Spotify player'} instead. The rest follow in order.`,
+        );
+    }
 
     // Keep matching the rest while it plays. A song the queue already holds is
     // swapped in place; a later one joins the end, so the playlist's order is
@@ -218,8 +246,10 @@ export const useFullStream = create<FullStreamStore>((set, get) => ({
 
     const final = ordered.map((track) => get().upgrades[track.id] ?? track);
     return {
-      tracks: final.filter(streamable),
-      missing: final.filter((track) => !streamable(track)),
+      // Every song keeps its place, so saving this back into the playlist never
+      // shrinks it. `missing` is only what no player can reach at all.
+      tracks: final,
+      missing: final.filter((track) => !streamable(track) && !outsourced(track)),
     };
   },
 }));

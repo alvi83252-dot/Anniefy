@@ -367,8 +367,9 @@ See [docs/SPOTIFY.md](docs/SPOTIFY.md). Short version:
    (every song, up to Spotify's 10,000-item limit) are read and matched to playable independent uploads with a conservative
    title + artist matcher.
   3. Matched tracks play in full in Anniefy's own player; the rest are matched as the set
-   runs, and a song with no open upload of the same recording is left out. Spotify's embed
-   is never used — it stops at 30 seconds for a signed-out listener.
+   runs, and a song with no open upload of the same recording plays in the official player
+   that holds it (YouTube's own upload, or the opt-in Spotify player) instead of being
+   dropped. Spotify's embed is never used — it stops at 30 seconds for a signed-out listener.
 3. **Spotify player (optional):** Settings → *Spotify player* plays a song through
    Spotify's Web Playback SDK, on the listener's own Premium account: full length, no ads,
    no skip limit. A free account is refused by Spotify and the song goes to the platform
@@ -421,7 +422,8 @@ touch.
 ## Known limitations
 
 - The DJ only queues songs Anniefy can stream itself. An imported playlist is matched to
-  open uploads when its set starts, and tracks with no open upload are left out.
+  open uploads when its set starts; a track with no open upload is played by the platform
+  that holds it, and only a track no player can reach is left out.
 
 - Spotify audio cannot be streamed by third-party apps, so Anniefy never touches it and
   never embeds Spotify's player — that player stops at 30 seconds for a signed-out listener

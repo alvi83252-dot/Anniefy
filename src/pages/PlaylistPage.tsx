@@ -129,9 +129,10 @@ export function PlaylistPage() {
 
   /**
    * Plays the playlist here. Each imported song is matched to a full open
-   * upload of the same recording (the opening songs first), and anything with
-   * no open upload is left out rather than handed to Spotify's player. The
-   * matches are saved into the playlist, so the next press is instant.
+   * upload of the same recording (the opening songs first); a song with no open
+   * upload keeps its place and is played by the platform that holds it, so the
+   * set is never trimmed to the songs that already stream here. The matches are
+   * saved into the playlist, in its own order, so the next press is instant.
    */
   const playHere = async () => {
     if (matching) return;
@@ -301,7 +302,7 @@ export function PlaylistPage() {
                 ? `${playlist.tracks.length} songs imported from YouTube with their titles, artwork and real running times. The whole playlist plays in full, in order, in YouTube's official player — Anniefy never downloads or re-hosts the audio, and the ads there pay the rights holders.`
                 : playlist.id.startsWith('deezer:')
                 ? `${playlist.tracks.length} songs from Deezer's catalogue. Pressing play first looks for each song as a full independent upload; the rest play in Deezer's own player — 30 seconds signed out, the whole song once you sign in there. Anniefy never streams or re-hosts their audio itself.`
-                : `Imported from Spotify. ${playable.length} of ${playlist.tracks.length} songs already have a full open upload. Press play and Anniefy matches the rest to the same recording, in the playlist's order, and plays them here — no Spotify player, no 30-second cutoff, no ads. A song with no open upload of the same recording is left out rather than handed elsewhere.`}
+                : `Imported from Spotify. ${playable.length} of ${playlist.tracks.length} songs already have a full open upload and play here, in full. Press play and Anniefy matches the rest to the same recording, in the playlist's order: a song with an open upload plays here, and one without keeps its place and plays in the official player that holds it — YouTube for its own upload, or Spotify once you switch on the Spotify player. Nothing is dropped from the playlist.`}
             </p>
           ) : null}
           {preparing && preparing.name === playlist.name ? (
