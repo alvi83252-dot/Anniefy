@@ -40,9 +40,24 @@ export function EmbedDock() {
                 target="_blank"
                 rel="noreferrer"
                 aria-label={`Open in ${release.provider}`}
-                className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-fog transition hover:text-chalk"
+                title={
+                  release.provider === 'YouTube'
+                    ? 'Play this list in the YouTube app — it keeps playing with the screen locked'
+                    : `Open in ${release.provider}`
+                }
+                className={
+                  release.provider === 'YouTube'
+                    ? 'shrink-0 rounded-full border border-mint/40 px-3 py-1.5 text-[11px] font-medium text-mint transition hover:border-mint hover:text-chalk'
+                    : 'grid h-8 w-8 shrink-0 place-items-center rounded-full text-fog transition hover:text-chalk'
+                }
               >
-                <ExternalLink className="h-3.5 w-3.5" />
+                {release.provider === 'YouTube' ? (
+                  <span className="flex items-center gap-1.5">
+                    <ExternalLink className="h-3.5 w-3.5" /> YouTube app
+                  </span>
+                ) : (
+                  <ExternalLink className="h-3.5 w-3.5" />
+                )}
               </a>
             ) : null}
             <button
@@ -88,9 +103,24 @@ export function EmbedDock() {
               target="_blank"
               rel="noreferrer"
               aria-label={`Open in ${provider}`}
-              className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-fog transition hover:text-chalk"
+              title={
+                provider === 'YouTube'
+                  ? 'Play this song in the YouTube app — it keeps playing with the screen locked'
+                  : `Open in ${provider}`
+              }
+              className={
+                provider === 'YouTube'
+                  ? 'shrink-0 rounded-full border border-mint/40 px-3 py-1.5 text-[11px] font-medium text-mint transition hover:border-mint hover:text-chalk'
+                  : 'grid h-8 w-8 shrink-0 place-items-center rounded-full text-fog transition hover:text-chalk'
+              }
             >
-              <ExternalLink className="h-3.5 w-3.5" />
+              {provider === 'YouTube' ? (
+                <span className="flex items-center gap-1.5">
+                  <ExternalLink className="h-3.5 w-3.5" /> YouTube app
+                </span>
+              ) : (
+                <ExternalLink className="h-3.5 w-3.5" />
+              )}
             </a>
           ) : null}
           <button
@@ -110,6 +140,8 @@ export function EmbedDock() {
         {track.source === 'youtube' || track.source === 'ytmusic' ? (
           <p className="border-t border-line/60 px-3 py-2 text-[11px] leading-relaxed text-fog">
             The whole song, played by YouTube. Ads on it pay the rights holder — Anniefy never touches the audio.
+            Locking the phone stops this player; <b>YouTube app</b> opens the same video in YouTube’s own
+            player, which keeps going with the screen off.
           </p>
         ) : null}
         <iframe
@@ -158,6 +190,17 @@ export function PlaylistEmbed({ playlist }: { playlist: Playlist }) {
                 : `Full songs, streamed by ${target.provider} inside Anniefy — no new tab.`}{' '}
             Only one player sounds at a time, so starting this one pauses Anniefy’s own player.
           </p>
+          {target.provider === 'YouTube' && target.openUrl ? (
+            <a
+              href={target.openUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="mt-1.5 inline-flex items-start gap-1.5 text-[11px] font-medium leading-relaxed text-mint transition hover:text-chalk"
+            >
+              <ExternalLink className="mt-0.5 h-3 w-3 shrink-0" />
+              Lock the phone? Play the whole list in the YouTube app — it keeps going with the screen off.
+            </a>
+          ) : null}
         </div>
         {open ? (
           <button

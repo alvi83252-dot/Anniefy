@@ -2,10 +2,10 @@
 
 | File | Purpose |
 | --- | --- |
-| `anniefy-1.0.1.apk` | Signed release APK — install directly on an Android phone |
-| `anniefy-1.0.1.aab` | Android App Bundle — upload to Google Play |
+| `anniefy-1.0.2.apk` | Signed release APK — install directly on an Android phone |
+| `anniefy-1.0.2.aab` | Android App Bundle — upload to Google Play |
 
-- Package: `com.anniefy.music` · versionCode `2` · versionName `1.0.1`
+- Package: `com.anniefy.music` · versionCode `3` · versionName `1.0.2`
 - minSdk 24 (Android 7.0) · targetSdk 36
 - Signed with the local upload key in `android/keystore/anniefy-release.jks`
   (not committed — back it up with the password in
@@ -14,7 +14,7 @@
 ## Install the APK
 
 ```bash
-adb install -r anniefy-1.0.1.apk
+adb install -r anniefy-1.0.2.apk
 ```
 
 Or copy it to the phone, open it, and allow installing from that source. Android
@@ -24,15 +24,22 @@ appear in the notification shade.
 ## Verify
 
 ```bash
-sha256sum anniefy-1.0.1.apk anniefy-1.0.1.aab
+sha256sum anniefy-1.0.2.apk anniefy-1.0.2.aab
 ```
 
 ```
-e110d08ce46ab3f786fa079b4835b3a4c189d0d69fb36020837b6ed2791a4e00  anniefy-1.0.1.apk
-3e8270716b3297afbeef2fdbb5f6ecbad113d50353ff9622a86bf09c5ddb9ab9  anniefy-1.0.1.aab
+5f00c8bcc93687720ed9a5fd18c0d4f8859aa78dd9b47830ca2447f6a2a27d75  anniefy-1.0.2.apk
+ac5f6e1202cba3d055adc6b8b85175d1e3d9fcf690f9afd2554375192e2cc5f0  anniefy-1.0.2.aab
 ```
 
-What is new in 1.0.1 (versionCode 2) over 1.0.0:
+What is new in 1.0.2 (versionCode 3):
+
+- Songs that play in YouTube's frame now offer **YouTube app** in the player
+  panel, and the playlist page carries a "Lock the phone?" link — the same
+  video or list opens in YouTube's own player, which keeps going with the
+  screen off (Premium account), instead of stopping when the phone sleeps.
+
+What was new in 1.0.1 (versionCode 2) over 1.0.0:
 
 - An imported playlist keeps every song it imported, even when none of them has
   an open upload of the same recording yet, so a 49-track Spotify import no

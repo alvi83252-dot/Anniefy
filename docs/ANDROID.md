@@ -63,11 +63,11 @@ clean needed).
 
 ### Built artifacts
 
-`release/anniefy-1.0.1.apk` (9.9 MB) and `release/anniefy-1.0.1.aab` (9.6 MB)
+`release/anniefy-1.0.2.apk` (9.9 MB) and `release/anniefy-1.0.2.aab` (9.6 MB)
 were built here from this source and signed with the local upload key:
 
 ```
-package: com.anniefy.music  versionCode: 2  versionName: 1.0.1
+package: com.anniefy.music  versionCode: 3  versionName: 1.0.2
 minSdk 24  targetSdk 36
 apksigner: Signer #1 CN=Anniefy, O=Anniefy, C=US
 ```
@@ -217,9 +217,11 @@ Capacitor-shaped so it can be added later without touching the website:
   also set Anniefy's battery usage to **Unrestricted** (Settings → Apps →
   Anniefy → Battery); those power savers freeze media services on lock.
 - **A song from the Tate McRae or car-mix lists stops on lock** — expected
-  while it plays in YouTube's iframe, which has no background playback. Only
-  songs Anniefy streams itself (or downloaded ones) keep going with the screen
-  off. With the Spotify player on, the hand-off gives Spotify the whole run of
+  while it plays in YouTube's iframe, which has no background playback. Tap
+  **YouTube app** in the player panel (or the "Lock the phone?" link on the
+  playlist page): the same video opens in YouTube's own player, which keeps
+  going with the screen off on a Premium account. Only songs Anniefy streams
+  itself (or downloaded ones) keep going unlocked out of the box. With the Spotify player on, the hand-off gives Spotify the whole run of
   Spotify-only songs in one call, so Spotify advances through them itself while
   the WebView is throttled — but the run still needs a connection and the app to
   stay alive.
