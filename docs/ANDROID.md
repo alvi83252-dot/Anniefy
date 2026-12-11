@@ -213,8 +213,12 @@ Capacitor-shaped so it can be added later without touching the website:
   reinstalls the old behaviour). On Xiaomi/Redmi, OnePlus, Samsung and Huawei,
   also set Anniefy's battery usage to **Unrestricted** (Settings → Apps →
   Anniefy → Battery); those power savers freeze media services on lock.
-- **A song from the Tate McRae or car-mix lists stops on lock** — expected:
-  those play in YouTube's iframe, which has no background playback. Only songs
-  Anniefy streams itself (or downloaded ones) keep going with the screen off.
+- **A song from the Tate McRae or car-mix lists stops on lock** — expected
+  while it plays in YouTube's iframe, which has no background playback. Only
+  songs Anniefy streams itself (or downloaded ones) keep going with the screen
+  off. With the Spotify player on, the hand-off gives Spotify the whole run of
+  Spotify-only songs in one call, so Spotify advances through them itself while
+  the WebView is throttled — but the run still needs a connection and the app to
+  stay alive.
 - **White screen after update** — run `npm run android:sync` so the WebView
   bundle matches the native code, then reinstall.

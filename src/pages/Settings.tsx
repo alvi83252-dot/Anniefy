@@ -490,7 +490,7 @@ export function SettingsPage() {
 
       <Section
         title="Spotify player"
-        description="Play a song on your own Spotify account instead of handing it to YouTube — full length, no ads, no skip limit."
+        description="Play a song on your own Spotify account instead of handing it to YouTube — full length, no ads, no skip limit. Spotify is given the run of songs that follow, so its own player keeps going between tracks with the app in the background."
       >
         <div className="flex flex-wrap items-center gap-3">
           <Badge tone={spotifyPlayer.status === 'ready' ? 'mint' : 'muted'}>

@@ -108,6 +108,9 @@ nothing.
   asking again. Both stay in `sessionStorage` for the tab, like the import token.
 - A song only qualifies when it names its Spotify recording — an imported (or matched) song
   keeps its `open.spotify.com/track/…` link, which is the id that is played.
+- A hand-off sends the run that follows rather than a single track, capped at
+  `SPOTIFY_RUN_LIMIT` (20) songs. The run ends at the first song Anniefy can stream itself,
+  or at the first one with no Spotify recording, so the set's order never changes.
 
 In the Android build the PKCE redirect is `https://localhost/callback`, which Spotify will not
 accept as a registered redirect URI, so connect there with a pasted token that carries the
@@ -115,10 +118,16 @@ accept as a registered redirect URI, so connect there with a pasted token that c
 the one-tap flow.
 
 Phone-locked playback: songs Anniefy streams or has downloaded are served by its native
-Media3 service, which keeps running with the screen off (see `docs/ANDROID.md`). The Spotify
-player streams inside the app's WebView, so whether it survives a lock depends on the device
-and Spotify's SDK — if a set must keep playing with the phone closed, download it or use the
-songs Anniefy streams itself.
+Media3 service, which keeps running with the screen off (see `docs/ANDROID.md`).
+
+The Spotify player streams inside the app's WebView, so it can never be offline — nothing is
+downloaded — and whether a *single* stream survives a lock is up to the device. What it does
+do is keep the set moving: a hand-off queues the song **and the Spotify-only songs after it**
+in one call (`spotifyRunUris` in `src/lib/spotifyPlayer.ts`), so Spotify's own player advances
+through them with no JavaScript in between. That is what stops a set dying after one song
+when Android throttles the backgrounded WebView. A run still needs a connection and a Premium
+account, and swiping the app away ends it; for a set that must play with no signal at all,
+download the songs Anniefy streams itself.
 
 ## Playing an import
 

@@ -244,13 +244,53 @@ export function disconnectSpotifyPlayer(): void {
   });
 }
 
+/** How many songs one hand-off may queue in Spotify at once. */
+export const SPOTIFY_RUN_LIMIT = 20;
+
+/**
+ * The songs one hand-off gives Spotify: this one, then the songs after it in the
+ * set that only Spotify can play, in order.
+ *
+ * Sending a run instead of a single track is what keeps a set going with the
+ * screen off. Spotify's own player advances through the URIs it was given, so no
+ * JavaScript has to run between songs — which matters on Android, where a
+ * backgrounded WebView is throttled and cannot be relied on to start the next
+ * song. The run stops at the first song Anniefy can play itself, because the
+ * engine keeps its own queue for those, and at the first song Spotify has no
+ * recording for, so the set's order is never broken.
+ */
+export function spotifyRunUris(track: Track, upcoming: readonly Track[] = []): string[] {
+  const uris: string[] = [];
+  const seen = new Set<string>();
+
+  const add = (candidate: Track): boolean => {
+    const id = spotifyTrackId(candidate);
+    if (!id) return false;
+    if (seen.has(id)) return true;
+    seen.add(id);
+    uris.push(`spotify:track:${id}`);
+    return true;
+  };
+
+  if (!add(track)) return uris;
+  for (const next of upcoming) {
+    if (uris.length >= SPOTIFY_RUN_LIMIT) break;
+    // Anniefy streams this one itself: the engine owns it, so end the run here.
+    if (next.playable && next.audioUrl) break;
+    if (!add(next)) break;
+  }
+  return uris;
+}
+
 /**
  * Plays a song through Spotify. Returns false when Spotify will not take it, so
  * the caller can fall back to the platform player that does hold the licence.
+ * `upcoming` is the rest of the set, so a run of Spotify-only songs is handed
+ * over in one call.
  */
-export async function playOnSpotify(track: Track): Promise<boolean> {
-  const id = spotifyTrackId(track);
-  if (!id || !state.deviceId) return false;
+export async function playOnSpotify(track: Track, upcoming: readonly Track[] = []): Promise<boolean> {
+  const uris = spotifyRunUris(track, upcoming);
+  if (uris.length === 0 || !state.deviceId) return false;
 
   const token = await spotifyAccessToken();
   if (!token) {
@@ -264,7 +304,7 @@ export async function playOnSpotify(track: Track): Promise<boolean> {
       {
         method: 'PUT',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ uris: [`spotify:track:${id}`] }),
+        body: JSON.stringify({ uris }),
       },
     );
     if (res.ok) {

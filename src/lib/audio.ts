@@ -32,8 +32,12 @@ const STORE_KEY = 'anniefy.player.v1';
 /** Rescues a failed stream (e.g. by handing it to the platform's own player). */
 export type UnplayableHandler = (track: Track) => boolean;
 
-/** Opens a song Anniefy may not stream in the platform that owns it. */
-export type PlatformHandler = (track: Track) => boolean;
+/**
+ * Opens a song Anniefy may not stream in the platform that owns it. `upcoming`
+ * is the rest of the set, in order, so a platform that can play several songs in
+ * a row takes them all at once.
+ */
+export type PlatformHandler = (track: Track, upcoming: Track[]) => boolean;
 
 function shuffleArray<T>(items: readonly T[]): T[] {
   const copy = [...items];
@@ -217,8 +221,11 @@ class AudioEngine {
   }
 
   private handOff(track: Track): void {
+    // The rest of the set goes along: a platform player that can continue by
+    // itself then does, without this tab having to run between songs.
+    const upcoming = this.state.queue.slice(Math.max(0, this.state.index + 1));
     for (const handler of this.platformHandlers) {
-      if (handler(track)) return;
+      if (handler(track, upcoming)) return;
     }
     this.emit({ error: `“${track.title}” only plays on its own platform — open it from the track menu.` });
   }

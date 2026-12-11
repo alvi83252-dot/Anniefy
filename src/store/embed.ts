@@ -88,14 +88,16 @@ export const useEmbed = create<EmbedStore>((set) => ({
  * the listener has switched on the Spotify player and it is connected, a song
  * that names its Spotify recording goes there first — full length on the
  * listener's own account — and only falls back to the embedded platform player
- * when Spotify refuses.
+ * when Spotify refuses. The Spotify-only songs that follow go with it as one
+ * run, so Spotify advances through them itself and the set keeps playing while
+ * the app is in the background.
  */
-player.onNeedsPlatform((track) => {
+player.onNeedsPlatform((track, upcoming) => {
   if (spotifyPlayerReady() && spotifyTrackId(track)) {
     // Nothing is left playing here first: the engine stops before the hand-off.
     useEmbed.getState().close();
     useEmbed.getState().closeRelease();
-    void playOnSpotify(track).then((played) => {
+    void playOnSpotify(track, upcoming).then((played) => {
       if (!played) useEmbed.getState().open(track);
     });
     return true;
