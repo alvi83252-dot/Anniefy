@@ -5,7 +5,7 @@
 | `anniefy-1.0.5.apk` | Signed release APK — install directly on an Android phone |
 | `anniefy-1.0.5.aab` | Android App Bundle — upload to Google Play |
 
-- Package: `com.anniefy.music` · versionCode `41` · versionName `1.0.5`
+- Package: `com.anniefy.music` · versionCode `48` · versionName `1.0.5`
 - minSdk 24 (Android 7.0) · targetSdk 36
 - Signed with the local upload key in `android/keystore/anniefy-release.jks`
   (not committed — back it up with the password in
@@ -51,11 +51,11 @@ sha256sum anniefy-1.0.5.apk anniefy-1.0.5.aab
 ```
 
 ```
-32f2273acb53ddea3d086b2c144748ef3585d62de6f86efae34638353eafc578  anniefy-1.0.5.apk
-ab794f53d980a3932800df6e653a58bb28fd1ab082af6b1a56fbb8071d0cd317  anniefy-1.0.5.aab
+7b0591e8af6f4241917f4a19bb386e209780b95518ce57efa569869df6b1e56e  anniefy-1.0.5.apk
+8f45ce5f0db43b73092e6b6cc3e184d69fbece8a1b75fec3e55c75603ee0b523  anniefy-1.0.5.aab
 ```
 
-What is new in 1.0.5 (versionCode 41):
+What is new in 1.0.5 (versionCode 48):
 
 - The app is published by CI on every push: website, signed APK and a
   `version.json` manifest, so nothing has to be built by hand.

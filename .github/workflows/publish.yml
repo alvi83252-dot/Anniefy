@@ -104,6 +104,8 @@ jobs:
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./dist
+          # A website-only run must not take down the published APK or its manifest.
+          keep_files: true
 
       - name: Publish the APK as a release
         if: env.ANDROID_KEYSTORE_BASE64 != ''

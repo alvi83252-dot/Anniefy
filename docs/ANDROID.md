@@ -67,7 +67,7 @@ clean needed).
 were built here from this source and signed with the local upload key:
 
 ```
-package: com.anniefy.music  versionCode: 41  versionName: 1.0.5
+package: com.anniefy.music  versionCode: 48  versionName: 1.0.5
 minSdk 24  targetSdk 36
 apksigner: Signer #1 CN=Anniefy, O=Anniefy, C=US
 ```

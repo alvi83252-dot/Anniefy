@@ -30,13 +30,14 @@ if (!Number.isFinite(versionCode) || versionCode <= 0) {
 
 fs.mkdirSync('dist', { recursive: true });
 
-let apkName = null;
-if (apkPath && fs.existsSync(apkPath)) {
-  apkName = `anniefy-${versionName}-${versionCode}.apk`;
-  fs.copyFileSync(apkPath, path.join('dist', apkName));
-} else if (apkPath) {
-  console.warn(`version-manifest: ${apkPath} not found, publishing the website without an APK`);
+// A stable file name keeps the link in an installed app working across builds;
+// the manifest, not the file name, says which build it is.
+const apkName = 'Anniefy.apk';
+if (!apkPath || !fs.existsSync(apkPath)) {
+  console.warn(`version-manifest: no APK at ${apkPath ?? '(none)'} — leaving the published build alone`);
+  process.exit(0);
 }
+fs.copyFileSync(apkPath, path.join('dist', apkName));
 
 const manifest = {
   versionCode,
