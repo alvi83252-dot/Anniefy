@@ -2,10 +2,10 @@
 
 | File | Purpose |
 | --- | --- |
-| `anniefy-1.0.2.apk` | Signed release APK — install directly on an Android phone |
-| `anniefy-1.0.2.aab` | Android App Bundle — upload to Google Play |
+| `anniefy-1.0.3.apk` | Signed release APK — install directly on an Android phone |
+| `anniefy-1.0.3.aab` | Android App Bundle — upload to Google Play |
 
-- Package: `com.anniefy.music` · versionCode `3` · versionName `1.0.2`
+- Package: `com.anniefy.music` · versionCode `4` · versionName `1.0.3`
 - minSdk 24 (Android 7.0) · targetSdk 36
 - Signed with the local upload key in `android/keystore/anniefy-release.jks`
   (not committed — back it up with the password in
@@ -14,7 +14,7 @@
 ## Install the APK
 
 ```bash
-adb install -r anniefy-1.0.2.apk
+adb install -r anniefy-1.0.3.apk
 ```
 
 Or copy it to the phone, open it, and allow installing from that source. Android
@@ -24,15 +24,25 @@ appear in the notification shade.
 ## Verify
 
 ```bash
-sha256sum anniefy-1.0.2.apk anniefy-1.0.2.aab
+sha256sum anniefy-1.0.3.apk anniefy-1.0.3.aab
 ```
 
 ```
-5f00c8bcc93687720ed9a5fd18c0d4f8859aa78dd9b47830ca2447f6a2a27d75  anniefy-1.0.2.apk
-ac5f6e1202cba3d055adc6b8b85175d1e3d9fcf690f9afd2554375192e2cc5f0  anniefy-1.0.2.aab
+63c31c4a85e13fac8575b5c562975fb4ba170ff58729c38e1bad526e8725c34f  anniefy-1.0.3.apk
+444e34a8fd6f862aef95460c43f5d5cb897484c302619dba6abec12ae400f291  anniefy-1.0.3.aab
 ```
 
-What is new in 1.0.2 (versionCode 3):
+What is new in 1.0.3 (versionCode 4) — background and lock-screen playback fixes:
+
+- The native service was given the resume position in milliseconds and treated
+  it as seconds, so a restored queue seeked a thousand times too far and seemed
+  to end instantly the moment playback resumed with the screen off. It now seeks
+  to where you left off.
+- Its queue index no longer drifts when a playlist mixes songs Media3 can play
+  with songs only a platform player can: the notification, the lock screen and
+  the app now agree on which song is playing.
+
+What was new in 1.0.2 (versionCode 3):
 
 - Songs that play in YouTube's frame now offer **YouTube app** in the player
   panel, and the playlist page carries a "Lock the phone?" link — the same

@@ -620,6 +620,13 @@ class AudioEngine {
     void nativePlayback.sync();
   }
 
+  /**
+   * Native queue index to app queue index. The service only receives songs it
+   * can actually play, so a queue with platform songs in it shifts every index
+   * after them.
+   */
+  private nativeMap: number[] = [];
+
   private pushNativeQueue(autoplay: boolean, positionMs: number): void {
     const current = this.state.current;
     // Media3 can only play files. When the current song belongs to a platform
@@ -631,11 +638,19 @@ class AudioEngine {
     // A downloaded song is handed to the service as its local file, so the
     // notification and lock screen keep working with no connection at all.
     const tracks = this.state.queue
-      .map((track) => ({ track, source: track.playable ? this.sourceFor(track) : null }))
-      .filter((entry): entry is { track: Track; source: string } => Boolean(entry.source));
+      .map((track, index) => ({
+        track,
+        index,
+        source: track.playable ? this.sourceFor(track) : null,
+      }))
+      .filter(
+        (entry): entry is { track: Track; index: number; source: string } => Boolean(entry.source),
+      );
+    const startIndex = Math.max(0, tracks.findIndex((entry) => entry.track.id === current?.id));
+    this.nativeMap = tracks.map((entry) => entry.index);
     void nativePlayback.setQueue({
       tracks: tracks.map((entry) => toNativeTrack({ ...entry.track, audioUrl: entry.source })),
-      index: Math.max(0, tracks.findIndex((entry) => entry.track.id === current?.id)),
+      index: startIndex,
       positionMs: Math.max(0, positionMs),
       autoplay,
       volume: this.state.volume,
@@ -652,9 +667,15 @@ class AudioEngine {
       durationMs: state.durationMs || this.state.current?.durationMs || 0,
       error: state.error ?? null,
     };
-    if (state.index >= 0 && state.index < this.state.queue.length && state.index !== this.state.index) {
-      patch.index = state.index;
-      patch.current = this.state.queue[state.index] ?? this.state.current;
+    const queueIndex = state.index >= 0 ? this.nativeMap[state.index] : -1;
+    if (
+      queueIndex !== undefined &&
+      queueIndex >= 0 &&
+      queueIndex < this.state.queue.length &&
+      queueIndex !== this.state.index
+    ) {
+      patch.index = queueIndex;
+      patch.current = this.state.queue[queueIndex] ?? this.state.current;
     }
     this.emit(patch);
   }

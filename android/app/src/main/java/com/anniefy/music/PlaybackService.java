@@ -257,7 +257,10 @@ public class PlaybackService extends MediaSessionService {
 
     lastError = null;
     int start = Math.max(0, Math.min(index, items.size() - 1));
-    player.setMediaItems(items, start, Math.max(0, positionMs * 1000));
+    // `positionMs` already arrives in milliseconds from the WebView; multiplying
+    // it here seeked past the end of the song and made a resumed queue look
+    // broken on the lock screen.
+    player.setMediaItems(items, start, Math.max(0, positionMs));
     player.setRepeatMode(repeatMode(repeat));
     player.setShuffleModeEnabled(shuffle);
     player.setVolume(volume);
