@@ -2,10 +2,10 @@
 
 | File | Purpose |
 | --- | --- |
-| `anniefy-1.0.6.apk` | Signed release APK — install directly on an Android phone |
-| `anniefy-1.0.6.aab` | Android App Bundle — upload to Google Play |
+| `anniefy-1.0.7.apk` | Signed release APK — install directly on an Android phone |
+| `anniefy-1.0.7.aab` | Android App Bundle — upload to Google Play |
 
-- Package: `com.anniefy.music` · versionCode `49` · versionName `1.0.6`
+- Package: `com.anniefy.music` · versionCode `50` · versionName `1.0.7`
 - minSdk 24 (Android 7.0) · targetSdk 36
 - Signed with the local upload key in `android/keystore/anniefy-release.jks`
   (not committed — back it up with the password in
@@ -23,7 +23,7 @@ installing from that source. Android 13+ asks for notification permission on
 first launch so playback controls appear in the notification shade.
 
 ```bash
-adb install -r anniefy-1.0.6.apk
+adb install -r anniefy-1.0.7.apk
 ```
 
 ## Automatic builds
@@ -53,13 +53,24 @@ replaced by a local-first one by accident.
 ## Verify
 
 ```bash
-sha256sum anniefy-1.0.6.apk anniefy-1.0.6.aab
+sha256sum anniefy-1.0.7.apk anniefy-1.0.7.aab
 ```
 
 ```
-34e23b25321c7ecce0c80e6ed85091291fec3b81aad37e9e262cddd101d61e5e  anniefy-1.0.6.apk
-2831317631e0ebe3eead2d115d66beed8c6fa1a6eb0bc0712c5784516765faf0  anniefy-1.0.6.aab
+0bdb8d7d3d42bc8fc2dea0fe15a80f45847220fb70f40959879b6eb9e505465d  anniefy-1.0.7.apk
+18a9bb40922b2a2b5633956d5b7672baa17ca90593de99c952f39c23846b9405  anniefy-1.0.7.aab
 ```
+
+What was new in 1.0.7 (versionCode 50) — YouTube's official player, with controls:
+
+- YouTube songs play through the **IFrame Player API** instead of a plain frame, so
+  play/pause, previous, next, mute and volume all work on the player itself, and a
+  playlist keeps its own order.
+- The player lives in the app shell's dock: navigating between pages no longer
+  recreates it, so a video keeps playing while you browse.
+- Unmuted autoplay refused by the browser now shows **Tap to play** rather than
+  silently doing nothing; a video whose rights holder disabled embedding says so and
+  offers YouTube itself. Audio is never extracted, recorded or re-hosted.
 
 What was new in 1.0.6 (versionCode 49) — the DJ no longer strands the song on a locked screen:
 

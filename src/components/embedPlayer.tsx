@@ -3,6 +3,7 @@ import { useEmbed } from '../store/embed';
 import { releasePlayerFor } from '../lib/fullPlayer';
 import type { Playlist } from '../types';
 import { Cover } from './ui';
+import { YouTubeDockPlayer } from './youtubePlayer';
 
 /**
  * A recording Anniefy is not licensed to stream plays inside the platform that
@@ -69,16 +70,25 @@ export function EmbedDock() {
               <X className="h-4 w-4" />
             </button>
           </div>
-          <iframe
-            key={release.url}
-            title={`${release.provider} — ${release.name}`}
-            src={release.url}
-            height={release.height}
-            width="100%"
-            loading="lazy"
-            allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-            className="block w-full border-0"
-          />
+          {release.provider === 'YouTube' ? (
+            <YouTubeDockPlayer
+              url={release.url}
+              height={release.height}
+              mode="playlist"
+              openUrl={release.openUrl}
+            />
+          ) : (
+            <iframe
+              key={release.url}
+              title={`${release.provider} — ${release.name}`}
+              src={release.url}
+              height={release.height}
+              width="100%"
+              loading="lazy"
+              allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+              className="block w-full border-0"
+            />
+          )}
         </div>
       </div>
     );
@@ -144,16 +154,20 @@ export function EmbedDock() {
             player, which keeps going with the screen off.
           </p>
         ) : null}
-        <iframe
-          key={url}
-          title={`${provider} player — ${track.title}`}
-          src={url}
-          height={height}
-          width="100%"
-          loading="lazy"
-          allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-          className="block w-full border-0"
-        />
+        {provider === 'YouTube' ? (
+          <YouTubeDockPlayer url={url} height={height} mode="track" openUrl={openUrl} />
+        ) : (
+          <iframe
+            key={url}
+            title={`${provider} player — ${track.title}`}
+            src={url}
+            height={height}
+            width="100%"
+            loading="lazy"
+            allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+            className="block w-full border-0"
+          />
+        )}
       </div>
     </div>
   );

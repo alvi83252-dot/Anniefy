@@ -192,6 +192,15 @@ handed to ExoPlayer, which keeps the MediaSession (notification + lock screen), 
 focus and noisy-headphone handling. The player holds a wake lock, so a song keeps playing
 after the phone is locked. The WebView only mirrors the state it reports.
 
+A song YouTube owns plays in YouTube's own **IFrame Player API** frame
+(`src/lib/youtubeIframe.ts`, `src/components/youtubePlayer.tsx`). The dock is mounted
+in the app shell, so navigating between pages never recreates the player; play/pause,
+previous, next, mute and volume drive YouTube's documented player methods. When the
+browser refuses autoplay the dock offers an explicit **Tap to play** instead of
+starting muted, and a video whose rights holder disabled embedding says so and links
+to YouTube. The audio itself stays inside YouTube's frame — nothing is extracted,
+recorded or re-hosted.
+
 A downloaded song plays from its saved copy — a `blob:` URL in the browser, a `file://`
 URL on Android — so the engine, the Media Session and the lock screen behave the same
 with the network off. `src/lib/offline.ts` owns the library; `src/store/offline.ts` is
