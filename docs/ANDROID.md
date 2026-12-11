@@ -63,14 +63,17 @@ clean needed).
 
 ### Built artifacts
 
-`release/anniefy-1.0.0.apk` (9.8 MB) and `release/anniefy-1.0.0.aab` (9.5 MB)
+`release/anniefy-1.0.1.apk` (9.9 MB) and `release/anniefy-1.0.1.aab` (9.6 MB)
 were built here from this source and signed with the local upload key:
 
 ```
-package: com.anniefy.music  versionCode: 1  versionName: 1.0.0
+package: com.anniefy.music  versionCode: 2  versionName: 1.0.1
 minSdk 24  targetSdk 36
 apksigner: Signer #1 CN=Anniefy, O=Anniefy, C=US
 ```
+
+The bundle is built from `.env.local`, so it carries `VITE_SPOTIFY_CLIENT_ID`
+and the Spotify player works without the listener pasting a client id.
 
 They compile and package cleanly, but they were **not** launched on a device or
 emulator in this environment — run the checklist below before distributing.
