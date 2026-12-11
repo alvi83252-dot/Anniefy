@@ -50,7 +50,6 @@ jobs:
           java-version: 21
           cache: gradle
 
-      - uses: android-actions/setup-android@v3
 
       - name: Install dependencies
         run: npm ci
@@ -61,8 +60,16 @@ jobs:
       - name: Unit tests
         run: npm test
 
+      # ubuntu-latest ships the Android SDK; only the platform and build tools
+      # this project compiles against have to be installed.
       - name: Android SDK packages
-        run: sdkmanager --install "platforms;android-36" "build-tools;36.0.0"
+        run: |
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" --install "platforms;android-36" "build-tools;36.0.0"
 
       - name: Restore signing key
         if: env.ANDROID_KEYSTORE_BASE64 != ''
