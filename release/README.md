@@ -41,8 +41,14 @@ Repository secrets (Settings → Secrets and variables → Actions):
 `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`,
 `ANDROID_KEY_PASSWORD`. Generate the first one with
 `base64 -w0 android/keystore/anniefy-release.jks`. Without those secrets the
-website still deploys; only the APK steps are skipped. `VITE_SPOTIFY_CLIENT_ID`
-is optional because the bundled client id is used as the default.
+website still deploys; only the APK steps are skipped.
+
+Copy the public configuration from `.env.local` into repository secrets as
+`VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_YOUTUBE_API_KEY`,
+`VITE_ADMIN_EMAILS` and `VITE_JAM_RELAY_URL` (all optional except the first).
+Until `VITE_SUPABASE_URL` exists the pipeline publishes only the app build and
+leaves the live site on its current build, so the working cloud setup cannot be
+replaced by a local-first one by accident.
 
 ## Verify
 

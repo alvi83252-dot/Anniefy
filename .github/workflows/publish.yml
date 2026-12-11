@@ -28,6 +28,15 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     env:
+      # Public, browser-visible configuration. Add these as repository secrets so a
+      # CI build matches the site people already use: without them the site would
+      # ship local-first (no accounts) and without YouTube search, so the site
+      # deploy is skipped until VITE_SUPABASE_URL is set.
+      VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+      VITE_YOUTUBE_API_KEY: ${{ secrets.VITE_YOUTUBE_API_KEY }}
+      VITE_ADMIN_EMAILS: ${{ secrets.VITE_ADMIN_EMAILS }}
+      VITE_JAM_RELAY_URL: ${{ secrets.VITE_JAM_RELAY_URL }}
       VITE_SPOTIFY_CLIENT_ID: ${{ secrets.VITE_SPOTIFY_CLIENT_ID || 'a69d53c31d824c73aa366c042b28176b' }}
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -106,11 +115,24 @@ jobs:
       - name: Write version.json and place the APK beside it
         run: node scripts/version-manifest.mjs --apk android/app/build/outputs/apk/release/app-release.apk
 
+      - name: Assemble what to publish
+        run: |
+          mkdir -p publish
+          if [ -n "$VITE_SUPABASE_URL" ]; then
+            cp -r dist/. publish/
+          else
+            echo "::warning::VITE_SUPABASE_URL is not set, so the live site keeps its current build. Add the public config secrets listed in README.md to publish the site from CI too."
+          fi
+          [ -f dist/version.json ] && cp dist/version.json publish/
+          [ -f dist/Anniefy.apk ] && cp dist/Anniefy.apk publish/
+          if [ -n "$(ls -A publish)" ]; then echo "HAS_PUBLISH=1" >> "$GITHUB_ENV"; fi
+
       - name: Deploy website, APK and version.json
+        if: env.HAS_PUBLISH == '1'
         uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./dist
+          publish_dir: ./publish
           # A website-only run must not take down the published APK or its manifest.
           keep_files: true
 

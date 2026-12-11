@@ -321,7 +321,18 @@ Nothing has to be deployed by hand.
 | `ANDROID_KEYSTORE_PASSWORD` | store password |
 | `ANDROID_KEY_ALIAS` | key alias (`anniefy`) |
 | `ANDROID_KEY_PASSWORD` | key password |
+| `VITE_SUPABASE_URL` | the same value as `.env.local` — without it the pipeline leaves the live site alone |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Supabase publishable key (public, RLS-protected) |
+| `VITE_YOUTUBE_API_KEY` | optional — YouTube search and playlist import |
+| `VITE_ADMIN_EMAILS` | optional — admin addresses |
+| `VITE_JAM_RELAY_URL` | optional — a fixed jam-session broker |
 | `VITE_SPOTIFY_CLIENT_ID` | optional — the bundled public client id is the default |
+
+Everything in the table except the signing material is public: it is bundled into
+the site and the APK. Copy the values from `.env.local`. Until
+`VITE_SUPABASE_URL` is set the pipeline deliberately skips the site deploy, so CI
+cannot quietly replace the working site with a local-first build — the APK and
+its `version.json` still publish.
 
 ### Vercel / Cloudflare Pages / Netlify
 
