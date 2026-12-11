@@ -444,6 +444,19 @@ class AudioEngine {
     this.persist();
   }
 
+  /**
+   * Holds the record while the DJ speaks. On Android the service owns the
+   * deadline, so the song returns by itself even when a locked screen has
+   * throttled this WebView and the line's `onEnd` never reaches JavaScript.
+   */
+  pauseForVoice(releaseMs: number, resumeVolume: number): void {
+    if (nativePlayback.available) {
+      void nativePlayback.pauseForVoice(releaseMs, resumeVolume);
+      return;
+    }
+    this.audio.pause();
+  }
+
   toggle(): void {
     if (this.state.playing) this.pause();
     else this.play();

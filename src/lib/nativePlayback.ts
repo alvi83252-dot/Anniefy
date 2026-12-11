@@ -44,6 +44,7 @@ interface NativePlaybackPlugin {
   setQueue(options: NativeQueue): Promise<void>;
   play(): Promise<void>;
   pause(): Promise<void>;
+  pauseForVoice(options: { releaseMs: number; volume: number }): Promise<void>;
   next(): Promise<void>;
   previous(): Promise<void>;
   seek(options: { positionMs: number }): Promise<void>;
@@ -112,6 +113,16 @@ export const nativePlayback = {
 
   pause(): Promise<void> {
     return available ? Plugin.pause().catch(() => undefined) : Promise.resolve();
+  },
+
+  /**
+   * Steps aside for a DJ line and comes back by itself after `releaseMs`, with
+   * the listener's volume restored. The deadline is a native timer, so it still
+   * fires when Android throttles the WebView behind a locked screen.
+   */
+  pauseForVoice(releaseMs: number, volume: number): Promise<void> {
+    if (!available) return Promise.resolve();
+    return Plugin.pauseForVoice({ releaseMs, volume }).catch(() => undefined);
   },
 
   next(): Promise<void> {

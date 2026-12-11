@@ -17,7 +17,7 @@ import {
   type DjFrequency,
   type DjSource,
 } from '../lib/dj';
-import { speak, voiceReady, type SpeechHandle } from '../lib/speech';
+import { speak, voiceBreakMs, voiceReady, type SpeechHandle } from '../lib/speech';
 import { useApp } from './app';
 
 export interface DjLine {
@@ -264,7 +264,11 @@ async function begin(source: DjSource, mode: DjSetMode = 'mix'): Promise<void> {
   // browsers that only allow voices after a gesture, and the first song begins
   // the moment the line is over rather than underneath it.
   if (useDj.getState().announce.playlists) {
-    useDj.getState().say(buildOpening({ sourceLabel: source.label, first: queue[0] }), queue[0], 'playlist', start);
+    const opening = buildOpening({ sourceLabel: source.label, first: queue[0] });
+    // The service holds the record for the length of the line as well, so the
+    // set still starts if the phone is locked while the opening plays.
+    player.pauseForVoice(voiceBreakMs(opening), player.snapshot().volume);
+    useDj.getState().say(opening, queue[0], 'playlist', start);
   } else {
     start();
   }
@@ -470,8 +474,10 @@ function onPlayerSnapshot(snapshot: PlayerSnapshot): void {
       if (composed) {
         // Talk first, then play: hold the song at its first second while the
         // line is said, and start it the moment the voice stops. The record is
-        // never played underneath the DJ.
-        player.pause();
+        // never played underneath the DJ. On Android the service is given the
+        // line's length too, so a locked screen that throttles this WebView
+        // cannot leave the song stopped once the DJ has finished talking.
+        player.pauseForVoice(voiceBreakMs(composed.text), snapshot.volume);
         dj.say(composed.text, current, composed.kind, () => {
           if (runId !== token || !useDj.getState().enabled) return;
           player.play();

@@ -522,6 +522,18 @@ function speakRemote(
 
 /* ------------------------------------------------------------- speaking - */
 
+/**
+ * Roughly how long a line takes to say, plus a margin. The Android service is
+ * given this deadline when the record steps aside for the DJ: if a locked
+ * screen throttles this WebView and the line's `onEnd` never arrives, the song
+ * comes back on its own instead of staying stopped until the phone is unlocked.
+ */
+export function voiceBreakMs(text: string): number {
+  const line = spokenForm(text);
+  const words = line ? line.split(/\s+/).filter(Boolean).length : 0;
+  return Math.min(60_000, Math.max(5_000, words * 380 + 2_500));
+}
+
 export function speak(text: string, options: SpeakOptions = {}): SpeechHandle {
   const line = spokenForm(text);
   if (!line) return SILENT;

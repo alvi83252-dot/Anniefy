@@ -75,6 +75,10 @@ public class PlaybackService extends MediaSessionService {
   private final Handler handler = new Handler(Looper.getMainLooper());
   private boolean ticking;
   @Nullable private String lastError;
+  /** Set while the record is held for a DJ line; null otherwise. */
+  @Nullable private Runnable voiceResume;
+  /** Volume the record had before the line ducked it; -1 when unknown. */
+  private float voiceVolume = -1f;
 
   /**
    * Runs a command on the service, starting it if necessary. Commands issued
@@ -256,6 +260,7 @@ public class PlaybackService extends MediaSessionService {
     if (items.isEmpty()) return;
 
     lastError = null;
+    cancelVoiceResume();
     int start = Math.max(0, Math.min(index, items.size() - 1));
     // `positionMs` already arrives in milliseconds from the WebView; multiplying
     // it here seeked past the end of the song and made a resumed queue look
@@ -271,6 +276,8 @@ public class PlaybackService extends MediaSessionService {
 
   void play() {
     if (player == null) return;
+    // An explicit play replaces any pending DJ deadline.
+    cancelVoiceResume();
     if (player.getPlaybackState() == Player.STATE_IDLE && player.getMediaItemCount() > 0) {
       player.prepare();
     }
@@ -280,18 +287,53 @@ public class PlaybackService extends MediaSessionService {
 
   void pause() {
     if (player == null) return;
+    cancelVoiceResume();
     player.pause();
     emit();
   }
 
+  /**
+   * Holds the record while the DJ speaks. The deadline is a timer on the
+   * service's own handler, not in the WebView: a locked screen throttles
+   * JavaScript, so a resume that waited for the line's `onEnd` callback would
+   * never happen while the voice — which keeps playing — finished normally.
+   * Volume is restored here too, because the un-duck also lived in JavaScript.
+   */
+  void pauseForVoice(long releaseMs, float resumeVolume) {
+    if (player == null) return;
+    cancelVoiceResume();
+    voiceVolume = resumeVolume;
+    player.pause();
+    voiceResume = new Runnable() {
+      @Override
+      public void run() {
+        voiceResume = null;
+        if (player == null) return;
+        if (voiceVolume >= 0f) player.setVolume(Math.max(0f, Math.min(1f, voiceVolume)));
+        player.setPlayWhenReady(true);
+        emit();
+      }
+    };
+    handler.postDelayed(voiceResume, Math.max(200L, releaseMs));
+    emit();
+  }
+
+  private void cancelVoiceResume() {
+    if (voiceResume == null) return;
+    handler.removeCallbacks(voiceResume);
+    voiceResume = null;
+  }
+
   void next() {
     if (player == null) return;
+    cancelVoiceResume();
     if (player.hasNextMediaItem()) player.seekToNextMediaItem();
     emit();
   }
 
   void previous() {
     if (player == null) return;
+    cancelVoiceResume();
     if (player.hasPreviousMediaItem()) player.seekToPreviousMediaItem();
     else player.seekTo(0);
     emit();
@@ -322,6 +364,7 @@ public class PlaybackService extends MediaSessionService {
 
   void stop() {
     lastError = null;
+    cancelVoiceResume();
     if (player != null) {
       player.stop();
       player.clearMediaItems();

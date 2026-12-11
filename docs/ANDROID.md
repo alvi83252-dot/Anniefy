@@ -245,6 +245,11 @@ Capacitor-shaped so it can be added later without touching the website:
   reinstalls the old behaviour). On Xiaomi/Redmi, OnePlus, Samsung and Huawei,
   also set Anniefy's battery usage to **Unrestricted** (Settings → Apps →
   Anniefy → Battery); those power savers freeze media services on lock.
+- **The DJ keeps talking on the lock screen but the song does not come back** —
+  fixed in 1.0.6: the “hold the record, then resume it” deadline is a timer on
+  the Media3 service, not a WebView callback, so every DJ line now restores the
+  song (and the listener's volume) even when Android throttles JavaScript behind
+  a locked screen.
 - **A song from the Tate McRae or car-mix lists stops on lock** — expected
   while it plays in YouTube's iframe, which has no background playback. Tap
   **YouTube app** in the player panel (or the "Lock the phone?" link on the

@@ -2,10 +2,10 @@
 
 | File | Purpose |
 | --- | --- |
-| `anniefy-1.0.5.apk` | Signed release APK — install directly on an Android phone |
-| `anniefy-1.0.5.aab` | Android App Bundle — upload to Google Play |
+| `anniefy-1.0.6.apk` | Signed release APK — install directly on an Android phone |
+| `anniefy-1.0.6.aab` | Android App Bundle — upload to Google Play |
 
-- Package: `com.anniefy.music` · versionCode `48` · versionName `1.0.5`
+- Package: `com.anniefy.music` · versionCode `49` · versionName `1.0.6`
 - minSdk 24 (Android 7.0) · targetSdk 36
 - Signed with the local upload key in `android/keystore/anniefy-release.jks`
   (not committed — back it up with the password in
@@ -23,7 +23,7 @@ installing from that source. Android 13+ asks for notification permission on
 first launch so playback controls appear in the notification shade.
 
 ```bash
-adb install -r anniefy-1.0.5.apk
+adb install -r anniefy-1.0.6.apk
 ```
 
 ## Automatic builds
@@ -53,13 +53,25 @@ replaced by a local-first one by accident.
 ## Verify
 
 ```bash
-sha256sum anniefy-1.0.5.apk anniefy-1.0.5.aab
+sha256sum anniefy-1.0.6.apk anniefy-1.0.6.aab
 ```
 
 ```
-7b0591e8af6f4241917f4a19bb386e209780b95518ce57efa569869df6b1e56e  anniefy-1.0.5.apk
-8f45ce5f0db43b73092e6b6cc3e184d69fbece8a1b75fec3e55c75603ee0b523  anniefy-1.0.5.aab
+34e23b25321c7ecce0c80e6ed85091291fec3b81aad37e9e262cddd101d61e5e  anniefy-1.0.6.apk
+2831317631e0ebe3eead2d115d66beed8c6fa1a6eb0bc0712c5784516765faf0  anniefy-1.0.6.aab
 ```
+
+What was new in 1.0.6 (versionCode 49) — the DJ no longer strands the song on a locked screen:
+
+- "Hold the record while the DJ talks" now has its deadline in the native Media3
+  service, not in the WebView. Locking the phone during a line used to let the
+  voice finish while the song stayed stopped: Android throttles JavaScript
+  behind the lock screen, so the line's `end` callback that resumed playback
+  never ran.
+- The service restores the listener's volume when it puts the record back, so a
+  locked screen can no longer leave the song stuck at the DJ's duck level.
+- An explicit play, pause, next, previous, stop or new queue cancels the pending
+  resume, so the music never starts itself over a newer instruction.
 
 What is new in 1.0.5 (versionCode 48):
 

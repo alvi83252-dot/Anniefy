@@ -20,7 +20,7 @@ def commitCount = {
     }
 }
 def appVersionCode = (System.getenv('ANDROID_VERSION_CODE') ?: commitCount()).toInteger()
-def appVersionName = System.getenv('ANDROID_VERSION_NAME') ?: "1.0.5"
+def appVersionName = System.getenv('ANDROID_VERSION_NAME') ?: "1.0.6"
 
 android {
     namespace = "com.anniefy.music"

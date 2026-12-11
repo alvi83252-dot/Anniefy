@@ -68,6 +68,16 @@ public class NativePlaybackPlugin extends Plugin {
   }
 
   @PluginMethod
+  public void pauseForVoice(PluginCall call) {
+    Double releaseMs = call.getDouble("releaseMs", 5000d);
+    Double volume = call.getDouble("volume", 1d);
+    long delay = releaseMs == null ? 5000L : releaseMs.longValue();
+    float level = volume == null ? 1f : volume.floatValue();
+    PlaybackService.submit(getContext(), service -> service.pauseForVoice(delay, level));
+    call.resolve();
+  }
+
+  @PluginMethod
   public void next(PluginCall call) {
     PlaybackService.submit(getContext(), PlaybackService::next);
     call.resolve();

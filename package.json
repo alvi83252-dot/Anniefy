@@ -1,7 +1,7 @@
 {
   "name": "anniefy",
   "private": true,
-  "version": "1.0.5",
+  "version": "1.0.6",
   "type": "module",
   "description": "Anniefy — a free-first music streaming experience built on openly licensed, artist-uploaded music.",
   "scripts": {
