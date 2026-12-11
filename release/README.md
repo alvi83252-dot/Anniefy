@@ -2,10 +2,10 @@
 
 | File | Purpose |
 | --- | --- |
-| `anniefy-1.0.3.apk` | Signed release APK — install directly on an Android phone |
-| `anniefy-1.0.3.aab` | Android App Bundle — upload to Google Play |
+| `anniefy-1.0.4.apk` | Signed release APK — install directly on an Android phone |
+| `anniefy-1.0.4.aab` | Android App Bundle — upload to Google Play |
 
-- Package: `com.anniefy.music` · versionCode `4` · versionName `1.0.3`
+- Package: `com.anniefy.music` · versionCode `5` · versionName `1.0.4`
 - minSdk 24 (Android 7.0) · targetSdk 36
 - Signed with the local upload key in `android/keystore/anniefy-release.jks`
   (not committed — back it up with the password in
@@ -14,7 +14,7 @@
 ## Install the APK
 
 ```bash
-adb install -r anniefy-1.0.3.apk
+adb install -r anniefy-1.0.4.apk
 ```
 
 Or copy it to the phone, open it, and allow installing from that source. Android
@@ -24,15 +24,26 @@ appear in the notification shade.
 ## Verify
 
 ```bash
-sha256sum anniefy-1.0.3.apk anniefy-1.0.3.aab
+sha256sum anniefy-1.0.4.apk anniefy-1.0.4.aab
 ```
 
 ```
-63c31c4a85e13fac8575b5c562975fb4ba170ff58729c38e1bad526e8725c34f  anniefy-1.0.3.apk
-444e34a8fd6f862aef95460c43f5d5cb897484c302619dba6abec12ae400f291  anniefy-1.0.3.aab
+3c559467baa5bba74fb9761fda15fce41d8ebdbf69d70ac64bc3150b01869410  anniefy-1.0.4.apk
+744dfd0292ed99a598e0d782231384ac22cc55e3a06292d5a462005a8cd306b7  anniefy-1.0.4.aab
 ```
 
-What is new in 1.0.3 (versionCode 4) — background and lock-screen playback fixes:
+What is new in 1.0.4 (versionCode 5) — Spotify tokens follow Spotify's own lifecycle:
+
+- A `401` from the Web API now renews the access token once and retries the
+  request once, exactly as Spotify documents, instead of telling the listener the
+  token expired.
+- Renwals are shared: parallel imports and the player reuse one renewal, because
+  Spotify rotates the refresh token on use.
+- The access token is renewed shortly before its hour is up, and a temporary
+  Spotify outage keeps the sign-in for a later attempt instead of discarding it.
+  Only a dead refresh token asks the listener to connect again.
+
+What was new in 1.0.3 (versionCode 4) — background and lock-screen playback fixes:
 
 - The native service was given the resume position in milliseconds and treated
   it as seconds, so a restored queue seeked a thousand times too far and seemed

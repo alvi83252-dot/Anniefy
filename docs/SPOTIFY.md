@@ -106,6 +106,11 @@ nothing.
   requests them; pasted tokens need them too.
 - The access token lasts about an hour; a PKCE **refresh token** is used to renew it without
   asking again. Both stay in `sessionStorage` for the tab, like the import token.
+- Renewal follows Spotify's documented lifecycle: a `401` renews the token once and retries
+  the request once, the token is renewed shortly before it expires, a renewal already under
+  way is shared by every caller (Spotify rotates the refresh token on use), and only a dead
+  refresh token asks the listener to connect again. A `429`/`5xx` from the token endpoint
+  keeps the sign-in for a later attempt instead of discarding it.
 - A song only qualifies when it names its Spotify recording — an imported (or matched) song
   keeps its `open.spotify.com/track/…` link, which is the id that is played.
 - A hand-off sends the run that follows rather than a single track, capped at

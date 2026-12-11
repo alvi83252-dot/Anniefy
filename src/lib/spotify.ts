@@ -67,18 +67,48 @@ export function clearSpotifyToken(): void {
 }
 
 /**
- * A usable access token: the one in this tab, or a fresh one minted from the
- * refresh token. Null means the listener has to connect again.
+ * A sign-in that cannot be renewed: the refresh token is gone, or Spotify kept
+ * answering 401 after a fresh token. Only the listener can fix this.
  */
-export async function spotifyAccessToken(): Promise<string | null> {
-  const current = getSpotifyToken();
-  if (current) return current.accessToken;
+export class SpotifyAuthError extends Error {
+  constructor(
+    message = 'Spotify needs you to connect again. Open Settings → Spotify player and press Connect.',
+  ) {
+    super(message);
+    this.name = 'SpotifyAuthError';
+  }
+}
 
-  const clientId = spotifyClientId();
-  const refreshToken = sessionStorage.getItem(REFRESH_KEY);
-  if (!clientId || !refreshToken) return null;
-
+function readRefreshToken(): string | null {
   try {
+    return sessionStorage.getItem(REFRESH_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * One renewal at a time: four parallel imports and the player must not each
+ * spend a request on the same expiring token, and Spotify rotates the refresh
+ * token on use — a second renewal with the old one would fail.
+ */
+let renewal: Promise<string | null> | null = null;
+
+/**
+ * A new access token from the refresh token.
+ *
+ * Follows Spotify's token lifecycle: `null` means the refresh token is dead
+ * (400/401 from the token endpoint), so the listener has to authorise again. A
+ * thrown error means Spotify is temporarily unavailable (429, 5xx, offline) and
+ * the stored tokens are deliberately kept for a later attempt.
+ */
+function renewSpotifyToken(): Promise<string | null> {
+  if (renewal) return renewal;
+  const run = (async (): Promise<string | null> => {
+    const clientId = spotifyClientId();
+    const refreshToken = readRefreshToken();
+    if (!clientId || !refreshToken) return null;
+
     const res = await fetch('https://accounts.spotify.com/api/token', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -88,13 +118,34 @@ export async function spotifyAccessToken(): Promise<string | null> {
         refresh_token: refreshToken,
       }),
     });
-    if (!res.ok) return null;
-    const data = (await res.json()) as { access_token: string; expires_in: number; refresh_token?: string };
+    if (res.status === 400 || res.status === 401) {
+      clearSpotifyToken();
+      return null;
+    }
+    if (!res.ok) throw new Error(`Spotify token refresh failed (${res.status}).`);
+    const data = (await res.json()) as {
+      access_token: string;
+      expires_in: number;
+      refresh_token?: string;
+    };
     storeSpotifyToken(data.access_token, data.expires_in, data.refresh_token ?? refreshToken);
     return data.access_token;
-  } catch {
-    return null;
-  }
+  })();
+  renewal = run.finally(() => {
+    renewal = null;
+  });
+  return renewal;
+}
+
+/**
+ * A usable access token: the one in this tab, renewed shortly before it expires,
+ * or a fresh one minted from the refresh token. Null means the listener has to
+ * connect again (or Spotify is briefly unreachable).
+ */
+export async function spotifyAccessToken(): Promise<string | null> {
+  const current = getSpotifyToken();
+  if (current) return current.accessToken;
+  return renewSpotifyToken().catch(() => null);
 }
 
 /**
@@ -187,11 +238,34 @@ export async function completeSpotifyLogin(search: string): Promise<boolean> {
   return true;
 }
 
-async function spotifyFetch<T>(path: string, token: string): Promise<T> {
-  const res = await fetch(`https://api.spotify.com/v1${path}`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  if (res.status === 401) throw new Error('That Spotify token has expired. Paste a fresh one or reconnect.');
+/**
+ * One Spotify Web API request with the handling Spotify documents: a 401 is
+ * never a dead end — renew the token once, retry once, and only then ask the
+ * listener to authorise again. A second 401 stops retrying, as it must.
+ */
+export async function spotifyFetch<T>(path: string, token: string): Promise<T> {
+  const call = (value: string) =>
+    fetch(`https://api.spotify.com/v1${path}`, {
+      headers: { Authorization: `Bearer ${value}` },
+    });
+
+  let res = await call(token);
+  if (res.status === 401) {
+    let renewed: string | null;
+    try {
+      renewed = await renewSpotifyToken();
+    } catch {
+      throw new Error('Spotify could not be reached to renew the sign-in. Try again in a moment.');
+    }
+    if (!renewed) throw new SpotifyAuthError();
+    res = await call(renewed);
+    if (res.status === 401) {
+      clearSpotifyToken();
+      throw new SpotifyAuthError(
+        'Spotify keeps rejecting this sign-in. Open Settings → Spotify player and press Connect again.',
+      );
+    }
+  }
   if (res.status === 403) throw new Error('This Spotify account cannot read that playlist.');
   if (res.status === 404) throw new Error('Playlist not found. Check the link and its visibility.');
   if (!res.ok) throw new Error(`Spotify request failed (${res.status}).`);
@@ -288,8 +362,8 @@ async function playlistPage(
       return await spotifyFetch<SpotifyTracksPage>(`${path}${query}`, token);
     } catch (problem) {
       lastError = problem;
-      // A dead token will not be answered better by the other endpoint name.
-      if (problem instanceof Error && /expired/i.test(problem.message)) throw problem;
+      // A dead sign-in will not be answered better by the other endpoint name.
+      if (problem instanceof SpotifyAuthError) throw problem;
     }
   }
   throw lastError instanceof Error ? lastError : new Error('Spotify request failed.');

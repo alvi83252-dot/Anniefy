@@ -63,11 +63,11 @@ clean needed).
 
 ### Built artifacts
 
-`release/anniefy-1.0.3.apk` (9.9 MB) and `release/anniefy-1.0.3.aab` (9.6 MB)
+`release/anniefy-1.0.4.apk` (9.9 MB) and `release/anniefy-1.0.4.aab` (9.6 MB)
 were built here from this source and signed with the local upload key:
 
 ```
-package: com.anniefy.music  versionCode: 4  versionName: 1.0.3
+package: com.anniefy.music  versionCode: 5  versionName: 1.0.4
 minSdk 24  targetSdk 36
 apksigner: Signer #1 CN=Anniefy, O=Anniefy, C=US
 ```
