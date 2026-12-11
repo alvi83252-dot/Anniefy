@@ -63,14 +63,18 @@ clean needed).
 
 ### Built artifacts
 
-`release/anniefy-1.0.4.apk` (9.9 MB) and `release/anniefy-1.0.4.aab` (9.6 MB)
+`release/anniefy-1.0.5.apk` (9.9 MB) and `release/anniefy-1.0.5.aab` (9.6 MB)
 were built here from this source and signed with the local upload key:
 
 ```
-package: com.anniefy.music  versionCode: 5  versionName: 1.0.4
+package: com.anniefy.music  versionCode: 41  versionName: 1.0.5
 minSdk 24  targetSdk 36
 apksigner: Signer #1 CN=Anniefy, O=Anniefy, C=US
 ```
+
+The version code is `git rev-list --count HEAD`, so every commit produces a
+build that installs over the previous one. Set `ANDROID_VERSION_CODE` /
+`ANDROID_VERSION_NAME` to override both.
 
 The bundle is built from `.env.local`, so it carries `VITE_SPOTIFY_CLIENT_ID`
 and the Spotify player works without the listener pasting a client id.
@@ -78,6 +82,31 @@ and the Spotify player works without the listener pasting a client id.
 They compile and package cleanly, but they were **not** launched on a device or
 emulator in this environment — run the checklist below before distributing.
 See `release/README.md` for install instructions and checksums.
+
+### Automatic builds and updates
+
+`.github/workflows/publish.yml` builds and publishes both halves of the app on
+every push to `main`:
+
+1. type check and unit tests;
+2. the app shell (`npm run build`, base `/`) and `cap sync`;
+3. the signed APK and AAB, from the `ANDROID_*` signing secrets;
+4. the website (`npm run build:pages`, base `/Anniefy/`);
+5. `dist/version.json` and the APK beside it, both deployed to `gh-pages`;
+6. a `latest` GitHub release carrying the APK and AAB.
+
+The app reads `version.json` a few seconds after launch (`src/lib/appUpdate.ts`,
+`src/store/update.ts`). A higher `versionCode` shows a banner and a row in
+Settings → **App updates**; tapping it opens the APK, which installs over the
+old build because it is signed with the same key and carries a higher version
+code. Nothing installs without the listener confirming it — Android does not
+allow silent self-updates outside Play. Point the check elsewhere with
+`VITE_UPDATE_CHANNEL`.
+
+The workflow skips the Android steps when the signing secrets are absent, so a
+fork still deploys its website. Add the secrets in Settings → Secrets and
+variables → Actions; `ANDROID_KEYSTORE_BASE64` is
+`base64 -w0 android/keystore/anniefy-release.jks`.
 
 ## Signing
 

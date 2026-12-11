@@ -1,6 +1,6 @@
 import { useRef, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2, Download, LogOut, ShieldCheck, Smartphone, Trash2, Upload } from 'lucide-react';
+import { ArrowUpCircle, CheckCircle2, Download, LogOut, ShieldCheck, Smartphone, Trash2, Upload } from 'lucide-react';
 import { useApp } from '../store/app';
 import { usePlayer } from '../store/player';
 import { usePwa } from '../store/pwa';
@@ -21,6 +21,7 @@ import { cn } from '../lib/cn';
 import { BACKGROUNDS, applyBackground, savedBackground, type BackgroundId } from '../lib/theme';
 import { Badge } from '../components/ui';
 import { cloudEnabled, type SyncStatus } from '../lib/cloud';
+import { useUpdate } from '../store/update';
 
 function Section({
   title,
@@ -89,6 +90,13 @@ export function SettingsPage() {
   const canInstall = usePwa((state) => state.canInstall);
   const installed = usePwa((state) => state.installed);
   const install = usePwa((state) => state.install);
+  const nativeBuild = useUpdate((state) => state.native);
+  const buildNow = useUpdate((state) => state.current);
+  const buildNext = useUpdate((state) => state.latest);
+  const updateAvailable = useUpdate((state) => state.available);
+  const updateChecking = useUpdate((state) => state.checking);
+  const updateDetail = useUpdate((state) => state.detail);
+  const checkForUpdates = useUpdate((state) => state.check);
 
   const onAvatar = (file: File | undefined) => {
     if (!file) return;
@@ -183,6 +191,51 @@ export function SettingsPage() {
         <p className="mt-3 text-xs leading-relaxed text-fog">
           The Android build ships as a signed APK, with the same account and library as the website.
         </p>
+      </Section>
+
+      <Section
+        title="App updates"
+        description="Every build of Anniefy is published the moment it is ready, and a newer Android build installs over this one."
+      >
+        {!nativeBuild ? (
+          <p className="text-sm leading-relaxed text-fog">
+            This is the website: reload the tab, or reopen the installed app, and you are on the newest version.
+          </p>
+        ) : (
+          <div className="space-y-3">
+            <p className="text-sm text-fog">
+              Installed build{' '}
+              <span className="text-chalk">
+                {buildNow ? `${buildNow.versionName} (${buildNow.versionCode})` : 'reading…'}
+              </span>
+            </p>
+            {updateAvailable && buildNext ? (
+              <a
+                href={buildNext.apkUrl ?? undefined}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 rounded-full bg-chalk px-5 py-2 text-sm font-semibold text-ink"
+              >
+                <ArrowUpCircle className="h-4 w-4" /> Update to {buildNext.versionName}
+              </a>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void checkForUpdates()}
+                disabled={updateChecking}
+                className="rounded-full border border-line px-4 py-2 text-sm text-fog transition hover:border-mint/40 hover:text-chalk disabled:opacity-60"
+              >
+                {updateChecking ? 'Checking…' : 'Check for updates'}
+              </button>
+            )}
+            {updateDetail ? <p className="text-xs leading-relaxed text-fog">{updateDetail}</p> : null}
+            {updateAvailable && buildNext && !buildNext.apkUrl ? (
+              <p className="text-xs leading-relaxed text-fog">
+                The download is on the Anniefy releases page under the same tag as this app.
+              </p>
+            ) : null}
+          </div>
+        )}
       </Section>
 
       <Section

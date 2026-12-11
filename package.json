@@ -1,7 +1,7 @@
 {
   "name": "anniefy",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.5",
   "type": "module",
   "description": "Anniefy — a free-first music streaming experience built on openly licensed, artist-uploaded music.",
   "scripts": {
@@ -9,6 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "build:web": "vite build",
     "build:pages": "node scripts/build-pages.mjs",
+    "build:manifest": "node scripts/version-manifest.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "smoke": "node scripts/smoke.mjs",

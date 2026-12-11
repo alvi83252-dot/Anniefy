@@ -25,6 +25,7 @@ import { useDj } from '../store/dj';
 import { Player } from './player';
 import { RightRail } from './rightRail';
 import { InstallBanner } from './installPrompt';
+import { UpdateBanner } from './updateBanner';
 import { AmbientGlow } from './ambientGlow';
 import { EmbedDock } from './embedPlayer';
 import { DjCaption } from './dj';
@@ -361,6 +362,7 @@ export function AppShell() {
       <Player />
       <DjCaption />
       <InstallBanner />
+      <UpdateBanner />
       <EmbedDock />
       <MobileNav />
       <Toast />

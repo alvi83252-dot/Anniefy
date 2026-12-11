@@ -6,6 +6,22 @@ if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
 }
 
+// Every commit is a new build. The version code follows the commit count, so a
+// build made from CI always installs over the one already on the phone; CI can
+// override both values with ANDROID_VERSION_CODE / ANDROID_VERSION_NAME.
+def commitCount = {
+    try {
+        return providers.exec {
+            commandLine 'git', 'rev-list', '--count', 'HEAD'
+            ignoreExitValue true
+        }.standardOutput.asText.get().trim().toInteger()
+    } catch (Exception ignored) {
+        return 5
+    }
+}
+def appVersionCode = (System.getenv('ANDROID_VERSION_CODE') ?: commitCount()).toInteger()
+def appVersionName = System.getenv('ANDROID_VERSION_NAME') ?: "1.0.5"
+
 android {
     namespace = "com.anniefy.music"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -13,8 +29,8 @@ android {
         applicationId "com.anniefy.music"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 5
-        versionName "1.0.4"
+        versionCode appVersionCode
+        versionName appVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

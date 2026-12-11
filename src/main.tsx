@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router-dom';
 import App from './App';
 import './index.css';
 import { initInstallPrompt } from './store/pwa';
+import { initUpdateCheck } from './store/update';
 import { registerServiceWorker } from './lib/pwa';
 import { initNativeShell } from './lib/nativeShell';
 import { warmProviders } from './lib/providers/registry';
@@ -17,6 +18,8 @@ applyBackground(savedBackground());
 // The service worker caches the app shell only, never audio or user data.
 registerServiceWorker();
 initInstallPrompt();
+// In the Android app, asks the publish channel whether a newer build exists.
+initUpdateCheck();
 initNativeShell();
 // Warms the provider caches while the app is idle, once per session.
 warmProviders();

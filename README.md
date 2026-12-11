@@ -231,8 +231,16 @@ npm run android:aab      # Play Store bundle
 ```
 
 Prebuilt, signed artifacts live in [`release/`](release/README.md):
-`anniefy-1.0.0.apk` for direct installation and `anniefy-1.0.0.aab` for Play.
+`anniefy-1.0.5.apk` for direct installation and `anniefy-1.0.5.aab` for Play.
 The app is not published on Google Play.
+
+Every push to `main` publishes both halves of the app through
+[`.github/workflows/publish.yml`](.github/workflows/publish.yml): the website and
+a freshly signed APK, plus `version.json` and the APK beside the site. The version
+code is the commit count, so a new build always installs over the old one, and an
+installed phone notices it after launch and offers the update (Settings →
+**App updates**). APK steps need the four `ANDROID_*` signing secrets listed in
+[`release/README.md`](release/README.md); without them only the website deploys.
 
 Release signing reads `android/keystore.properties`, which is git-ignored along with
 the keystore itself. Nothing is published to Google Play: that requires the developer
@@ -298,6 +306,22 @@ renamed or served from a custom domain:
 ```bash
 VITE_BASE=/ npm run build:pages
 ```
+
+### Automatic publishes
+
+`.github/workflows/publish.yml` runs on every push to `main` (and on demand) and
+rebuilds everything from that commit: `npx tsc --noEmit`, the unit tests, the
+site for Pages, then the signed APK and AAB, then `version.json` and the APK
+next to the site, and finally a `latest` GitHub release carrying both binaries.
+Nothing has to be deployed by hand.
+
+| Secret | Purpose |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | `base64 -w0 android/keystore/anniefy-release.jks` |
+| `ANDROID_KEYSTORE_PASSWORD` | store password |
+| `ANDROID_KEY_ALIAS` | key alias (`anniefy`) |
+| `ANDROID_KEY_PASSWORD` | key password |
+| `VITE_SPOTIFY_CLIENT_ID` | optional — the bundled public client id is the default |
 
 ### Vercel / Cloudflare Pages / Netlify
 

@@ -2,37 +2,70 @@
 
 | File | Purpose |
 | --- | --- |
-| `anniefy-1.0.4.apk` | Signed release APK — install directly on an Android phone |
-| `anniefy-1.0.4.aab` | Android App Bundle — upload to Google Play |
+| `anniefy-1.0.5.apk` | Signed release APK — install directly on an Android phone |
+| `anniefy-1.0.5.aab` | Android App Bundle — upload to Google Play |
 
-- Package: `com.anniefy.music` · versionCode `5` · versionName `1.0.4`
+- Package: `com.anniefy.music` · versionCode `41` · versionName `1.0.5`
 - minSdk 24 (Android 7.0) · targetSdk 36
 - Signed with the local upload key in `android/keystore/anniefy-release.jks`
   (not committed — back it up with the password in
   `android/keystore/CREDENTIALS.txt`).
 
+The version code is the commit count, so every commit produces a build that
+installs over the one already on a phone. `release/` holds the latest build made
+in this workspace; CI publishes the same thing on every push to `main`.
+
 ## Install the APK
 
+Open the site (`https://alvi83252-dot.github.io/Anniefy/`) on the phone and tap
+**Update** when the app offers it, or copy the APK over and open it. Allow
+installing from that source. Android 13+ asks for notification permission on
+first launch so playback controls appear in the notification shade.
+
 ```bash
-adb install -r anniefy-1.0.4.apk
+adb install -r anniefy-1.0.5.apk
 ```
 
-Or copy it to the phone, open it, and allow installing from that source. Android
-13+ will ask for notification permission on first launch so playback controls
-appear in the notification shade.
+## Automatic builds
+
+`.github/workflows/publish.yml` runs on every push to `main` and publishes:
+
+- the website, rebuilt with `npm run build:pages`, to the `gh-pages` branch;
+- the signed APK and AAB, rebuilt from the same commit (when the signing
+  secrets are set);
+- `version.json` plus the APK next to the site, which is what an installed
+  phone reads to notice a newer build;
+- a `latest` GitHub release carrying the APK and AAB.
+
+Repository secrets (Settings → Secrets and variables → Actions):
+`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`,
+`ANDROID_KEY_PASSWORD`. Generate the first one with
+`base64 -w0 android/keystore/anniefy-release.jks`. Without those secrets the
+website still deploys; only the APK steps are skipped. `VITE_SPOTIFY_CLIENT_ID`
+is optional because the bundled client id is used as the default.
 
 ## Verify
 
 ```bash
-sha256sum anniefy-1.0.4.apk anniefy-1.0.4.aab
+sha256sum anniefy-1.0.5.apk anniefy-1.0.5.aab
 ```
 
 ```
-3c559467baa5bba74fb9761fda15fce41d8ebdbf69d70ac64bc3150b01869410  anniefy-1.0.4.apk
-744dfd0292ed99a598e0d782231384ac22cc55e3a06292d5a462005a8cd306b7  anniefy-1.0.4.aab
+32f2273acb53ddea3d086b2c144748ef3585d62de6f86efae34638353eafc578  anniefy-1.0.5.apk
+ab794f53d980a3932800df6e653a58bb28fd1ab082af6b1a56fbb8071d0cd317  anniefy-1.0.5.aab
 ```
 
-What is new in 1.0.4 (versionCode 5) — Spotify tokens follow Spotify's own lifecycle:
+What is new in 1.0.5 (versionCode 41):
+
+- The app is published by CI on every push: website, signed APK and a
+  `version.json` manifest, so nothing has to be built by hand.
+- The Android app reads that manifest once after launch and offers the newer
+  build in a banner and in Settings → **App updates**; installing it replaces
+  the app in place, with the library and downloads intact.
+- The version code follows the commit count, so a new build always installs over
+  the previous one instead of being refused as older.
+
+What was new in 1.0.4 (versionCode 5) — Spotify tokens follow Spotify's own lifecycle:
 
 - A `401` from the Web API now renews the access token once and retries the
   request once, exactly as Spotify documents, instead of telling the listener the
