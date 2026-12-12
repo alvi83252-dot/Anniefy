@@ -1,19 +1,23 @@
 import type { Playlist, Track } from '../types';
-import { searchTracks } from './audius';
-import { bestMatch } from './match';
+import { matchOnYouTube } from './youtubeMatch';
 
 /**
  * Spotify integration is metadata-first by design:
  *
  *  - Spotify's Web API does not grant audio streaming rights to third-party
  *    apps, so Anniefy imports a playlist's titles, artists, artwork and links,
- *    then matches each track to a *legitimately playable* independent upload.
- *    Tracks with no honest match stay in the playlist as metadata and are left
- *    out of a set.
+ *    then matches each song to its own YouTube upload. That upload plays in
+ *    full in YouTube's official IFrame player, inside Anniefy. Tracks with no
+ *    honest match stay in the playlist, clearly marked, and are left out of a
+ *    set.
  *  - The one honest way to hear Spotify's catalogue here is the listener's own
  *    Spotify Premium account, through Spotify's Web Playback SDK. That is the
  *    opt-in player in `lib/spotifyPlayer.ts`; nothing is downloaded, proxied or
  *    re-hosted, and no ad-free playback is invented for a free account.
+ *
+ *  - Matching is done by `lib/youtubeMatch.ts`: a strong title and artist match
+ *    with a running time that agrees, and never a remix, cover or live take in
+ *    place of the original.
  */
 
 const TOKEN_KEY = 'anniefy.spotify.token';
@@ -315,7 +319,7 @@ export interface ImportResult {
   playlist: Playlist;
   /** Songs read from the playlist and stored. */
   total: number;
-  /** Of those, how many stream in full from an independent upload. */
+  /** Of those, how many are matched to a YouTube upload. */
   matched: number;
   /** What Spotify says the playlist holds, so a short read can be reported. */
   reported: number;
@@ -421,31 +425,33 @@ export async function importPlaylist({ playlistId, token, onProgress, signal }: 
       externalUrl: track.external_urls?.spotify ?? null,
       audioUrl: null,
       playable: false,
+      youtube: null,
+      matchNote: null,
     });
   }
 
   let done = 0;
-  const matched = await mapLimit(stubs, 4, async (stub) => {
+  // Two lookups at a time: enough to finish a long playlist quickly without
+  // spending YouTube's daily search quota faster than it can be reported.
+  const matched = await mapLimit(stubs, 2, async (stub) => {
     if (signal?.aborted) return stub;
+    let result: { match: Track['youtube']; reason: string | null } = { match: null, reason: null };
     try {
-      const candidates = await searchTracks(`${stub.title} ${stub.artist.split(',')[0]}`, 6);
-      const playable = candidates.filter((candidate) => candidate.playable);
-      const best = bestMatch({ title: stub.title, artist: stub.artist }, playable, 0.78);
-      if (best) {
-        return {
-          ...best.candidate,
-          externalUrl: stub.externalUrl,
-          art: best.candidate.art ?? stub.art,
-          album: best.candidate.album ?? stub.album,
-        };
-      }
-    } catch {
-      // A failed match stays a metadata-only entry — never a broken player entry.
+      result = await matchOnYouTube(stub, { signal });
+    } catch (error) {
+      result = {
+        match: null,
+        reason: error instanceof Error ? error.message : 'YouTube could not be searched for this song.',
+      };
     } finally {
       done += 1;
       onProgress?.(done, stubs.length);
     }
-    return stub;
+    // The Spotify entry keeps its id, title, artist and place in the list; the
+    // match is stored beside it, so the original order and metadata never move.
+    return result.match
+      ? { ...stub, youtube: result.match, matchNote: null }
+      : { ...stub, youtube: null, matchNote: result.reason ?? 'No YouTube match found for this song.' };
   });
 
   const now = Date.now();
@@ -455,7 +461,7 @@ export async function importPlaylist({ playlistId, token, onProgress, signal }: 
       name: meta.name,
       description:
         meta.description ||
-        `Imported from Spotify${meta.owner?.display_name ? ` · ${meta.owner.display_name}` : ''}. Every song plays in Anniefy's own player once it is matched to an open upload of the same recording.`,
+        `Imported from Spotify${meta.owner?.display_name ? ` · ${meta.owner.display_name}` : ''}. Each song plays in full in YouTube's official player inside Anniefy once it is matched to its own upload.`,
       cover: meta.images?.[0]?.url ?? stubs.find((s) => s.art)?.art ?? null,
       tracks: matched,
       isPublic: false,
@@ -467,7 +473,7 @@ export async function importPlaylist({ playlistId, token, onProgress, signal }: 
       updatedAt: now,
     },
     total: stubs.length,
-    matched: matched.filter((track) => track.playable).length,
+    matched: matched.filter((track) => Boolean(track.youtube?.videoId)).length,
     reported: Math.max(reported, stubs.length),
   };
 }

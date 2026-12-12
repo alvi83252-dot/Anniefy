@@ -19,6 +19,20 @@ export type RepeatMode = 'off' | 'all' | 'one';
 export type StreamKind = 'full' | 'preview' | 'external';
 export type Role = 'admin' | 'listener';
 
+/**
+ * The YouTube upload a metadata-only song was matched to. Only the video id is
+ * used: YouTube's official player loads it, and Anniefy never touches the audio.
+ */
+export interface YoutubeMatch {
+  videoId: string;
+  title: string;
+  artist: string;
+  art: string | null;
+  durationMs: number;
+  /** A word such as "remix" or "live" that marks a different recording. */
+  variant: string | null;
+}
+
 export interface Track {
   /** Stable app-wide id: `${source}:${sourceId}`. */
   id: string;
@@ -48,6 +62,10 @@ export interface Track {
   streamKind?: StreamKind;
   /** Provider popularity, 0–1. Used only to rank search results. */
   popularity?: number | null;
+  /** YouTube upload this song plays in, when it was matched to one. */
+  youtube?: YoutubeMatch | null;
+  /** Why a song has no YouTube match, shown instead of a fake success. */
+  matchNote?: string | null;
 }
 
 export interface Artist {

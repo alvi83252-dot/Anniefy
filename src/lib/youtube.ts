@@ -326,6 +326,9 @@ export function youtubePlaylistId(input: string): string | null {
 
 /** The video behind a track, for the player and for links. */
 export function youtubeVideoId(track: Track): string | null {
+  // A song matched to an upload carries the id directly.
+  const matched = track.youtube?.videoId;
+  if (matched && /^[A-Za-z0-9_-]{6,}$/.test(matched)) return matched;
   if (
     (track.source === 'youtube' || track.source === 'ytmusic') &&
     /^[A-Za-z0-9_-]{6,}$/.test(track.sourceId)

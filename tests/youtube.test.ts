@@ -262,6 +262,25 @@ describe('playing through YouTube', () => {
     expect(target?.url).toContain('autoplay=1');
   });
 
+  it('plays the upload a Spotify song was matched to', () => {
+    const matched = track({
+      id: 'spotify:sp0000000000000000000a',
+      source: 'spotify',
+      sourceId: 'sp0000000000000000000a',
+      externalUrl: 'https://open.spotify.com/track/sp0000000000000000000a',
+      youtube: {
+        videoId: 'zzz111yyy22',
+        title: 'Blinding Lights',
+        artist: 'The Weeknd',
+        art: null,
+        durationMs: 202_000,
+        variant: null,
+      },
+    });
+    expect(youtubeVideoId(matched)).toBe('zzz111yyy22');
+    expect(fullPlayerFor(matched)?.url).toContain('youtube-nocookie.com/embed/zzz111yyy22');
+  });
+
   it('plays a whole imported playlist in YouTube’s player, in order', () => {
     const target = releasePlayerFor({
       id: 'youtube:PL123456789abcd',

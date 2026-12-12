@@ -10,11 +10,13 @@ import {
   Heart,
   ListPlus,
   Loader2,
+  MonitorPlay,
   MoreHorizontal,
   Pause,
   Play,
   Plus,
   Trash2,
+  X,
 } from 'lucide-react';
 import { cn } from '../lib/cn';
 import { fmtBytes, fmtCount, fmtTime } from '../lib/format';
@@ -29,6 +31,7 @@ import { useApp } from '../store/app';
 import { useEmbed } from '../store/embed';
 import { useFullStream } from '../store/fullStream';
 import { usePlayer } from '../store/player';
+import { YouTubeMatchPicker } from './matchPicker';
 import { Badge, Cover, EqBars, LikeButton, Modal, PlayButton } from './ui';
 
 const SWIPE_TRIGGER = 64;
@@ -153,6 +156,14 @@ export function TrackRow({
                     <Badge tone="violet">
                       <ExternalLink className="h-3 w-3" /> Preview · {sourceLabel(track)}
                     </Badge>
+                  ) : track.youtube ? (
+                    <Badge tone="mint">
+                      <ExternalLink className="h-3 w-3" /> YouTube · full song
+                    </Badge>
+                  ) : track.source === 'spotify' ? (
+                    <Badge tone="pink">
+                      <X className="h-3 w-3" /> No YouTube match
+                    </Badge>
                   ) : (
                     <Badge>
                       <ExternalLink className="h-3 w-3" /> {sourceLabel(track)}
@@ -245,6 +256,7 @@ export function TrackOptions({ track, open, onClose }: { track: Track; open: boo
   const addTracks = useApp((state) => state.addTracksToPlaylist);
   const createPlaylist = useApp((state) => state.createPlaylist);
   const notify = useApp((state) => state.notify);
+  const [matcher, setMatcher] = useState(false);
   const downloaded = useOffline((state) => state.entries[track.id]);
   const saving = useOffline((state) => state.progress[track.id]);
   const saveOffline = useOffline((state) => state.save);
@@ -254,6 +266,7 @@ export function TrackOptions({ track, open, onClose }: { track: Track; open: boo
   const shareUrl = track.permalink ?? track.externalUrl ?? window.location.href;
 
   return (
+    <>
     <Modal open={open} onClose={onClose} title={track.title}>
       <div className="flex gap-4">
         <Cover src={track.art} alt={track.title} className="h-20 w-20" rounded="rounded-xl" />
@@ -352,6 +365,19 @@ export function TrackOptions({ track, open, onClose }: { track: Track; open: boo
             {track.source === 'local' ? 'Open source link' : `Open in ${sourceLabel(track)}`}
           </a>
         ) : null}
+        {track.source === 'spotify' || track.youtube || track.matchNote ? (
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              setMatcher(true);
+            }}
+            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition hover:bg-raised"
+          >
+            <MonitorPlay className="h-4 w-4 text-mint" />
+            {track.youtube ? 'Change YouTube match' : 'Find a YouTube match'}
+          </button>
+        ) : null}
         <button
           type="button"
           onClick={() => {
@@ -406,6 +432,8 @@ export function TrackOptions({ track, open, onClose }: { track: Track; open: boo
         </button>
       </div>
     </Modal>
+      <YouTubeMatchPicker track={track} open={matcher} onClose={() => setMatcher(false)} />
+    </>
   );
 }
 

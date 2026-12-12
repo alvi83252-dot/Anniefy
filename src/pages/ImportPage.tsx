@@ -148,7 +148,7 @@ export function ImportPage() {
           </p>
           <p className="mt-2 text-sm leading-relaxed text-fog">
             {matched
-              ? `“${matched.playlist.name}” is in your library with ${matched.total} tracks. ${matched.matched} of them stream in full from independent uploads; press play and the rest are matched to the same recording as the set runs.`
+              ? `“${matched.playlist.name}” is in your library with ${matched.total} tracks. ${matched.matched} of them are matched to their own YouTube upload and play in full in YouTube's official player. A song with no safe match stays marked as unmatched, and every row's menu can change the match.`
               : `“${added.name}” is ready. Open it and press play: Anniefy matches its songs to open uploads of the same recording and plays them here, in order — no Spotify player and no 30-second cut-off. A shared link carries no track list, so the advanced import below is what fills it in.`}
           </p>
           {matched && matched.reported > matched.total ? (
@@ -273,12 +273,12 @@ export function ImportPage() {
 
       <details className="rounded-2xl border border-line bg-surface/40 p-5">
         <summary className="cursor-pointer text-sm font-medium">
-          Advanced — match every song to a full independent upload
+          Advanced — read every song and match it to YouTube
         </summary>
         <p className="mt-2 text-[11px] leading-relaxed text-fog">
           Spotify does not let a website read a playlist's track list without a sign-in, so a shared link is only a
-          name and a cover. Add a token here and Anniefy reads every title and matches it to an artist-uploaded
-          version of the same recording, so the songs stream in full from Anniefy's own player.
+          name and a cover. Add a token here and Anniefy reads every title, then matches it to its own YouTube upload:
+          same song, same artist and a running time that agrees, so the song plays in full in YouTube's official player.
         </p>
 
         <div className="mt-3 rounded-xl border border-line bg-ink/60 p-3">
@@ -321,7 +321,7 @@ export function ImportPage() {
               />
             </div>
             <p className="mt-1.5 text-[11px] text-fog">
-              Matching {progress.done} of {progress.total} tracks to playable uploads…
+              Matching {progress.done} of {progress.total} songs to YouTube uploads…
             </p>
           </div>
         ) : null}
@@ -343,9 +343,9 @@ export function ImportPage() {
         </h2>
         <ul className="mt-3 space-y-2 text-xs leading-relaxed text-fog">
           <li>· A shared link needs no sign-in: Anniefy reads the public name and cover only.</li>
-          <li>· Imported songs play in Anniefy's own player once matched to an open upload of the same recording.</li>
-          <li>· Spotify's own player is never embedded: it stops at 30 seconds for a signed-out listener.</li>
-          <li>· With a token, each song is matched to an artist-uploaded track on Audius for full playback here.</li>
+          <li>· Each imported song plays in full in YouTube's official player inside Anniefy once it is matched.</li>
+          <li>· A match needs the same title, artist and running time — never a remix, cover or live take.</li>
+          <li>· An unmatched song is marked as unmatched, and its track menu can pick another upload.</li>
           <li>· YouTube playlists arrive complete and play in full in YouTube’s official player.</li>
           <li>· Anniefy never downloads, proxies or re-hosts Spotify or YouTube audio.</li>
         </ul>

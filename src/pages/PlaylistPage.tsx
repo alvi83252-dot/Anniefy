@@ -91,7 +91,10 @@ export function PlaylistPage() {
     );
   }
 
+  // An imported Spotify song plays in YouTube's official player once it is
+  // matched to its own upload; nothing is counted as matched without one.
   const playable = playlist.tracks.filter((track) => track.playable);
+  const youtubeMatched = playlist.tracks.filter((track) => Boolean(track.youtube?.videoId)).length;
   const linkedOnly = playlist.tracks.length === 0;
   // A YouTube import already plays every song in full in YouTube's player, so
   // "play all" hands the whole playlist to that player instead of a queue.
@@ -140,6 +143,11 @@ export function PlaylistPage() {
     try {
       const set = await playPlaylist(playlist);
       if (owned && set.tracks.length > 0) updatePlaylist(playlist.id, { tracks: set.tracks });
+      if (set.missing.length > 0) {
+        notify(
+          `${set.missing.length} ${set.missing.length === 1 ? 'song has' : 'songs have'} no YouTube match yet — open a track’s menu to choose an upload.`,
+        );
+      }
     } finally {
       setMatching(false);
     }
@@ -186,8 +194,8 @@ export function PlaylistPage() {
               <Badge tone="mint">
                 {fromYouTube
                   ? `All ${playlist.tracks.length} play in full`
-                  : playable.length === playlist.tracks.length
-                    ? `All ${playlist.tracks.length} play here`
+                  : youtubeMatched > 0
+                    ? `${youtubeMatched} of ${playlist.tracks.length} matched on YouTube`
                     : `${playable.length} of ${playlist.tracks.length} play here`}
               </Badge>
             ) : null}
@@ -302,13 +310,12 @@ export function PlaylistPage() {
                 ? `${playlist.tracks.length} songs imported from YouTube with their titles, artwork and real running times. The whole playlist plays in full, in order, in YouTube's official player — Anniefy never downloads or re-hosts the audio, and the ads there pay the rights holders.`
                 : playlist.id.startsWith('deezer:')
                 ? `${playlist.tracks.length} songs from Deezer's catalogue. Pressing play first looks for each song as a full independent upload; the rest play in Deezer's own player — 30 seconds signed out, the whole song once you sign in there. Anniefy never streams or re-hosts their audio itself.`
-                : `Imported from Spotify. ${playable.length} of ${playlist.tracks.length} songs already have a full open upload and play here, in full. Press play and Anniefy matches the rest to the same recording, in the playlist's order: a song with an open upload plays here, and one without keeps its place and plays in the official player that holds it — YouTube for its own upload, or Spotify once you switch on the Spotify player. Nothing is dropped from the playlist.`}
+                : `Imported from Spotify. ${youtubeMatched} of ${playlist.tracks.length} songs are matched to their own YouTube upload and play in full in YouTube's official player, in this playlist's order. Songs with no close match stay marked as unmatched and are never swapped for a different recording. To fix a wrong version, open a track's menu and choose Change YouTube match.`}
             </p>
           ) : null}
           {preparing && preparing.name === playlist.name ? (
             <p className="mt-2 text-[11px] text-mint">
-              Matching {preparing.done} of {preparing.total} songs to open uploads — the ones already found are
-              playing.
+              Getting {preparing.done} of {preparing.total} songs ready — the ones already matched are playing.
             </p>
           ) : null}
           {linkedOnly ? (

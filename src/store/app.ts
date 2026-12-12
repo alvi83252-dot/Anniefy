@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { Account, Artist, Db, LibraryData, Playlist, Submission, Track } from '../types';
+import type { Account, Artist, Db, LibraryData, Playlist, Submission, Track, YoutubeMatch } from '../types';
 import { GUEST_ID, activeLibrary, activeUser, emptyLibrary, loadDb, saveDb, type SaveStatus } from '../lib/db';
 import { hashPassword, normalizeEmail, randomId, validateSignup, verifyPassword } from '../lib/auth';
 import {
@@ -71,6 +71,8 @@ export interface AppState {
   removeTrackFromPlaylist: (id: string, trackId: string) => void;
   reorderPlaylist: (id: string, from: number, to: number) => void;
   saveImportedPlaylist: (playlist: Playlist) => void;
+  /** Stores a corrected YouTube match on every copy of one song. */
+  setTrackYoutube: (id: string, patch: { youtube: YoutubeMatch | null; matchNote?: string | null }) => void;
 
   toggleFollow: (artist: Artist) => void;
   isFollowing: (id: string) => boolean;
@@ -665,6 +667,24 @@ export const useApp = create<AppState>((set, get) => {
         }),
       );
       notify(`“${playlist.name}” added to your library.`);
+    },
+
+    setTrackYoutube: (id, patch) => {
+      const db = structuredClone(get().db);
+      const apply = (track: Track): Track => ({ ...track, ...patch });
+      for (const library of Object.values(db.libraries)) {
+        library.playlists = library.playlists.map((playlist) => ({
+          ...playlist,
+          tracks: playlist.tracks.map((track) => (track.id === id ? apply(track) : track)),
+        }));
+        library.liked = library.liked.map((track) => (track.id === id ? apply(track) : track));
+        library.history = library.history.map((entry) =>
+          entry.track.id === id ? { ...entry, track: apply(entry.track) } : entry,
+        );
+      }
+      db.catalog = db.catalog.map((track) => (track.id === id ? apply(track) : track));
+      commit(db);
+      notify(patch.youtube ? 'YouTube match saved.' : 'YouTube match removed.');
     },
 
     toggleFollow: (artist) => {

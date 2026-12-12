@@ -2,24 +2,30 @@
 
 Anniefy can bring a Spotify playlist into your library. This is an **import**, not a
 streaming bridge: Spotify's Web API does not license third-party apps to stream its
-catalogue. So Anniefy imports metadata and matches each song to a full, honestly licensed
-upload of the same recording. The songs play in Anniefy's own player: there is no Spotify
-player inside the app at all, so nothing stops at a 30-second preview and no ad interrupts
-a set.
+catalogue. So Anniefy imports the metadata and matches each song to its **own YouTube
+upload**, which plays in full inside YouTube's official IFrame Player API, in the app's
+player dock. There is no Spotify player inside the app, so nothing stops at a 30-second
+preview.
 
 ```
-Spotify playlist ──▶ titles, artists, artwork, links
+Spotify playlist ──▶ titles, artists, artwork, links (order kept)
                               │
-                     match (title + artist)
+          match: title + artist + running time, no remix/live/cover
                               ▼
-        playable independent upload ──▶ Anniefy's own player, full song
-        no open upload of that song  ──▶ left out of the set, never swapped
+        matched YouTube upload ──▶ YouTube IFrame Player API, full song
+        no safe match          ──▶ kept, marked "No YouTube match", never swapped
 ```
 
-The matcher lives in `src/lib/match.ts`. It requires **both** a strong title overlap and
-the artist name to appear, so it never silently substitutes a different song. When a match
-is found the Spotify link is kept on the track for attribution and one-tap access to the
-original.
+The matcher lives in `src/lib/youtubeMatch.ts`. It requires a strong title overlap, the
+artist name in the upload's credit **and** a running time that agrees, and it refuses a
+remix, live take, cover or sped-up edit unless the song asked for is that version. A wrong
+match is fixed from the track's **···** menu → **Change YouTube match**, which searches
+YouTube again and lists the real titles for the listener to choose. When a match is found
+the Spotify link is kept on the track for attribution and one-tap access to the original.
+
+Searching uses `api/ytmusic.ts` first (no key, no quota) and falls back to the YouTube Data
+API v3 with `VITE_YOUTUBE_API_KEY`. When neither answers, the song is marked unmatched with
+the reason — the import never invents a success.
 
 ## The easiest path — paste a shared link (no token)
 

@@ -1,7 +1,23 @@
 import { describe, expect, it, vi } from 'vitest';
 
-// Matching is a separate concern (and would call Audius); read the playlist only.
-vi.mock('../src/lib/audius', () => ({ searchTracks: async () => [] }));
+// Matching is a separate concern (and would search YouTube); read the playlist
+// only, and answer one song so the stored match can be checked.
+vi.mock('../src/lib/youtubeMatch', () => ({
+  matchOnYouTube: async (track: { title: string }) =>
+    track.title === 'Song 0'
+      ? {
+          match: {
+            videoId: 'vid000000001',
+            title: 'Song 0',
+            artist: 'Artist',
+            art: null,
+            durationMs: 180_000,
+            variant: null,
+          },
+          reason: null,
+        }
+      : { match: null, reason: 'No YouTube upload of this song was close enough.' },
+}));
 
 const { importPlaylist } = await import('../src/lib/spotify');
 
@@ -114,11 +130,33 @@ describe('reading a whole playlist', () => {
     expect(result.total).toBe(150);
   });
 
-  it('keeps every song playable-through-Spotify when nothing matches', async () => {
+  it('keeps every song in the set when nothing matches, marked honestly', async () => {
     mockSpotify({ total: 120 });
     const result = await run();
-    expect(result.matched).toBe(0);
+    expect(result.matched).toBe(1);
+    expect(result.playlist.tracks).toHaveLength(120);
     expect(result.playlist.tracks.every((track) => track.playable === false)).toBe(true);
+    expect(result.playlist.tracks[1].youtube).toBeNull();
+    expect(result.playlist.tracks[1].matchNote).toMatch(/no YouTube upload/i);
+  });
+
+  it('stores the YouTube video id beside the Spotify song and keeps its order', async () => {
+    mockSpotify({ total: 6 });
+    const result = await run();
+    expect(result.playlist.tracks.map((track) => track.title)).toEqual([
+      'Song 0',
+      'Song 1',
+      'Song 2',
+      'Song 3',
+      'Song 4',
+      'Song 5',
+    ]);
+    // The Spotify identity is kept; the match is stored next to it.
+    expect(result.playlist.tracks[0].source).toBe('spotify');
+    expect(result.playlist.tracks[0].sourceId).toBe('id-0');
+    expect(result.playlist.tracks[0].youtube?.videoId).toBe('vid000000001');
+    expect(result.playlist.tracks[0].externalUrl).toBe('https://open.spotify.com/track/id-0');
+    expect(result.matched).toBe(1);
   });
 
   it('fails with a sentence, not an empty playlist, when Spotify returns nothing', async () => {

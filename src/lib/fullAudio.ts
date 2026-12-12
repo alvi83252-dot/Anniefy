@@ -4,6 +4,7 @@ import * as archive from './providers/archive';
 import * as wikimedia from './providers/wikimedia';
 import * as jamendo from './providers/jamendo';
 import { bestMatch } from './match';
+import { youtubeVideoId } from './youtube';
 
 /**
  * A commercial release that Deezer and Spotify only stream inside their own
@@ -111,6 +112,9 @@ function withDeadline<T>(work: Promise<T>, fallback: T, ms: number, onLate: () =
 }
 
 async function find(original: Track): Promise<Track | null> {
+  // A song already matched to a YouTube upload keeps that upload: its own
+  // rights holder plays it in full, with nothing swapped for another recording.
+  if (youtubeVideoId(original)) return null;
   const query = `${original.title} ${original.artist.split(',')[0] ?? ''}`.trim();
   if (!query) return null;
 

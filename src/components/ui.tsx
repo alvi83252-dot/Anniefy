@@ -133,13 +133,20 @@ export function SectionHeader({
   );
 }
 
-export function Badge({ children, tone = 'muted' }: { children: ReactNode; tone?: 'muted' | 'mint' | 'violet' }) {
+export function Badge({
+  children,
+  tone = 'muted',
+}: {
+  children: ReactNode;
+  tone?: 'muted' | 'mint' | 'violet' | 'pink';
+}) {
   return (
     <span
       className={cn(
         'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium',
         tone === 'mint' && 'border-mint/30 bg-mint/10 text-mint',
         tone === 'violet' && 'border-violet/30 bg-violet/10 text-violet',
+        tone === 'pink' && 'border-pink/30 bg-pink/10 text-pink',
         tone === 'muted' && 'border-line bg-raised text-fog',
       )}
     >

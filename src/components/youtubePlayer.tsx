@@ -1,6 +1,7 @@
-import { Pause, Play, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react';
+import { Pause, Play, RotateCw, SkipBack, SkipForward, Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { usePlayer } from '../store/player';
+import { fmtTime } from '../lib/format';
 import {
   YT_BUFFERING,
   YT_ENDED,
@@ -8,6 +9,7 @@ import {
   YT_PLAYING,
   embedTarget,
   loadYouTubeApi,
+  playerErrorMessage,
   playerVars,
   type YtPlayer,
 } from '../lib/youtubeIframe';
@@ -40,6 +42,10 @@ export function YouTubeDockPlayer({ url, height, mode, openUrl }: Props) {
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [progressMs, setProgressMs] = useState(0);
+  const [durationMs, setDurationMs] = useState(0);
+  /** Bumped by "Try again" so the frame is rebuilt without a reload. */
+  const [attempt, setAttempt] = useState(0);
 
   const videoId = target?.videoId ?? null;
   const playlistId = target?.playlistId ?? null;
@@ -51,6 +57,8 @@ export function YouTubeDockPlayer({ url, height, mode, openUrl }: Props) {
     setStatus('loading');
     setMessage(null);
     setPlaying(false);
+    setProgressMs(0);
+    setDurationMs(0);
     if (!container || (!videoId && !playlistId)) {
       setStatus('error');
       setMessage('This link does not point at a YouTube video or playlist.');
@@ -99,6 +107,7 @@ export function YouTubeDockPlayer({ url, height, mode, openUrl }: Props) {
               setStatus('ready');
             } else if (event.data === YT_ENDED) {
               setPlaying(false);
+              // The queue owns the order: the next song replaces this video.
               if (mode === 'track') next();
             } else {
               setPlaying(false);
@@ -107,15 +116,8 @@ export function YouTubeDockPlayer({ url, height, mode, openUrl }: Props) {
           onError: (event) => {
             if (cancelled) return;
             setPlaying(false);
-            // 101/150: the rights holder disabled embedding. 2/5/100: the video
-            // is unavailable, private or removed. Either way YouTube stays the
-            // owner, so the honest offer is its own player.
             setStatus('error');
-            setMessage(
-              event.data === 101 || event.data === 150
-                ? 'The rights holder does not allow this video to be embedded. Open it in YouTube instead.'
-                : 'YouTube could not play this video. It may be private, blocked or removed.',
-            );
+            setMessage(playerErrorMessage(event.data));
           },
         },
       });
@@ -133,7 +135,7 @@ export function YouTubeDockPlayer({ url, height, mode, openUrl }: Props) {
     };
     // Volume is applied in its own effect so changing it never rebuilds the frame.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [videoId, playlistId, height, mode]);
+  }, [videoId, playlistId, height, mode, attempt]);
 
   // The app's own volume slider drives YouTube's player too.
   useEffect(() => {
@@ -144,6 +146,22 @@ export function YouTubeDockPlayer({ url, height, mode, openUrl }: Props) {
       // Not ready yet; the onReady handler applies it.
     }
   }, [volume, status]);
+
+  // Progress and duration come from the player itself, once a second.
+  useEffect(() => {
+    if (status === 'loading' || status === 'error') return;
+    const tick = window.setInterval(() => {
+      const player = playerRef.current;
+      if (!player) return;
+      try {
+        setProgressMs(player.getCurrentTime() * 1000);
+        setDurationMs(player.getDuration() * 1000);
+      } catch {
+        // The frame may be between videos.
+      }
+    }, 1000);
+    return () => window.clearInterval(tick);
+  }, [status]);
 
   const togglePlay = () => {
     const player = playerRef.current;
@@ -166,6 +184,17 @@ export function YouTubeDockPlayer({ url, height, mode, openUrl }: Props) {
       setMuted(player.isMuted());
     } catch {
       // The frame may still be loading.
+    }
+  };
+
+  const seek = (ms: number) => {
+    const player = playerRef.current;
+    if (!player) return;
+    try {
+      player.seekTo(Math.max(0, ms / 1000), true);
+      setProgressMs(ms);
+    } catch {
+      // Seeking is only available once the video is ready.
     }
   };
 
@@ -199,8 +228,34 @@ export function YouTubeDockPlayer({ url, height, mode, openUrl }: Props) {
       ) : null}
 
       {status === 'error' ? (
-        <div className="absolute inset-0 grid place-items-center bg-ink/80 px-6 text-center text-[11px] leading-relaxed text-fog">
-          {message}
+        <div className="absolute inset-0 grid place-items-center bg-ink/85 px-6 text-center text-[11px] leading-relaxed text-fog">
+          <div className="space-y-2">
+            <p>{message}</p>
+            <button
+              type="button"
+              onClick={() => setAttempt((value) => value + 1)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1 text-[11px] text-chalk transition hover:border-mint/50"
+            >
+              <RotateCw className="h-3 w-3" /> Try again
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {status !== 'error' && durationMs > 0 ? (
+        <div className="flex items-center gap-2 px-2 pt-1.5">
+          <span className="w-9 shrink-0 text-right text-[10px] tabular-nums text-fog">{fmtTime(progressMs)}</span>
+          <input
+            type="range"
+            min={0}
+            max={Math.max(durationMs, 1)}
+            step={1000}
+            value={Math.min(progressMs, durationMs)}
+            onChange={(event) => seek(Number(event.target.value))}
+            aria-label="Seek"
+            className="h-1 w-full accent-mint"
+          />
+          <span className="w-9 shrink-0 text-[10px] tabular-nums text-fog">{fmtTime(durationMs)}</span>
         </div>
       ) : null}
 

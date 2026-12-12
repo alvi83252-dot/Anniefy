@@ -157,7 +157,7 @@ const cafe = await context.newPage();
 await goto(`${BASE}playlist/spotify~3HI23UgK9Vnp085nnHh8jt`, cafe);
 await cafe.getByRole('heading', { name: 'Cafe', exact: true }).waitFor({ timeout: 25_000 });
 const cafeRows = await cafe.getByRole('button', { name: /^More options for/ }).count();
-const cafeBadge = await cafe.getByText(/\d+ of 98 play here|All 98 play here/).count();
+const cafeBadge = await cafe.getByText(/\d+ of 98 (play here|matched on YouTube)|All 98 play here/).count();
 const cafeSpotify = await cafe.locator('iframe[src*="open.spotify.com"]').count();
 check('shared playlist link lists the whole import', cafeRows === 98 && cafeBadge === 1, `${cafeRows} tracks`);
 check('imported playlist page has no Spotify player', cafeSpotify === 0);

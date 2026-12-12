@@ -18,6 +18,9 @@ export interface YtPlayer {
   unMute(): void;
   isMuted(): boolean;
   getPlayerState(): number;
+  getCurrentTime(): number;
+  getDuration(): number;
+  seekTo(seconds: number, allowSeekAhead: boolean): void;
   destroy(): void;
 }
 
@@ -131,3 +134,25 @@ export function playerVars(): Record<string, string | number> {
 }
 
 export const YT_HOST = NOCOOKIE_HOST;
+
+/**
+ * What each documented error code means, in words a listener can act on.
+ * 2/5/100 are the video's own problem; 101/150 are embedding disabled. Age,
+ * region and copyright blocks arrive as 100 or 150, so the last sentence
+ * names them instead of inventing a different cause.
+ */
+export function playerErrorMessage(code: number): string {
+  switch (code) {
+    case 2:
+      return 'That video id is not valid. Choose another upload from the track menu.';
+    case 5:
+      return 'This browser could not play the video. Reload the page, then press play again.';
+    case 100:
+      return 'That video is private, removed or blocked in this region. Choose another upload from the track menu.';
+    case 101:
+    case 150:
+      return 'The rights holder does not allow this video to be embedded. Choose another upload from the track menu.';
+    default:
+      return 'YouTube could not play this video. It may be age-restricted, blocked by copyright or unavailable here.';
+  }
+}
