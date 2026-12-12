@@ -17,9 +17,8 @@ vi.mock('../src/lib/youtube', async (importOriginal) => {
   };
 });
 
-const { clearMatchCache, matchOnYouTube, pickMatch, searchCandidates, variantOf } = await import(
-  '../src/lib/youtubeMatch'
-);
+const { clearMatchCache, matchOnYouTube, pickMatch, searchCandidates, songCredit, variantOf } =
+  await import('../src/lib/youtubeMatch');
 
 function spotify(overrides: Partial<Track> = {}): Track {
   return {
@@ -101,8 +100,23 @@ describe('picking a match', () => {
     expect(pickMatch(spotify(), [upload({ durationMs: 340_000 })])).toBeNull();
   });
 
+  it('accepts a different master that is a few seconds off', () => {
+    // 202 s against 218 s: the same song with a longer outro.
+    expect(pickMatch(spotify(), [upload({ durationMs: 218_000 })])?.videoId).toBe('vid000000001');
+  });
+
+  it('matches a title that carries the upload credit', () => {
+    const id = spotify({ title: 'Marshmello - Summer (Official Music Video) with Lele Pons', artist: 'marshmello', durationMs: 170_000 });
+    const found = pickMatch(id, [upload({ title: 'Summer', artist: 'Marshmello', attribution: 'Marshmello', durationMs: 170_000 })]);
+    expect(found?.videoId).toBe('vid000000001');
+  });
+
   it('refuses a different artist', () => {
-    expect(pickMatch(spotify(), [upload({ artist: 'Someone Else', title: 'Blinding Lights' })])).toBeNull();
+    expect(
+      pickMatch(spotify(), [
+        upload({ artist: 'Someone Else', attribution: 'Someone Else', title: 'Blinding Lights' }),
+      ]),
+    ).toBeNull();
   });
 
   it('refuses a different song', () => {
@@ -115,6 +129,26 @@ describe('picking a match', () => {
       upload({ sourceId: 'vid000000003', title: 'The Weeknd - Blinding Lights', artist: 'The Weeknd' }),
     ]);
     expect(match?.videoId).toBe('vid000000003');
+  });
+});
+
+describe('reading the credit an imported title carries', () => {
+  it('reads the artist from an upload-style title', () => {
+    const id = spotify({ title: 'FloyyMenor - GATA ONLY ft. Cris MJ (LetraLyrics)', artist: 'Captain Black' });
+    expect(songCredit(id).artist).toBe('FloyyMenor');
+    expect(songCredit(id).title).toContain('GATA ONLY');
+  });
+
+  it('keeps a title whose dash introduces a feature, not an artist', () => {
+    const id = spotify({ title: 'Ojos Marrones - Con Sebastián Yatra', artist: 'Lasso, Sebastian Yatra' });
+    expect(songCredit(id)).toEqual({
+      title: 'Ojos Marrones - Con Sebastián Yatra',
+      artist: 'Lasso, Sebastian Yatra',
+    });
+  });
+
+  it('leaves a plain title alone', () => {
+    expect(songCredit(spotify()).title).toBe('Blinding Lights');
   });
 });
 
@@ -173,6 +207,36 @@ describe('matching a Spotify song', () => {
     await matchOnYouTube(spotify());
     await matchOnYouTube(spotify());
     expect(ytmusicSearch).toHaveBeenCalledTimes(1);
+  });
+
+  it('accepts an upload whose artist credit is only in the channel name', async () => {
+    // A lyric channel uploads "The Weeknd - Blinding Lights" under its own name.
+    ytmusicSearch.mockResolvedValue([
+      upload({ title: 'Blinding Lights', artist: '7clouds', attribution: 'The Weeknd' }),
+    ]);
+    const result = await matchOnYouTube(spotify());
+    expect(result.match?.videoId).toBe('vid000000001');
+  });
+
+  it('does not spend Data API quota when the free Music search answers nothing', async () => {
+    ytmusicSearch.mockResolvedValue([]);
+    const result = await matchOnYouTube(spotify());
+    expect(result.match).toBeNull();
+    expect(searchTracks).not.toHaveBeenCalled();
+  });
+
+  it('tries one more wording when the first search finds no song at all', async () => {
+    ytmusicSearch.mockResolvedValueOnce([]).mockResolvedValueOnce([upload()]);
+    const result = await matchOnYouTube(spotify());
+    expect(result.match?.videoId).toBe('vid000000001');
+    expect(ytmusicSearch).toHaveBeenCalledTimes(2);
+    expect(String(ytmusicSearch.mock.calls[1]?.[0])).toBe('Blinding Lights The Weeknd official audio');
+  });
+
+  it('stops at two wordings so a lookup stays cheap', async () => {
+    ytmusicSearch.mockResolvedValue([]);
+    await matchOnYouTube(spotify());
+    expect(ytmusicSearch).toHaveBeenCalledTimes(2);
   });
 });
 

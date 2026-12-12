@@ -10,7 +10,7 @@ import {
   storeSpotifyToken,
   type ImportResult,
 } from '../lib/spotify';
-import { resolveSpotifyLink } from '../lib/spotifyLink';
+import { importSpotifyLink, LinkTracksUnavailable, resolveSpotifyLink } from '../lib/spotifyLink';
 import { importYoutubePlaylist, youtubeEnabled, type YoutubeImport } from '../lib/youtube';
 import { toPathId } from '../lib/ids';
 import { useApp } from '../store/app';
@@ -28,6 +28,7 @@ export function ImportPage() {
   const [busy, setBusy] = useState<'link' | 'match' | null>(null);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [linkNote, setLinkNote] = useState<string | null>(null);
 
   // YouTube is the one source that plays mainstream releases in full, so its
   // import is its own panel rather than an advanced option.
@@ -64,9 +65,15 @@ export function ImportPage() {
     setMatched(null);
     setProgress(null);
     setError(null);
+    setLinkNote(null);
   };
 
-  /** No token, no sign-in: just the shared link. */
+  /**
+   * No token and no sign-in: the public playlist view carries every song, and
+   * the deployment's function reads it. Each song is then matched to its own
+   * upload, so the playlist really plays. A host with no function can still add
+   * the link's public name and cover, and says why it stopped there.
+   */
   const addByLink = async () => {
     if (!parsePlaylistId(playlistUrl)) {
       setError('Paste a full Spotify playlist link, or just its 22-character id.');
@@ -74,15 +81,34 @@ export function ImportPage() {
     }
     setBusy('link');
     setError(null);
+    setLinkNote(null);
     setMatched(null);
+    setLinked(null);
+    setProgress({ done: 0, total: 0 });
     try {
-      const playlist = await resolveSpotifyLink(playlistUrl);
-      saveImported(playlist);
-      setLinked(playlist);
+      const imported = await importSpotifyLink(playlistUrl, {
+        onProgress: (done, total) => setProgress({ done, total }),
+      });
+      saveImported(imported.playlist);
+      setMatched(imported);
     } catch (problem) {
-      setError(problem instanceof Error ? problem.message : 'That link could not be added. Try another.');
+      if (problem instanceof LinkTracksUnavailable) {
+        try {
+          const playlist = await resolveSpotifyLink(playlistUrl);
+          saveImported(playlist);
+          setLinked(playlist);
+          setLinkNote(
+            'This copy of Anniefy has no playlist reader deployed, so the link was added with its name and cover only. The site on Vercel reads and matches every song.',
+          );
+        } catch (fallback) {
+          setError(fallback instanceof Error ? fallback.message : 'That link could not be added. Try another.');
+        }
+      } else {
+        setError(problem instanceof Error ? problem.message : 'That playlist could not be imported. Try again.');
+      }
     } finally {
       setBusy(null);
+      setProgress(null);
     }
   };
 
@@ -136,8 +162,9 @@ export function ImportPage() {
         </Badge>
         <h1 className="mt-3 font-display text-3xl font-bold tracking-tight sm:text-4xl">Bring your playlist over</h1>
         <p className="mt-2 text-sm leading-relaxed text-fog">
-          Paste a shared link and the playlist is added to your library, playing here inside Anniefy. No account, no
-          access token — nothing opens in another app or tab.
+          Paste any public Spotify playlist link. Anniefy reads its real songs — title, artist, cover and order — and
+          matches each one to its own YouTube upload, so the whole playlist plays here in full. No account and no access
+          token, and nothing opens in another app or tab.
         </p>
       </header>
 
@@ -148,15 +175,22 @@ export function ImportPage() {
           </p>
           <p className="mt-2 text-sm leading-relaxed text-fog">
             {matched
-              ? `“${matched.playlist.name}” is in your library with ${matched.total} tracks. ${matched.matched} of them are matched to their own YouTube upload and play in full in YouTube's official player. A song with no safe match stays marked as unmatched, and every row's menu can change the match.`
-              : `“${added.name}” is ready. Open it and press play: Anniefy matches its songs to open uploads of the same recording and plays them here, in order — no Spotify player and no 30-second cut-off. A shared link carries no track list, so the advanced import below is what fills it in.`}
+              ? `“${matched.playlist.name}” is in your library with ${matched.total} songs. ${matched.matched} of them are matched to their own YouTube upload and play in full in YouTube’s official player. ${matched.total - matched.matched} have no safe match, so they stay marked unmatched, and every row’s menu can change a match.`
+              : `“${added.name}” is ready. Open it and press play: Anniefy matches its songs to open uploads of the same recording and plays them here, in order — no Spotify player and no 30-second cut-off.`}
           </p>
+          {matched?.truncated ? (
+            <p className="mt-2 text-xs leading-relaxed text-pink">
+              Spotify’s public view lists the first 100 songs. Add these, then read the rest with a token in the advanced
+              option below — the songs already imported stay.
+            </p>
+          ) : null}
           {matched && matched.reported > matched.total ? (
             <p className="mt-2 text-xs leading-relaxed text-pink">
               Spotify lists {matched.reported} songs but only {matched.total} could be read. Import again to fetch the
               rest — nothing already added is lost.
             </p>
           ) : null}
+          {linkNote ? <p className="mt-2 text-xs leading-relaxed text-pink">{linkNote}</p> : null}
           <div className="mt-4 flex flex-wrap gap-2">
             <Link
               to={`/playlist/${toPathId(added.id)}`}
@@ -176,8 +210,8 @@ export function ImportPage() {
           </div>
           {linked && !matched ? (
             <p className="mt-3 text-[11px] leading-relaxed text-fog/80">
-              Want each song matched to a full independent upload instead? Open the advanced option below and import
-              again — it replaces this copy with matched tracks where they exist.
+              To read its songs and play them, open the advanced option below and import again — it replaces this copy
+              with the real tracks where a safe match exists.
             </p>
           ) : null}
         </div>
@@ -253,12 +287,25 @@ export function ImportPage() {
             className="mt-2 h-11 w-full rounded-xl border border-line bg-ink px-3 text-sm outline-none focus:border-violet/50"
           />
           <p className="mt-1.5 text-[11px] leading-relaxed text-fog">
-            Any public playlist, or one shared with you. Paste as many as you like — nothing needs to be installed or
-            signed in.
+            Any public playlist. Paste as many links as you like — nothing needs to be installed or signed in.
           </p>
         </div>
 
         {error ? <p className="rounded-xl border border-pink/30 bg-pink/5 px-3 py-2 text-sm text-pink">{error}</p> : null}
+
+        {busy === 'link' && progress && progress.total > 0 ? (
+          <div>
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-line">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-violet to-mint transition-all"
+                style={{ width: `${Math.round((progress.done / progress.total) * 100)}%` }}
+              />
+            </div>
+            <p className="mt-1.5 text-[11px] text-fog">
+              Matching {progress.done} of {progress.total} songs to YouTube uploads…
+            </p>
+          </div>
+        ) : null}
 
         <button
           type="button"
@@ -267,18 +314,18 @@ export function ImportPage() {
           className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-violet via-pink to-mint px-5 py-2.5 text-sm font-semibold text-ink disabled:opacity-60"
         >
           {busy === 'link' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Import className="h-4 w-4" />}
-          {busy === 'link' ? 'Adding…' : 'Add playlist'}
+          {busy === 'link' ? 'Reading the playlist…' : 'Import playlist'}
         </button>
       </section>
 
       <details className="rounded-2xl border border-line bg-surface/40 p-5">
         <summary className="cursor-pointer text-sm font-medium">
-          Advanced — read every song and match it to YouTube
+          Advanced — private playlists and more than 100 songs
         </summary>
         <p className="mt-2 text-[11px] leading-relaxed text-fog">
-          Spotify does not let a website read a playlist's track list without a sign-in, so a shared link is only a
-          name and a cover. Add a token here and Anniefy reads every title, then matches it to its own YouTube upload:
-          same song, same artist and a running time that agrees, so the song plays in full in YouTube's official player.
+          A public link is read from Spotify’s own public playlist view, which stops at its first 100 songs. A token
+          reads every page through Spotify’s Web API instead — so it works for private playlists too — and Anniefy
+          matches each song to its own upload: same title, same artist and a running time that agrees.
         </p>
 
         <div className="mt-3 rounded-xl border border-line bg-ink/60 p-3">
@@ -342,7 +389,7 @@ export function ImportPage() {
           <ShieldCheck className="h-4 w-4 text-mint" /> What this does and does not do
         </h2>
         <ul className="mt-3 space-y-2 text-xs leading-relaxed text-fog">
-          <li>· A shared link needs no sign-in: Anniefy reads the public name and cover only.</li>
+          <li>· A public link needs no sign-in: Anniefy reads its real songs from Spotify’s public playlist view.</li>
           <li>· Each imported song plays in full in YouTube's official player inside Anniefy once it is matched.</li>
           <li>· A match needs the same title, artist and running time — never a remix, cover or live take.</li>
           <li>· An unmatched song is marked as unmatched, and its track menu can pick another upload.</li>

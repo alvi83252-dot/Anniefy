@@ -23,27 +23,40 @@ match is fixed from the track's **···** menu → **Change YouTube match**, wh
 YouTube again and lists the real titles for the listener to choose. When a match is found
 the Spotify link is kept on the track for attribution and one-tap access to the original.
 
-Searching uses `api/ytmusic.ts` first (no key, no quota) and falls back to the YouTube Data
-API v3 with `VITE_YOUTUBE_API_KEY`. When neither answers, the song is marked unmatched with
-the reason — the import never invents a success.
+Searching uses `api/ytmusic.ts` first (no key, no quota). Its answer is final: an honest
+empty list never spends 100 units of the YouTube Data API v3 quota on the same words. The
+Data API (with `VITE_YOUTUBE_API_KEY`) is the fallback when the Music function is not
+deployed, and then only one wording is tried. When neither answers, the song is marked
+unmatched with the reason — the import never invents a success.
+
+An answer is remembered for half an hour in memory and, for a hit, on the device, so
+re-importing the same playlist or starting a second set costs no lookup at all.
 
 ## The easiest path — paste a shared link (no token)
 
-Open **Import**, paste any public playlist link and press **Add playlist**. Nothing is
-signed in: Anniefy reads only the playlist's public name and cover from Spotify's
-CORS-enabled oEmbed endpoint and saves it to your library.
-
-A link alone cannot read the track list — Spotify's Web API requires a token for that, and
-its embed HTML is not readable cross-origin. A link-only playlist therefore opens as a name
-and a cover; the advanced option below reads every song and matches it to an open upload,
-which is what makes it play here.
+Open **Import**, paste any public playlist link and press **Import playlist**. No sign-in is
+needed: Spotify's public embed view of a playlist carries its whole track list, the function
+in `api/spotify.ts` reads that view for the browser (the page itself has no CORS header and
+cannot be read from a page), and each song is matched to its own YouTube upload.
 
 ```
-shared link ──▶ oEmbed (name + cover only)
-                      │
-                      ▼
-        playlist page ──▶ "Import its songs" → advanced import
+shared link ──▶ /api/spotify?id=… ──▶ titles, artists, running times, order
+                                             │
+                     match by title + artist + running time
+                                             ▼
+                       /playlist/spotify~… plays in full in YouTube’s player
 ```
+
+- The function returns metadata only: id, title, artist, running time and whether Spotify
+  says the song is playable. It never requests or passes on audio.
+- Spotify's public view stops at its **first 100 songs**. The import says so, and the
+  advanced option below reads the rest with a token. Playlists of 100 or fewer import in
+  full.
+- On a host with no function (a static GitHub Pages deploy), the request comes back as the
+  app's HTML. The app then adds the link's public name and cover through Spotify's
+  CORS-enabled oEmbed endpoint, says why it stopped there, and never reports a false import.
+- A private playlist has no public view. It needs the token below; the import says that in
+  a sentence instead of adding an empty playlist.
 
 ## Option A — paste an access token (works immediately)
 
@@ -53,8 +66,9 @@ shared link ──▶ oEmbed (name + cover only)
    to obtain a user access token with these scopes:
    - `playlist-read-private` — your private playlists
    - `playlist-read-collaborative` — shared playlists
-3. Open **Anniefy → Import**, paste the token, keep the playlist link and press
-   **Import playlist**.
+3. Open **Anniefy → Import → Advanced**, paste the token, keep the playlist link and press
+   **Import with matching**. Use it for a private playlist, or for a public one longer than
+   100 songs.
 
 Access tokens expire after about an hour. Anniefy stores the token in
 `sessionStorage` for the current tab only; it is never written to disk, never committed
@@ -160,14 +174,16 @@ with my taste**, which weaves in what the listener already likes and plays.
 
 ## Limits and behaviour
 
-- The whole playlist is read — every song up to Spotify's 10,000-item limit, 100 per
-  request. Paging is driven by the playlist's own `total` and by the length of each answer,
-  never by `next`, because Spotify has answered a complete playlist in one page with
-  `next: null`; offsets advance by what arrived, so a short page cannot skip songs. Both
-  the 2026 `/items` endpoint (with its `item` field) and the older `/tracks` one are read.
+- With a token the whole playlist is read — every song up to Spotify's 10,000-item limit,
+  100 per request. Paging is driven by the playlist's own `total` and by the length of each
+  answer, never by `next`, because Spotify has answered a complete playlist in one page with
+  `next: null`; offsets advance by what arrived, so a short page cannot skip songs. Both the
+  2026 `/items` endpoint (with its `item` field) and the older `/tracks` one are read.
+- A shared link reads Spotify's public view, which holds the first 100 songs. The import
+  reports that limit instead of passing silently.
 - The import reports what Spotify says the playlist holds, so a short read is shown instead
   of passing silently.
-- Matching runs four lookups at a time with progress shown in the UI.
+- Matching runs three lookups at a time with progress shown in the UI.
 - Re-importing the same playlist replaces the previous copy (the playlist id is stable).
 - A failed match is **not** an error and never a substitute: the song keeps its Spotify link
   for attribution and is never swapped for a different recording. It plays in the official
@@ -182,11 +198,12 @@ with my taste**, which weaves in what the listener already likes and plays.
 - Offer a track as playable when the audio is not licensed for it.
 
 The bundled **Cafe** playlist (`src/data/cafe.json`, built with
-`npm run seed:cafe`) is an example of the import output: 98 tracks imported with the
-listener's permission, 34 of them matched to independent uploads that stream in full. The
-other 64 are offered to the lookup again whenever a set starts, and stay out of the set
-until an open upload of the same recording exists — Anniefy never plays a different
-recording in their place.
+`npm run seed:cafe`) is an example of the import output. Re-measured against the free
+YouTube Music search: **72 of its 98 songs** match an upload of the same recording. The
+other 26 stay unmatched, and most of them are remixes, covers, bootlegs and 8D or slowed
+edits — different recordings that have no upload of their own, so the original is never
+played in their place. Each of those rows keeps its place, says “No YouTube match”, and can
+be matched by hand from its **···** menu.
 
 ## Rebuilding the bundled import
 

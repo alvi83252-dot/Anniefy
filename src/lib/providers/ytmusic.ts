@@ -25,6 +25,11 @@ export function ytmusicStatus(): ProviderStatus {
   return down ? 'needs-backend' : 'live';
 }
 
+/** False once an answer showed this host has no Music function to call. */
+export function ytmusicAvailable(): boolean {
+  return !down;
+}
+
 /** One row of the function's answer, already reduced to what a track needs. */
 export interface YtSong {
   videoId: string;

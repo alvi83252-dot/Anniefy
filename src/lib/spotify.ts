@@ -323,6 +323,90 @@ export interface ImportResult {
   matched: number;
   /** What Spotify says the playlist holds, so a short read can be reported. */
   reported: number;
+  /** True when the public view stopped at its 100-song limit. */
+  truncated?: boolean;
+}
+
+/** One song, in the shape both imports read it in. */
+export interface SpotifySong {
+  id: string;
+  title: string;
+  artist: string;
+  album?: string | null;
+  albumId?: string | null;
+  art?: string | null;
+  durationMs: number;
+  year?: string | null;
+  spotifyUrl?: string | null;
+  artistId?: string | null;
+  /** False when Spotify says the recording cannot play in this region. */
+  playable?: boolean;
+}
+
+/**
+ * The stored song. Its Spotify identity is kept in full — id, link, album,
+ * cover and running time — and the YouTube match is added next to it, so the
+ * order and the metadata of the original playlist never move.
+ */
+export function spotifyTrack(song: SpotifySong): Track {
+  return {
+    id: `spotify:${song.id}`,
+    source: 'spotify',
+    sourceId: song.id,
+    title: song.title,
+    artist: song.artist,
+    artistId: song.artistId ?? null,
+    album: song.album ?? null,
+    albumId: song.albumId ?? null,
+    art: song.art ?? null,
+    durationMs: song.durationMs,
+    genre: null,
+    mood: null,
+    year: song.year ?? null,
+    license: 'Spotify · matched to an open upload on play',
+    attribution: song.artist,
+    permalink: null,
+    externalUrl: song.spotifyUrl ?? null,
+    audioUrl: null,
+    playable: false,
+    youtube: null,
+    matchNote:
+      song.playable === false
+        ? 'Spotify cannot play this recording in this region, so no upload is expected.'
+        : null,
+  };
+}
+
+/**
+ * Matches every song to its own upload and keeps the failed ones in place,
+ * marked with the reason. `concurrency` stays small: the free Music search has
+ * no quota to spend, but a polite pace keeps a long import from being throttled.
+ */
+export async function matchSpotifyTracks(
+  stubs: readonly Track[],
+  options: { onProgress?: (done: number, total: number) => void; signal?: AbortSignal; concurrency?: number } = {},
+): Promise<Track[]> {
+  let done = 0;
+  return mapLimit(stubs, options.concurrency ?? 3, async (stub) => {
+    if (options.signal?.aborted) return stub;
+    let result: { match: Track['youtube']; reason: string | null } = { match: null, reason: null };
+    try {
+      result = await matchOnYouTube(stub, { signal: options.signal });
+    } catch (error) {
+      result = {
+        match: null,
+        reason: error instanceof Error ? error.message : 'YouTube could not be searched for this song.',
+      };
+    } finally {
+      done += 1;
+      options.onProgress?.(done, stubs.length);
+    }
+    // The Spotify entry keeps its id, title, artist and place in the list; the
+    // match is stored beside it, so the original order and metadata never move.
+    return result.match
+      ? { ...stub, youtube: result.match, matchNote: null }
+      : { ...stub, youtube: null, matchNote: result.reason ?? 'No YouTube match found for this song.' };
+  });
 }
 
 export interface ImportOptions {
@@ -403,56 +487,23 @@ export async function importPlaylist({ playlistId, token, onProgress, signal }: 
     throw new Error('Spotify returned no songs for that playlist. Check that it is public, or that you own it.');
   }
 
-  const stubs: Track[] = [];
-  for (const track of raw) {
-    stubs.push({
-      id: `spotify:${track.id}`,
-      source: 'spotify',
-      sourceId: track.id,
+  const stubs: Track[] = raw.map((track) =>
+    spotifyTrack({
+      id: track.id,
       title: track.name,
       artist: track.artists.map((a) => a.name).join(', '),
       artistId: track.artists[0] ? `spotify:${track.artists[0].id}` : null,
       album: track.album?.name ?? null,
-      albumId: null,
       art: track.album?.images?.[0]?.url ?? null,
       durationMs: track.duration_ms,
-      genre: null,
-      mood: null,
       year: (track.album?.release_date ?? '').slice(0, 4) || null,
-      license: 'Spotify · matched to an open upload on play',
-      attribution: track.artists.map((a) => a.name).join(', '),
-      permalink: null,
-      externalUrl: track.external_urls?.spotify ?? null,
-      audioUrl: null,
-      playable: false,
-      youtube: null,
-      matchNote: null,
-    });
-  }
+      spotifyUrl: track.external_urls?.spotify ?? null,
+    }),
+  );
 
-  let done = 0;
-  // Two lookups at a time: enough to finish a long playlist quickly without
-  // spending YouTube's daily search quota faster than it can be reported.
-  const matched = await mapLimit(stubs, 2, async (stub) => {
-    if (signal?.aborted) return stub;
-    let result: { match: Track['youtube']; reason: string | null } = { match: null, reason: null };
-    try {
-      result = await matchOnYouTube(stub, { signal });
-    } catch (error) {
-      result = {
-        match: null,
-        reason: error instanceof Error ? error.message : 'YouTube could not be searched for this song.',
-      };
-    } finally {
-      done += 1;
-      onProgress?.(done, stubs.length);
-    }
-    // The Spotify entry keeps its id, title, artist and place in the list; the
-    // match is stored beside it, so the original order and metadata never move.
-    return result.match
-      ? { ...stub, youtube: result.match, matchNote: null }
-      : { ...stub, youtube: null, matchNote: result.reason ?? 'No YouTube match found for this song.' };
-  });
+  // Three lookups at a time: the free Music search has no quota to spend, so a
+  // long playlist finishes quickly without hammering the catalogue.
+  const matched = await matchSpotifyTracks(stubs, { onProgress, signal, concurrency: 3 });
 
   const now = Date.now();
   return {
