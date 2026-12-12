@@ -2,6 +2,7 @@ import type { Track } from '../../types';
 import type { ProviderStatus } from './types';
 import { getJson } from './http';
 import { readCredit } from '../youtube';
+import { apiCandidates } from '../apiBase';
 
 /**
  * YouTube Music is the largest catalogue of official uploads available without
@@ -96,21 +97,33 @@ export async function search(query: string, limit = 20, signal?: AbortSignal): P
   if (!term) return [];
 
   const size = Math.min(30, Math.max(4, limit));
-  try {
-    const body = await getJson<YtAnswer>(
-      `${PROXY}?q=${encodeURIComponent(term)}&limit=${size}`,
-      { ttlMs: 10 * 60_000, timeoutMs: 9_000, retries: 0, signal },
-    );
-    down = false;
-    const songs = Array.isArray(body.songs) ? body.songs : [];
-    return songs
-      .map((song) => toTrack(song))
-      .filter((track): track is Track => Boolean(track))
-      .slice(0, size);
-  } catch (error) {
-    // On a static host `/api/ytmusic` answers with the page itself, so the
-    // source rests instead of failing every search from now on.
-    down = missingServer(error);
-    throw error;
+  // This host's function first; a static host (GitHub Pages) and the Android
+  // shell have none, so the public deployment answers instead.
+  const endpoints = [PROXY, ...apiCandidates('/api/ytmusic')].filter(
+    (value, index, all) => all.indexOf(value) === index,
+  );
+
+  let lastError: unknown = null;
+  for (const endpoint of endpoints) {
+    try {
+      const body = await getJson<YtAnswer>(
+        `${endpoint}?q=${encodeURIComponent(term)}&limit=${size}`,
+        { ttlMs: 10 * 60_000, timeoutMs: 9_000, retries: 0, signal },
+      );
+      down = false;
+      const songs = Array.isArray(body.songs) ? body.songs : [];
+      return songs
+        .map((song) => toTrack(song))
+        .filter((track): track is Track => Boolean(track))
+        .slice(0, size);
+    } catch (error) {
+      lastError = error;
+      // A missing function is worth another host; a timeout is not.
+      if (!missingServer(error)) break;
+    }
   }
+
+  // Every host is out, so the source rests instead of failing each search.
+  down = true;
+  throw lastError instanceof Error ? lastError : new Error('YouTube Music could not be reached.');
 }

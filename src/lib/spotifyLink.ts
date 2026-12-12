@@ -1,4 +1,5 @@
 import type { Playlist } from '../types';
+import { apiCandidates } from './apiBase';
 import {
   matchSpotifyTracks,
   parsePlaylistId,
@@ -128,39 +129,59 @@ export async function readLinkedPlaylist(
   signal?.addEventListener('abort', abort, { once: true });
   const timer = setTimeout(abort, 20_000);
 
+  // The function on this host first, then the public deployment: a static host
+  // and the Android shell have no function of their own.
+  const endpoints = [importEndpoint(), ...apiCandidates('/api/spotify')].filter(
+    (value, index, all) => all.indexOf(value) === index,
+  );
+
   try {
-    const res = await fetch(`${importEndpoint()}?id=${id}`, {
-      signal: controller.signal,
-      headers: { accept: 'application/json' },
-    });
-    const text = await res.text();
-    let body: Answer;
-    try {
-      body = JSON.parse(text) as Answer;
-    } catch {
-      // The app's own HTML came back: this host has no function to call.
-      throw new LinkTracksUnavailable();
-    }
-    if (!res.ok) {
-      if (body.error === 'playlist_not_found') {
-        throw new Error(
-          'Spotify has no public view of that playlist. Check the link, or use a public playlist.',
-        );
+    let missing = 0;
+    for (const endpoint of endpoints) {
+      let body: Answer;
+      try {
+        const res = await fetch(`${endpoint}?id=${id}`, {
+          signal: controller.signal,
+          headers: { accept: 'application/json' },
+        });
+        const text = await res.text();
+        try {
+          body = JSON.parse(text) as Answer;
+        } catch {
+          // The app's own HTML came back: this host has no function to call.
+          throw new LinkTracksUnavailable();
+        }
+        if (!res.ok) {
+          if (body.error === 'playlist_not_found') {
+            throw new Error(
+              'Spotify has no public view of that playlist. Check the link, or use a public playlist.',
+            );
+          }
+          throw new Error(body.hint ?? 'The playlist could not be read. Try again in a moment.');
+        }
+      } catch (error) {
+        if (error instanceof LinkTracksUnavailable) {
+          missing += 1;
+          continue;
+        }
+        throw error;
       }
-      throw new Error(body.hint ?? 'The playlist could not be read. Try again in a moment.');
+
+      const tracks = Array.isArray(body.tracks) ? body.tracks : [];
+      if (tracks.length === 0) {
+        throw new Error('Spotify returned no songs for that playlist. Check that it is public.');
+      }
+      return {
+        id,
+        name: body.name?.trim() || 'Spotify playlist',
+        owner: body.owner?.trim() || null,
+        cover: body.cover ?? null,
+        tracks,
+        truncated: Boolean(body.truncated),
+      };
     }
-    const tracks = Array.isArray(body.tracks) ? body.tracks : [];
-    if (tracks.length === 0) {
-      throw new Error('Spotify returned no songs for that playlist. Check that it is public.');
-    }
-    return {
-      id,
-      name: body.name?.trim() || 'Spotify playlist',
-      owner: body.owner?.trim() || null,
-      cover: body.cover ?? null,
-      tracks,
-      truncated: Boolean(body.truncated),
-    };
+    if (missing === endpoints.length) throw new LinkTracksUnavailable();
+    throw new Error('The playlist could not be read. Try again in a moment.');
   } catch (error) {
     if (error instanceof LinkTracksUnavailable) throw error;
     if (signal?.aborted) throw new Error('Import cancelled.');
