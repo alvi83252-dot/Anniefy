@@ -230,6 +230,43 @@ Capacitor-shaped so it can be added later without touching the website:
   plugin shape around `AVPlayer`/`MPNowPlayingInfoCenter` — the JS contract in
   `src/lib/nativePlayback.ts` does not need to change.
 
+## What keeps playing when the screen locks
+
+The app has exactly one player that can run in the background: the Media3
+session in `PlaybackService`. It is a foreground service with a media
+notification, lock-screen Play/Pause/Next/Previous, audio focus, a partial wake
+lock and `WAKE_MODE_NETWORK`, so the WebView can be suspended without stopping
+the sound. The web app never touches it: in a browser the same buttons drive the
+HTML5 engine.
+
+| Where the audio comes from | Screen locked | Why |
+| --- | --- | --- |
+| Audius artist uploads | Continues | MP3/stream played by the Media3 service |
+| Internet Archive, Wikimedia Commons, Jamendo | Continues | Licensed open audio, same service |
+| A song saved for offline use | Continues | Local `file://` audio, same service |
+| YouTube, including Spotify imports matched to YouTube | Stops | The official IFrame player has no background mode, and pulling its audio out is not allowed |
+| Spotify Web Playback SDK (opt-in, Premium) | Stops | It streams inside the WebView, which Android throttles |
+| Deezer widget | Stops | It is an iframe |
+
+A YouTube song is not lost when the phone locks: the dock now saves the second
+it reached and seeks back to it when the player comes back, so unlocking or
+reopening the app resumes the same song at the same place. For listening with
+the screen off, use the **YouTube app** button in the dock (YouTube Premium
+keeps playing with the screen off), or play songs Anniefy streams itself.
+
+### Testing it on a phone
+
+1. Install the release APK and grant the notification permission.
+2. Play a song from a shelf or an Audius playlist (not a Spotify or YouTube import).
+3. Lock the phone. Sound must continue and the lock screen must show the song
+   with Play/Pause and Next/Previous.
+4. Call the phone from another device. The music pauses, then resumes by itself
+   when the call ends.
+5. Open another app, then return. The same song must still be playing at the
+   right second.
+6. On Xiaomi, Redmi, OnePlus, Samsung and Huawei, set the app's battery use to
+   **Unrestricted** first; those systems freeze background media otherwise.
+
 ## Troubleshooting
 
 - **`SDK location not found`** — set `ANDROID_HOME` or add `sdk.dir` to
