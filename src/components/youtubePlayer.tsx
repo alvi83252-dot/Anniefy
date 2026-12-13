@@ -26,6 +26,54 @@ interface Props {
 type Status = 'loading' | 'ready' | 'blocked' | 'error';
 
 /**
+ * YouTube's player has no background service, so a locked screen, a killed
+ * WebView or a page refresh rebuilds it from zero. Keeping the last second of
+ * the current video means the listener comes back to the same place instead of
+ * the start of the song. A position older than fifteen minutes is ignored, so a
+ * song played again later still starts at its beginning.
+ */
+const POSITION_KEY = 'anniefy.youtube.position.v1';
+
+interface SavedPosition {
+  videoId: string;
+  seconds: number;
+  at: number;
+}
+
+function readPosition(videoId: string | null): number | null {
+  if (!videoId) return null;
+  try {
+    const raw = localStorage.getItem(POSITION_KEY);
+    if (!raw) return null;
+    const saved = JSON.parse(raw) as Partial<SavedPosition>;
+    if (saved.videoId !== videoId || typeof saved.seconds !== 'number' || typeof saved.at !== 'number') return null;
+    if (Date.now() - saved.at > 15 * 60_000) return null;
+    return saved.seconds > 3 ? saved.seconds : null;
+  } catch {
+    return null;
+  }
+}
+
+function savePosition(videoId: string | null, seconds: number): void {
+  if (!videoId || !Number.isFinite(seconds) || seconds <= 0) return;
+  try {
+    localStorage.setItem(POSITION_KEY, JSON.stringify({ videoId, seconds, at: Date.now() } satisfies SavedPosition));
+  } catch {
+    // Private mode or a full quota: the song simply starts from the top.
+  }
+}
+
+function clearPosition(videoId: string | null): void {
+  if (!videoId) return;
+  try {
+    const raw = localStorage.getItem(POSITION_KEY);
+    if (raw && (JSON.parse(raw) as Partial<SavedPosition>).videoId === videoId) localStorage.removeItem(POSITION_KEY);
+  } catch {
+    // Nothing saved, or unreadable: nothing to clear.
+  }
+}
+
+/**
  * The official YouTube player, kept mounted in the running app's dock so a song
  * survives navigation between pages. Playback is YouTube's own: this component
  * never touches the media stream, only the documented player methods.
@@ -46,6 +94,8 @@ export function YouTubeDockPlayer({ url, height, mode, openUrl }: Props) {
   const [durationMs, setDurationMs] = useState(0);
   /** Bumped by "Try again" so the frame is rebuilt without a reload. */
   const [attempt, setAttempt] = useState(0);
+  /** Last position written to storage, so the ticker writes every few seconds. */
+  const savedAtRef = useRef(0);
 
   const videoId = target?.videoId ?? null;
   const playlistId = target?.playlistId ?? null;
@@ -90,6 +140,12 @@ export function YouTubeDockPlayer({ url, height, mode, openUrl }: Props) {
             playerRef.current = ready;
             ready.setVolume(Math.round(volume * 100));
             setStatus('ready');
+            // Come back to where the song stopped, before the first sound.
+            const resumeAt = readPosition(videoId);
+            if (resumeAt) {
+              ready.seekTo(resumeAt, true);
+              savedAtRef.current = resumeAt;
+            }
             ready.playVideo();
             // Unmuted autoplay may be refused before any gesture. If YouTube is
             // not playing shortly after asking, offer an explicit tap instead of
@@ -107,6 +163,8 @@ export function YouTubeDockPlayer({ url, height, mode, openUrl }: Props) {
               setStatus('ready');
             } else if (event.data === YT_ENDED) {
               setPlaying(false);
+              // A finished song starts at the top next time, not at its last second.
+              clearPosition(videoId);
               // The queue owns the order: the next song replaces this video.
               if (mode === 'track') next();
             } else {
@@ -154,14 +212,29 @@ export function YouTubeDockPlayer({ url, height, mode, openUrl }: Props) {
       const player = playerRef.current;
       if (!player) return;
       try {
-        setProgressMs(player.getCurrentTime() * 1000);
-        setDurationMs(player.getDuration() * 1000);
+        const seconds = player.getCurrentTime();
+        const duration = player.getDuration();
+        setProgressMs(seconds * 1000);
+        setDurationMs(duration * 1000);
+        // Write every five seconds, and never keep a position at the very end.
+        if (seconds > 0 && (seconds - savedAtRef.current >= 5 || seconds < savedAtRef.current)) {
+          savePosition(videoId, duration > 0 && seconds > duration - 2 ? 0 : seconds);
+          savedAtRef.current = seconds;
+        }
       } catch {
         // The frame may be between videos.
       }
     }, 1000);
-    return () => window.clearInterval(tick);
-  }, [status]);
+    return () => {
+      window.clearInterval(tick);
+      try {
+        const player = playerRef.current;
+        if (player) savePosition(videoId, player.getCurrentTime());
+      } catch {
+        // The player is already gone.
+      }
+    };
+  }, [status, videoId]);
 
   const togglePlay = () => {
     const player = playerRef.current;
